@@ -20,11 +20,13 @@ public final class MenuSession implements InventoryHolder {
     private final MenuDefinition menu;
     private final Inventory inventory;
     private final Map<Integer, MenuItem> items;
+    private final MenuArguments arguments;
     private long lastClickNanos = Long.MIN_VALUE;
     private boolean busy;
     private boolean closed;
 
-    MenuSession(UUID viewer, MenuDefinition menu, Component title) {
+    MenuSession(UUID viewer, MenuDefinition menu, Component title, MenuArguments arguments) {
+        this.arguments = Objects.requireNonNull(arguments, "arguments");
         this.viewer = Objects.requireNonNull(viewer, "viewer");
         this.menu = Objects.requireNonNull(menu, "menu");
         this.inventory = Bukkit.createInventory(this, menu.size(), title);
@@ -37,6 +39,10 @@ public final class MenuSession implements InventoryHolder {
 
     public UUID viewer() {
         return viewer;
+    }
+
+    public MenuArguments arguments() {
+        return arguments;
     }
 
     public MenuDefinition menu() {

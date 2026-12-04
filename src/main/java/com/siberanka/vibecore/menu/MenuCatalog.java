@@ -40,6 +40,16 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
     public static Result<MenuCatalog> load(Path dataFolder, Predicate<String> materialExists,
                                            Set<String> allowedCommands,
                                            Map<Identifier, VariableDefinition> variables) {
+        return load(dataFolder, materialExists, allowedCommands, variables, name -> false);
+    }
+
+    /**
+     * @param commandTaken whether the server already has a command of that name that is not a menu command
+     */
+    public static Result<MenuCatalog> load(Path dataFolder, Predicate<String> materialExists,
+                                           Set<String> allowedCommands,
+                                           Map<Identifier, VariableDefinition> variables,
+                                           Predicate<String> commandTaken) {
         List<Problem> problems = new ArrayList<>();
         TreeMap<Identifier, MenuDefinition> menus = new TreeMap<>();
         for (var entry : DefinitionFiles.read(dataFolder.resolve("menus"), "menus", problems).entrySet()) {
@@ -52,6 +62,9 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
         for (MenuDefinition menu : menus.values()) {
             checkReferences(menu, variables, menus.keySet(), materialExists, allowedCommands, problems);
         }
+        Map<Identifier, List<String>> declared = new TreeMap<>();
+        menus.values().forEach(menu -> declared.put(menu.id(), menu.openCommands()));
+        problems.addAll(OpenCommandNames.conflicts(declared, commandTaken));
         if (!problems.isEmpty()) {
             return Result.rejected(problems);
         }

@@ -49,9 +49,10 @@ reload:
 
 menu:
   disabled: "<red>The menu module is not enabled.</red>"
-  usage: "<gray>Usage: <white>/vibecore menu open [menu] [player]</white>, <white>close [player]</white> or <white>list</white></gray>"
+  usage: "<gray>Usage: <white>/vibecore menu open [menu] [player|-] [args...]</white>, <white>close [player]</white> or <white>list</white></gray>"
   unknown: "<red>Unknown menu <white><menu></white>.</red>"
   denied: "<red>You cannot open this menu.</red>"
+  args-invalid: "<red>Those arguments were not accepted: <reason>.</red>"
   target-denied: "<red><player> cannot open this menu.</red>"
   player-missing: "<red>That player is not online.</red>"
   console-target: "<red>Name a player when running this from the console.</red>"

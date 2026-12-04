@@ -70,6 +70,30 @@ class MenuCatalogTest {
     }
 
     @Test
+    void openCommandCollisionsRejectTheCandidate() throws IOException {
+        writeMenu("a.yml", """
+                schema-version: 1
+                title: A
+                rows: 1
+                open-command: [shop, give]
+                """);
+        writeMenu("b.yml", """
+                schema-version: 1
+                title: B
+                rows: 1
+                open-command: shop
+                """);
+        Map<Identifier, VariableDefinition> variables = new LinkedHashMap<>();
+        VariableFile.load(dataFolder.resolve("variables.yml")).orThrow().forEach(v -> variables.put(v.key(), v));
+        Result<MenuCatalog> result = MenuCatalog.load(dataFolder, MATERIALS::contains, Set.of("give"), variables,
+                "give"::equals);
+        assertFalse(result.isAccepted());
+        assertEquals(2, result.problems().size(), result.problems().toString());
+        assertTrue(MenuCatalog.load(dataFolder, MATERIALS::contains, Set.of("give"), variables, name -> false)
+                .problems().size() == 1);
+    }
+
+    @Test
     void nestedFilesBecomeNestedIdentifiers() throws IOException {
         writeMenu("shop/main.yml", "schema-version: 1\ntitle: Shop\nrows: 1\n");
         assertTrue(load().orThrow().menu(new Identifier("vibecore", "shop/main")).isPresent());

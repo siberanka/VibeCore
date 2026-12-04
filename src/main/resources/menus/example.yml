@@ -1,9 +1,13 @@
-# Example menu: /vibecore menu open example
+# Example menu: /vibecore menu open example (or /vc menu open example)
+# open-command adds short commands: /vcexample [words]. Words typed after the
+# command are shown with {arg1} to {arg9} and {args} (plain text only; they
+# are never put into commands).
 # This file becomes the menu vibecore:example. Every text field accepts
 # MiniMessage, <player> and <var:key>; inserted values are plain text.
 schema-version: 1
 title: "<dark_gray>VibeCore example"
 rows: 3
+open-command: [vcexample]
 
 items:
   counter:
@@ -76,7 +80,9 @@ items:
     slot: 4
     material: name_tag
     name: "<white>Nickname: <aqua><var:example/nickname>"
-    lore: ["<gray>Click and type a nickname in chat."]
+    lore:
+      - "<gray>Click and type a nickname in chat."
+      - "<dark_gray>Opened with: {args}"
     actions:
       left:
         - emit: {type: input, var: example/nickname, prompt: "<yellow>Type a nickname (up to 16 characters).", timeout: 30}

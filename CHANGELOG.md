@@ -4,6 +4,8 @@
 
 ### Added
 
+- Menus can declare `open-command` (one or several short commands such as `/shop`), registered on enable and reload and removed on reload and stop; collisions with another menu, VibeCore or an existing server command are reported as problems and never override anything. `/vc` is a short alias of `/vibecore`.
+- Menu arguments: `/vibecore menu open <menu> [player|-] [args...]` and open-command words become `{arg1}` to `{arg9}` and `{args}` in menu text, limited to 9 words of 64 characters, checked for control and formatting characters and inserted as plain text only. They are never inserted into command templates, which refuse `{arg` outright.
 - Optional built-in resource pack host (`pack.host`, off by default, JDK only): serves only the current built pack at `/<sha1>.zip` with GET and HEAD, per-address rate limit, bounded concurrency, transfer timeout, atomic switch to a rebuilt pack, automatic delivery address when `pack.url` is empty, and listening address, hash and request counts in `/vibecore pack status`.
 - Maven build for JDK 25 against the Paper 1.21.4 API.
 - Plugin lifecycle with tracked scheduler tasks and a bounded background worker pool.

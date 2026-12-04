@@ -143,6 +143,28 @@ class MenuParserTest {
     }
 
     @Test
+    void parsesOpenCommands() {
+        assertEquals(List.of(), parse(shop()).orThrow().openCommands());
+        Map<String, Object> document = shop();
+        document.put("open-command", "shop");
+        assertEquals(List.of("shop"), parse(document).orThrow().openCommands());
+        document.put("open-command", List.of("shop", "market"));
+        assertEquals(List.of("shop", "market"), parse(document).orThrow().openCommands());
+    }
+
+    @Test
+    void rejectsBadOpenCommands() {
+        for (Object bad : new Object[] {"/shop", "Shop", "a".repeat(33), 5, List.of("shop", "shop"),
+                List.of("ok", "bad name"), List.of("a", "b", "c", "d", "e", "f", "g", "h", "i")}) {
+            Map<String, Object> document = shop();
+            document.put("open-command", bad);
+            Result<MenuDefinition> result = parse(document);
+            assertFalse(result.isAccepted(), String.valueOf(bad));
+            assertTrue(paths(result).contains("open-command"));
+        }
+    }
+
+    @Test
     void futureSchemaIsRejected() {
         Map<String, Object> document = shop();
         document.put("schema-version", 2);

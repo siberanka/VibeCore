@@ -48,6 +48,13 @@ public final class ViewerText {
      * @param session the open screen session whose session variables are visible, or null
      */
     public Component render(String template, Player viewer, PlayerWorld world, UUID session) {
+        return render(template, viewer, world, session, TagResolver.empty());
+    }
+
+    /**
+     * Like {@link #render(String, Player, PlayerWorld, UUID)} with extra resolvers, for example menu arguments.
+     */
+    public Component render(String template, Player viewer, PlayerWorld world, UUID session, TagResolver extra) {
         VariableContext context = VariableContext.session(viewer.getUniqueId(), session);
         TagResolver variable = TagResolver.resolver("var", (arguments, ignored) -> {
             Result<Identifier> id = Identifier.parse("var", joined(arguments));
@@ -65,6 +72,6 @@ public final class ViewerText {
         TagResolver glyph = TagResolver.resolver("glyph", (arguments, ignored) -> Tag.selfClosingInserting(
                 glyphs.component(joined(arguments)).orElse(Component.empty())));
         return miniMessage.deserialize(template, variable, data, papi, glyph,
-                Placeholder.unparsed("player", viewer.getName()));
+                Placeholder.unparsed("player", viewer.getName()), extra);
     }
 }

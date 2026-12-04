@@ -61,6 +61,7 @@ The plugin JAR is written to `target/`.
 | `/vibecore reload` | `vibecore.admin.reload` | operators |
 | `/vibecore menu open <menu>` | `vibecore.menu.open` and the menu's own permission | everyone |
 | `/vibecore menu open <menu> <player>` | `vibecore.menu.open.others` | operators |
+| `/vibecore menu open <menu> [player] [args...]` (`-` = yourself), `/<open-command> [args...]` | `vibecore.menu.open` and the menu's own permission | everyone |
 | `/vibecore menu close [player]` | `vibecore.menu.close.others` for other players | operators |
 | `/vibecore menu list` | `vibecore.menu.list` | operators |
 | `/vibecore hud show <hud>`, `hide`, `reset`, `who` | `vibecore.hud`; others need `vibecore.hud.others` | everyone / operators |
@@ -74,7 +75,7 @@ The plugin JAR is written to `target/`.
 | `/vibecore pack build` | `vibecore.pack.build` | operators |
 | `/vibecore pack send [player]`, `send *` | `vibecore.pack.send`, `vibecore.pack.send.all` | operators |
 
-`vibecore.admin` grants exactly the administration permissions listed above. Help and tab completion show only the commands the sender may use.
+`/vc` is a short alias of `/vibecore`. `vibecore.admin` grants exactly the administration permissions listed above. Help and tab completion show only the commands the sender may use.
 
 `/vibecore reload` validates `config.yml` and the message files as a whole on a background worker. If any problem is found, the previous configuration stays active and the problems are reported.
 
@@ -92,6 +93,8 @@ Enable the module with `modules.menu: true` in `config.yml`. Menus are YAML file
 - `emit: {type: command, as: console, run: "give <player> diamond 1"}` runs a command after the chain committed. The command name must be listed in `actions.allowed-commands` of `config.yml`; operator, stop and reload commands are always refused. Only `<player>`, `<uuid>` and number or boolean `<var:key>` values can be inserted, so player-written text never becomes command syntax. Console commands are logged with the menu and player; `as: player` runs with the player's own permissions.
 - `cooldown: {var: daily, seconds: 86400, fail: "<red>Wait <remaining>"}` blocks a chain until the period since the time stored in a number variable has passed; the variable's scope makes it per session, per player or global.
 - Shop effects `money-take`, `money-give`, `item-take` and `item-give` and the conditions `has-money`, `has-item` and `has-permission` work in any chain. Money needs Vault and an economy plugin. Only plain items are counted and taken, so a named or enchanted item is never consumed. Takes run before gives within one snapshot; if any step or the variable changes fail, the earlier steps are reverted, and a revert that fails is recorded in `data/transactions.log`.
+- `open-command: [shop, market]` (a name or a list; lower-case `a-z0-9_-`, up to 32 characters) registers `/shop` and `/market` as short commands that open the menu with the same permission checks as `/vibecore menu open`. They are added and removed on reload and stop, and tab completion is refreshed. A name used by another menu, by VibeCore (`vibecore`, `vc`) or by an existing server command is reported as a problem and the menus stay as they were; nothing is ever overridden.
+- Words typed after a menu command are available in titles, names, lore and messages as `{arg1}` to `{arg9}` and `{args}` (all words), for example `/shop weapons` shows `{arg1}` as `weapons`. At most 9 words of 64 characters, without control, formatting or `§` characters; they are inserted as plain text, so MiniMessage tags in them are shown, not applied. With `/vibecore menu open <menu> <player> words...` the third word names the viewer; use `-` for yourself. Arguments are never inserted into commands: `emit: command` templates containing `{arg` are rejected, because free text has no safe typed form there.
 - `/vibecore reload` validates every menu and variable file together; an invalid file keeps the previous menus in effect.
 
 ## Cursor screens
@@ -213,6 +216,8 @@ Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi ge
 - `emit: {type: command, as: console, run: "give <player> diamond 1"}` zincir kaydedildikten sonra komut çalıştırır. Komut adı `config.yml` içindeki `actions.allowed-commands` listesinde olmalıdır; operatör, durdurma ve yeniden yükleme komutları her zaman reddedilir. Yalnız `<player>`, `<uuid>` ve sayı ya da doğru/yanlış `<var:key>` değerleri eklenebilir, böylece oyuncunun yazdığı metin komut sözdizimine dönüşemez. Konsol komutları menü ve oyuncu adıyla günlüğe yazılır; `as: player` oyuncunun kendi yetkileriyle çalışır.
 - `cooldown: {var: daily, seconds: 86400, fail: "<red>Bekle: <remaining>"}` sayı değişkeninde tutulan zamandan bu yana süre dolana kadar zinciri durdurur; değişkenin kapsamı bekleme süresini oturum, oyuncu veya sunucu geneli yapar.
 - Mağaza efektleri `money-take`, `money-give`, `item-take`, `item-give` ve koşullar `has-money`, `has-item`, `has-permission` her zincirde kullanılabilir. Para için Vault ve bir ekonomi eklentisi gerekir. Yalnız düz eşyalar sayılır ve alınır; isimli veya büyülü bir eşya asla tüketilmez. Alımlar verilmeden önce aynı anlık görüntüde yapılır; bir adım veya değişken değişiklikleri başarısız olursa önceki adımlar geri alınır, geri alınamayan işlem `data/transactions.log` dosyasına yazılır.
+- `open-command: [shop, market]` (ad veya liste; küçük harf `a-z0-9_-`, en çok 32 karakter) `/shop` ve `/market` komutlarını `/vibecore menu open` ile aynı yetki denetimleriyle menüyü açan kısa komutlar olarak kaydeder. Yeniden yükleme ve durdurmada eklenir/kaldırılır, tamamlama yenilenir. Başka bir menünün, VibeCore'un (`vibecore`, `vc`) veya mevcut bir sunucu komutunun adı sorun olarak bildirilir, menüler eskisi gibi kalır; hiçbir şey ezilmez.
+- Menü komutundan sonra yazılan kelimeler başlık, ad, lore ve mesajlarda `{arg1}`–`{arg9}` ve `{args}` (hepsi) olarak kullanılır; en çok 9 kelime, her biri 64 karakter, kontrol, biçim ve `§` karakteri olmadan; düz metin olarak eklenir, yani MiniMessage etiketleri uygulanmaz, gösterilir. `/vibecore menu open <menü> <oyuncu> kelimeler...` içinde üçüncü kelime oyuncudur; kendin için `-` yaz. Argümanlar asla komutlara eklenmez: `{arg` içeren `emit: command` şablonları reddedilir, çünkü serbest metnin orada güvenli türlü bir biçimi yoktur.
 - `/vibecore reload` bütün menü ve değişken dosyalarını birlikte doğrular; hatalı dosya önceki menüleri etkin bırakır.
 
 ### HUD ve popup'lar

@@ -27,6 +27,7 @@ import java.util.regex.Pattern;
  * title: "&lt;gold&gt;Shop"
  * rows: 3
  * permission: vibecore.menu.shop       # optional
+ * open-command: [shop, market]        # optional commands that open this menu
  * open-condition: {compare: ...}       # optional
  * on-open: [...]   on-close: [...]     # optional action chains
  * items:
@@ -55,7 +56,7 @@ public final class MenuParser {
     private static final Pattern MATERIAL = Pattern.compile("[a-z0-9_]{1,64}");
     private static final Pattern PERMISSION = Pattern.compile("[a-z0-9_.-]{1,128}");
     private static final Set<String> ROOT_KEYS = Set.of(MigrationChain.VERSION_KEY, "title", "rows", "permission",
-            "open-condition", "on-open", "on-close", "items");
+            "open-condition", "on-open", "on-close", "items", "open-command");
     private static final Set<String> ITEM_KEYS = Set.of("slot", "slots", "material", "amount", "name", "lore", "glow",
             "model", "custom-model-data", "head", "visible", "states", "actions");
     private static final Set<String> STATE_KEYS = Set.of("when", "material", "amount", "name", "lore", "glow",
@@ -96,11 +97,35 @@ public final class MenuParser {
             root.report("permission", "format", "permission must match [a-z0-9_.-]{1,128}");
         }
         problems.addAll(root.problems());
+        List<String> openCommands = openCommands(document.get("open-command"));
         Condition openCondition = optionalCondition("open-condition", document.get("open-condition"));
         List<Action> onOpen = chain("on-open", document.get("on-open"));
         List<Action> onClose = chain("on-close", document.get("on-close"));
         List<MenuItem> items = items(document.get("items"), rows * 9);
-        return new MenuDefinition(id, title, rows, permission, openCondition, onOpen, onClose, items);
+        return new MenuDefinition(id, title, rows, permission, openCondition, onOpen, onClose, items, openCommands);
+    }
+
+    /** Reads {@code open-command} as one name or a list of names. */
+    private List<String> openCommands(Object raw) {
+        if (raw == null) {
+            return List.of();
+        }
+        List<?> entries = raw instanceof List<?> list ? list : List.of(raw);
+        if (entries.size() > OpenCommandNames.MAX_PER_MENU) {
+            problems.add(new Problem("open-command", "size-limit", "at most " + OpenCommandNames.MAX_PER_MENU + " commands"));
+            return List.of();
+        }
+        List<String> names = new ArrayList<>();
+        for (Object entry : entries) {
+            if (!(entry instanceof String name) || !OpenCommandNames.validName(name)) {
+                problems.add(new Problem("open-command", "format", "commands must match [a-z0-9_-]{1,32}, without a slash"));
+            } else if (names.contains(name)) {
+                problems.add(new Problem("open-command", "duplicate", "'" + name + "' is listed twice"));
+            } else {
+                names.add(name);
+            }
+        }
+        return names;
     }
 
     private List<Action> chain(String path, Object raw) {

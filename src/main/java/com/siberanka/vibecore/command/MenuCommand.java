@@ -4,6 +4,7 @@ import com.siberanka.vibecore.VibeCorePlugin;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.text.Messages;
 import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.menu.MenuArguments;
 import com.siberanka.vibecore.menu.MenuDefinition;
 import com.siberanka.vibecore.menu.MenuModule;
 import com.siberanka.vibecore.menu.MenuSession;
@@ -76,7 +77,7 @@ final class MenuCommand {
     }
 
     private void open(CommandSender sender, MenuModule module, String[] args) {
-        if (args.length < 2 || args.length > 3) {
+        if (args.length < 2) {
             messages.send(sender, "menu.usage");
             return;
         }
@@ -86,28 +87,19 @@ final class MenuCommand {
             messages.send(sender, "menu.unknown", "menu", args[1]);
             return;
         }
-        Player viewer = target(sender, args, 2, OPEN_OTHERS);
+        // the third word names the viewer; "-" means yourself, so arguments can follow
+        String[] viewerWords = args.length > 2 && args[2].equals("-") ? new String[] {args[0], args[1]} : args;
+        Player viewer = target(sender, viewerWords, 2, OPEN_OTHERS);
         if (viewer == null) {
             return;
         }
-        Result<MenuSession> opened = module.open(viewer, menu.get().id());
-        boolean self = viewer.equals(sender);
-        if (opened.isAccepted()) {
-            if (!self) {
-                messages.send(sender, "menu.opened-for", "menu", menu.get().id().toString(), "player", viewer.getName());
-            }
+        Result<MenuArguments> arguments = MenuArguments.sanitize(
+                List.of(args).subList(Math.min(args.length, 3), args.length));
+        if (!arguments.isAccepted()) {
+            messages.send(sender, "menu.args-invalid", "reason", arguments.problems().getFirst().detail());
             return;
         }
-        String code = opened.problems().getFirst().code();
-        if (code.equals("no-permission") || code.equals("condition")) {
-            if (self) {
-                messages.send(sender, "menu.denied");
-            } else {
-                messages.send(sender, "menu.target-denied", "player", viewer.getName());
-            }
-        } else if (!self) {
-            messages.send(sender, "menu.action-error");
-        }
+        module.openFor(sender, viewer, menu.get(), arguments.orThrow());
     }
 
     private void close(CommandSender sender, String[] args) {
@@ -172,6 +164,9 @@ final class MenuCommand {
                         && (!(sender instanceof Player self) || self.canSee(player))) {
                     matches.add(player.getName());
                 }
+            }
+            if (args.length == 3 && "-".startsWith(typed)) {
+                matches.add("-");
             }
         }
         matches.sort(String::compareTo);

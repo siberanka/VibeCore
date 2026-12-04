@@ -37,6 +37,7 @@ import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
+import org.bukkit.command.CommandSender;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -71,6 +72,7 @@ public final class MenuModule implements VibeModule, Listener {
     private final Map<UUID, MenuSession> sessions = new ConcurrentHashMap<>();
     private final Map<UUID, PendingInput> inputs = new ConcurrentHashMap<>();
 
+    private final OpenCommands openCommands;
     private volatile MenuCatalog catalog;
 
     public MenuModule(ModuleContext context, Supplier<Set<String>> allowedCommands) {
@@ -79,6 +81,7 @@ public final class MenuModule implements VibeModule, Listener {
         this.tasks = context.tasks();
         this.messages = context.messages();
         this.allowedCommands = allowedCommands;
+        this.openCommands = new OpenCommands(plugin, this::runOpenCommand);
     }
 
     private VariableStore store() {
@@ -107,7 +110,7 @@ public final class MenuModule implements VibeModule, Listener {
 
     private Result<MenuCatalog> loadCatalog() {
         return MenuCatalog.load(plugin.getDataFolder().toPath(), MenuModule::isItem, allowedCommands.get(),
-                context.variables().definitions());
+                context.variables().definitions(), openCommands::foreign);
     }
 
     @Override
@@ -118,6 +121,7 @@ public final class MenuModule implements VibeModule, Listener {
             throw new IllegalStateException("menu files are invalid");
         }
         catalog = loaded.orThrow();
+        syncOpenCommands();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         plugin.getLogger().info("Loaded " + catalog.menus().size() + " menu(s)");
     }
@@ -125,6 +129,7 @@ public final class MenuModule implements VibeModule, Listener {
     @Override
     public void stop() {
         closeAll();
+        openCommands.clear();
         HandlerList.unregisterAll(this);
         inputs.values().forEach(pending -> tasks.cancel(pending.timeout()));
         inputs.clear();
@@ -138,7 +143,51 @@ public final class MenuModule implements VibeModule, Listener {
         }
         closeAll();
         catalog = loaded.orThrow();
+        syncOpenCommands();
         return List.of();
+    }
+
+    private void syncOpenCommands() {
+        Map<String, Identifier> wanted = new java.util.TreeMap<>();
+        catalog.menus().values().forEach(menu -> menu.openCommands().forEach(name -> wanted.put(name, menu.id())));
+        openCommands.replace(wanted);
+    }
+
+    /** Runs a menu's open-command: same checks as {@code /vibecore menu open}, for the sender only. */
+    private void runOpenCommand(CommandSender sender, Identifier id, List<String> words) {
+        MenuDefinition menu = catalog.menu(id).orElse(null);
+        if (menu == null) {
+            messages.send(sender, "menu.unknown", "menu", id.toString());
+            return;
+        }
+        if (!(sender instanceof Player viewer)) {
+            messages.send(sender, "menu.console-target");
+            return;
+        }
+        Result<MenuArguments> arguments = MenuArguments.sanitize(words);
+        if (!arguments.isAccepted()) {
+            messages.send(sender, "menu.args-invalid", "reason", arguments.problems().getFirst().detail());
+            return;
+        }
+        openFor(sender, viewer, menu, arguments.orThrow());
+    }
+
+    /** Opens a menu for a viewer and tells the sender why it did not open. */
+    public void openFor(CommandSender sender, Player viewer, MenuDefinition menu, MenuArguments arguments) {
+        Result<MenuSession> opened = open(viewer, menu.id(), arguments);
+        boolean self = viewer.equals(sender);
+        if (opened.isAccepted()) {
+            if (!self) {
+                messages.send(sender, "menu.opened-for", "menu", menu.id().toString(), "player", viewer.getName());
+            }
+            return;
+        }
+        String code = opened.problems().getFirst().code();
+        if (code.equals("no-permission") || code.equals("condition")) {
+            messages.send(sender, self ? "menu.denied" : "menu.target-denied", "player", viewer.getName());
+        } else if (!self) {
+            messages.send(sender, "menu.action-error");
+        }
     }
 
     private void closeAll() {
@@ -169,6 +218,11 @@ public final class MenuModule implements VibeModule, Listener {
 
     /** Opens a menu after checking its permission, open condition and open actions for the viewer. */
     public Result<MenuSession> open(Player viewer, Identifier id) {
+        return open(viewer, id, MenuArguments.NONE);
+    }
+
+    /** Opens a menu whose text can use the given command arguments. */
+    public Result<MenuSession> open(Player viewer, Identifier id, MenuArguments arguments) {
         MenuDefinition menu = catalog.menu(id).orElse(null);
         if (menu == null) {
             return Result.rejected(id.toString(), "unknown-menu", "no such menu");
@@ -187,7 +241,8 @@ public final class MenuModule implements VibeModule, Listener {
                 return Result.rejected(id.toString(), "condition", "open condition is not met");
             }
         }
-        MenuSession session = new MenuSession(viewer.getUniqueId(), menu, render(menu.title(), viewer, null));
+        MenuSession session = new MenuSession(viewer.getUniqueId(), menu,
+                render(menu.title(), viewer, null, arguments), arguments);
         VariableContext variables = VariableContext.session(viewer.getUniqueId(), session.id());
         if (!menu.onOpen().isEmpty()) {
             PlayerWorld world = context.world(viewer);
@@ -206,7 +261,12 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
     private Component render(String template, Player viewer, MenuSession session) {
-        return context.text().render(template, viewer, context.world(viewer), session == null ? null : session.id());
+        return render(template, viewer, session, session == null ? MenuArguments.NONE : session.arguments());
+    }
+
+    private Component render(String template, Player viewer, MenuSession session, MenuArguments arguments) {
+        return context.text().render(MenuArguments.rewrite(template), viewer, context.world(viewer),
+                session == null ? null : session.id(), arguments.resolver());
     }
 
     private boolean test(Condition condition, VariableContext variables, MenuDefinition menu, Player viewer) {

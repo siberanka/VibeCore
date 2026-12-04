@@ -49,8 +49,9 @@ reload:
 
 menu:
   disabled: "<red>Menü modülü etkin değil.</red>"
-  usage: "<gray>Kullanım: <white>/vibecore menu open [menü] [oyuncu]</white>, <white>close [oyuncu]</white> veya <white>list</white></gray>"
+  usage: "<gray>Kullanım: <white>/vibecore menu open [menü] [oyuncu|-] [argümanlar...]</white>, <white>close [oyuncu]</white> veya <white>list</white></gray>"
   unknown: "<red>Bilinmeyen menü: <white><menu></white>.</red>"
+  args-invalid: "<red>Bu argümanlar kabul edilmedi: <reason>.</red>"
   denied: "<red>Bu menüyü açamazsın.</red>"
   target-denied: "<red><player> bu menüyü açamaz.</red>"
   player-missing: "<red>Bu oyuncu çevrimiçi değil.</red>"

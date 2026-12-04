@@ -10,6 +10,7 @@ commands:
   vibecore:
     description: VibeCore administration and information.
     usage: /vibecore help
+    aliases: [vc]
     permission: vibecore.command.help
 
 permissions:

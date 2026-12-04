@@ -18,7 +18,13 @@ public record MenuDefinition(
         Condition openCondition,
         List<Action> onOpen,
         List<Action> onClose,
-        List<MenuItem> items) {
+        List<MenuItem> items,
+        List<String> openCommands) {
+
+    public MenuDefinition(Identifier id, String title, int rows, String permission, Condition openCondition,
+                          List<Action> onOpen, List<Action> onClose, List<MenuItem> items) {
+        this(id, title, rows, permission, openCondition, onOpen, onClose, items, List.of());
+    }
 
     public MenuDefinition {
         Objects.requireNonNull(id, "id");
@@ -26,6 +32,7 @@ public record MenuDefinition(
         onOpen = List.copyOf(onOpen);
         onClose = List.copyOf(onClose);
         items = List.copyOf(items);
+        openCommands = List.copyOf(openCommands);
     }
 
     public int size() {

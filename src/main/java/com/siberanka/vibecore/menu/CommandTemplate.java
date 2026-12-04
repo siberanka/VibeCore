@@ -54,6 +54,9 @@ public record CommandTemplate(String root, List<Part> parts) {
         if (text == null || text.isBlank() || text.length() > MAX_LENGTH) {
             return Result.rejected(path, "length", "expected a command of 1 to " + MAX_LENGTH + " characters");
         }
+        if (text.contains("{arg")) {
+            return Result.rejected(path, "placeholder", "menu arguments are never inserted into commands");
+        }
         if (text.startsWith("/")) {
             return Result.rejected(path, "format", "write the command without a leading slash");
         }
