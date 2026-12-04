@@ -23,7 +23,7 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | Shop actions: money through Vault, plain-item take and give, affordability conditions, reverting transactions | Implemented, unit tested; not yet run on a live server |
 | Command actions, paginated and generated shops | Planned |
 | HUDs on the action bar and boss bar with conditions and priorities, manual override, popups | Implemented, unit tested; not yet run on a live server |
-| Cursor screens | Planned |
+| Cursor screens: per-viewer display panels with hover, click actions and safe close on sneak, menu, teleport, death, quit and reload | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; not yet run on a live server |
 | Hologram media, motion keyframes, Bedrock fallback | Planned |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; not yet checked in a client |
@@ -65,6 +65,9 @@ The plugin JAR is written to `target/`.
 | `/vibecore menu list` | `vibecore.menu.list` | operators |
 | `/vibecore hud show <hud>`, `hide`, `reset`, `who` | `vibecore.hud`; others need `vibecore.hud.others` | everyone / operators |
 | `/vibecore popup <popup> <player>`, `<popup> *` | `vibecore.popup`, `vibecore.popup.all` | operators |
+| `/vibecore screen open <screen> [player]` | `vibecore.screen.open`, plus `vibecore.screen.open.others` for a named player | self: everyone, others: operators |
+| `/vibecore screen close [player]` | `vibecore.screen.close.others` for a named player | self: everyone, others: operators |
+| `/vibecore screen list` | `vibecore.screen.list` | operators |
 | `/vibecore hologram designs`, `list`, `nearest`, `place`, `move`, `tp`, `remove` | `vibecore.hologram` | operators |
 | `/vibecore badge list [search]`, `preview <badge>` | `vibecore.badge` | everyone |
 | `/vibecore pack status` | `vibecore.pack.status` | operators |
@@ -90,6 +93,14 @@ Enable the module with `modules.menu: true` in `config.yml`. Menus are YAML file
 - `cooldown: {var: daily, seconds: 86400, fail: "<red>Wait <remaining>"}` blocks a chain until the period since the time stored in a number variable has passed; the variable's scope makes it per session, per player or global.
 - Shop effects `money-take`, `money-give`, `item-take` and `item-give` and the conditions `has-money`, `has-item` and `has-permission` work in any chain. Money needs Vault and an economy plugin. Only plain items are counted and taken, so a named or enchanted item is never consumed. Takes run before gives within one snapshot; if any step or the variable changes fail, the earlier steps are reverted, and a revert that fails is recorded in `data/transactions.log`.
 - `/vibecore reload` validates every menu and variable file together; an invalid file keeps the previous menus in effect.
+
+## Cursor screens
+
+Set `modules.cursor: true`, reload, and run `/vibecore screen open example`. Aim with your crosshair, click with either mouse button, and sneak to close. The panel stays where you opened it and closes if you move more than three blocks from the opening position. The bundled counter shares the saved click count with the example menu. Enable `modules.menu` to use the example's menu button.
+
+Screen files live in `screens/`. For example, `screens/shop/main.yml` is `vibecore:shop/main`. Set `schema-version: 1`, width and height from 0.5 to 6 blocks, and distance from 1 to 5 blocks. Optional settings include a viewer `permission`, a quoted eight-digit ARGB `background`, and a MiniMessage `sneak-hint`. Set the hint to an empty string to hide it.
+
+Each screen supports up to 64 elements. Set each element's `key`, `x`, `y`, `width`, `height` and `text`. Coordinates are normalized from the top-left corner. Elements may overlap, and the last visible and enabled element at the cursor receives the click. Elements can set `hover-text`, `visible` and `enabled` conditions, and a `click` chain. Use menu syntax for variables, messages, sounds, opening menus, closing the screen, and commands listed in `actions.allowed-commands`. If any screen file fails validation, reload keeps the previous catalog.
 
 ## HUDs and popups
 

@@ -49,19 +49,31 @@ public final class MenuEffect {
 
     /** Checks every emit in the chain, including nested branches. */
     public static List<Problem> validate(String path, List<Action> chain) {
+        return validate(path, chain, ARGUMENTS.keySet());
+    }
+
+    /** Validates the shared syntax and restricts effects to those supported by the caller. */
+    public static List<Problem> validate(String path, List<Action> chain, Set<String> supported) {
         List<Problem> problems = new ArrayList<>();
-        walk(path, chain, problems);
+        walk(path, chain, supported, problems);
         return problems;
     }
 
-    private static void walk(String path, List<Action> chain, List<Problem> problems) {
+    private static void walk(String path, List<Action> chain, Set<String> supported, List<Problem> problems) {
         for (int index = 0; index < chain.size(); index++) {
             String at = path + "[" + index + "]";
             switch (chain.get(index)) {
-                case Action.Emit emit -> check(at + ".emit", emit, problems);
+                case Action.Emit emit -> {
+                    if (!ARGUMENTS.containsKey(emit.type()) || supported.contains(emit.type())) {
+                        check(at + ".emit", emit, problems);
+                    } else {
+                        problems.add(new Problem(at + ".emit.type", "unknown-effect",
+                                "unsupported effect '" + emit.type() + "'"));
+                    }
+                }
                 case Action.If branch -> {
-                    walk(at + ".if.then", branch.then(), problems);
-                    walk(at + ".if.else", branch.otherwise(), problems);
+                    walk(at + ".if.then", branch.then(), supported, problems);
+                    walk(at + ".if.else", branch.otherwise(), supported, problems);
                 }
                 default -> {
                 }

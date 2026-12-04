@@ -1,0 +1,35 @@
+# /vibecore screen open example
+schema-version: 1
+width: 2.4
+height: 1.6
+distance: 2.5
+background: "#CC182431"
+elements:
+  - key: counter
+    x: 0.1
+    y: 0.10
+    width: 0.8
+    height: 0.25
+    text: "<aqua>Count: <var:example/clicks>"
+    hover-text: "<yellow>+1  |  <var:example/clicks>"
+    click:
+      - add: {var: example/clicks, amount: 1}
+      - emit: {type: sound, sound: ui.button.click, volume: 0.6, pitch: 1.2}
+  - key: menu
+    x: 0.1
+    y: 0.375
+    width: 0.8
+    height: 0.25
+    text: "<white>Open example menu"
+    hover-text: "<yellow>Open example menu"
+    click:
+      - emit: {type: open, menu: example}
+  - key: close
+    x: 0.1
+    y: 0.65
+    width: 0.8
+    height: 0.25
+    text: "<gray>Close"
+    hover-text: "<red>Close"
+    click:
+      - emit: {type: close}

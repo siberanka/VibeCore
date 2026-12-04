@@ -18,6 +18,7 @@ help:
   pack: "Build the resource pack and show its status"
   hud: "Show, hide or reset a HUD"
   popup: "Send a popup to players"
+  screen: "Open, close and list cursor screens"
   hologram: "Place and manage holograms"
   badge: "List and preview rank badges"
 
@@ -98,6 +99,21 @@ popup:
   usage: "<gray>Usage: <white>/vibecore popup [popup] [player|*]</white></gray>"
   unknown: "<red>Unknown popup <white><popup></white>.</red>"
   queued: "<gray>Popup queued for <white><count></white> player(s); <white><full></white> queue(s) were full.</gray>"
+
+screen:
+  disabled: "<red>The cursor module is not enabled."
+  usage: "<gray>Usage: /vibecore screen open [screen] [player], close [player], or list."
+  console-target: "<red>Specify an online player."
+  player-missing: "<red>That player is not online."
+  unknown: "<red>Unknown screen: <screen>."
+  denied: "<red>The screen could not be opened for <player>."
+  opened-for: "<green>Opened <screen> for <player>."
+  closed-for: "<green>Closed the screen for <player>."
+  not-open: "<gray><player> does not have a screen open."
+  list-header: "<gray>Loaded screens (<count>):"
+  list-entry: "<white><screen>"
+  sneak-hint: "<gray>Sneak to close this screen."
+  action-error: "<red>The screen action could not be completed."
 
 hologram:
   disabled: "<red>The hologram module is not enabled.</red>"

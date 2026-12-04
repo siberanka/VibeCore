@@ -18,6 +18,7 @@ help:
   pack: "Kaynak paketini oluşturur ve durumunu gösterir"
   hud: "HUD gösterir, gizler veya sıfırlar"
   popup: "Oyunculara popup gönderir"
+  screen: "İmleç ekranlarını aç, kapat ve listele"
   hologram: "Hologram yerleştirir ve yönetir"
   badge: "Rütbe rozetlerini listeler ve önizler"
 
@@ -98,6 +99,21 @@ popup:
   usage: "<gray>Kullanım: <white>/vibecore popup [popup] [oyuncu|*]</white></gray>"
   unknown: "<red>Bilinmeyen popup: <white><popup></white>.</red>"
   queued: "<gray>Popup <white><count></white> oyuncu için sıraya alındı; <white><full></white> sıra doluydu.</gray>"
+
+screen:
+  disabled: "<red>İmleç ekranı modülü etkin değil."
+  usage: "<gray>Kullanım: /vibecore screen open [ekran] [oyuncu], close [oyuncu] veya list."
+  console-target: "<red>Çevrimiçi bir oyuncu belirtin."
+  player-missing: "<red>Bu oyuncu çevrimiçi değil."
+  unknown: "<red>Bilinmeyen ekran: <screen>."
+  denied: "<red>Ekran <player> için açılamadı."
+  opened-for: "<green><screen> ekranı <player> için açıldı."
+  closed-for: "<green><player> için ekran kapatıldı."
+  not-open: "<gray><player> için açık ekran yok."
+  list-header: "<gray>Yüklü ekranlar (<count>):"
+  list-entry: "<white><screen>"
+  sneak-hint: "<gray>Bu ekranı kapatmak için eğilin."
+  action-error: "<red>Ekran eylemi tamamlanamadı."
 
 hologram:
   disabled: "<red>Hologram modülü etkin değil.</red>"

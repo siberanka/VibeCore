@@ -7,6 +7,7 @@ import com.siberanka.vibecore.core.config.CoreSettings;
 import com.siberanka.vibecore.core.config.CoreState;
 import com.siberanka.vibecore.core.config.CoreStateLoader;
 import com.siberanka.vibecore.core.diagnostic.Diagnostics;
+import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.ModuleRegistry;
 import com.siberanka.vibecore.core.module.ModuleState;
 import com.siberanka.vibecore.core.task.BoundedWorkers;
@@ -15,6 +16,7 @@ import com.siberanka.vibecore.core.text.MessageCatalog;
 import com.siberanka.vibecore.core.text.Messages;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.cursor.CursorModule;
 import com.siberanka.vibecore.hologram.HologramModule;
 import com.siberanka.vibecore.hud.HudModule;
 import com.siberanka.vibecore.integration.placeholder.PlaceholderApi;
@@ -56,7 +58,7 @@ public final class VibeCorePlugin extends JavaPlugin {
     public void onEnable() {
         saveDefaultConfig();
         for (String resource : List.of("variables.yml", "menus/example.yml", "huds/example.yml",
-                "popups/example.yml", "holograms/example.yml")) {
+                "popups/example.yml", "holograms/example.yml", "screens/example.yml")) {
             if (!new File(getDataFolder(), resource).exists()) {
                 saveResource(resource, false);
             }
@@ -87,6 +89,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()));
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs);
         modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands()));
+        modules.register(new CursorModule(context, () -> state.get().settings().allowedCommands(),
+                () -> modules.running(ModuleId.MENU, MenuModule.class)));
         modules.register(new HudModule(context));
         modules.register(new HologramModule(context));
         modules.register(new BadgeModule(context));

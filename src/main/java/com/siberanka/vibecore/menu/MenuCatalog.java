@@ -81,6 +81,24 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
             }
         }
         String label = "menus/" + menu.id().path() + ".yml";
+        checkReferences(label, refs, variables, menus, materialExists, allowedCommands, problems);
+    }
+
+    /** Validates references in a chain and its surrounding conditions using menu action rules. */
+    public static List<Problem> checkReferences(String label, List<Condition> conditions, List<Action> chain,
+                                                Map<Identifier, VariableDefinition> variables, Set<Identifier> menus,
+                                                Predicate<String> materialExists, Set<String> allowedCommands) {
+        Refs refs = new Refs();
+        conditions.forEach(condition -> collect(condition, refs));
+        collect(chain, refs);
+        List<Problem> problems = new ArrayList<>();
+        checkReferences(label, refs, variables, menus, materialExists, allowedCommands, problems);
+        return problems;
+    }
+
+    private static void checkReferences(String label, Refs refs, Map<Identifier, VariableDefinition> variables,
+                                        Set<Identifier> menus, Predicate<String> materialExists,
+                                        Set<String> allowedCommands, List<Problem> problems) {
         refs.variables().stream().filter(key -> !variables.containsKey(key)).sorted().forEach(key ->
                 problems.add(new Problem(label, "unknown-variable", key + " is not declared in variables.yml")));
         refs.menus().stream().filter(key -> !menus.contains(key)).sorted().forEach(key ->

@@ -27,6 +27,7 @@ public final class VibeCoreCommand implements TabExecutor {
         DIAGNOSTICS("diagnostics", "vibecore.admin.diagnostics"),
         RELOAD("reload", "vibecore.admin.reload"),
         MENU("menu", "vibecore.menu.open"),
+        SCREEN("screen", ScreenCommand.OPEN),
         PACK("pack", "vibecore.pack.status"),
         HUD("hud", "vibecore.hud"),
         POPUP("popup", "vibecore.popup"),
@@ -39,6 +40,10 @@ public final class VibeCoreCommand implements TabExecutor {
         Subcommand(String label, String permission) {
             this.label = label;
             this.permission = permission;
+        }
+
+        boolean allowed(CommandSender sender) {
+            return this == SCREEN ? ScreenCommand.mayUse(sender) : sender.hasPermission(permission);
         }
 
         static Subcommand find(String label) {
@@ -54,6 +59,7 @@ public final class VibeCoreCommand implements TabExecutor {
     private final VibeCorePlugin plugin;
     private final Messages messages;
     private final MenuCommand menus;
+    private final ScreenCommand screens;
     private final PackCommand packs;
     private final HudCommand huds;
     private final HologramCommand holograms;
@@ -63,6 +69,7 @@ public final class VibeCoreCommand implements TabExecutor {
         this.plugin = plugin;
         this.messages = messages;
         this.menus = new MenuCommand(plugin, messages);
+        this.screens = new ScreenCommand(plugin, messages);
         this.packs = new PackCommand(plugin, messages);
         this.huds = new HudCommand(plugin, messages);
         this.holograms = new HologramCommand(plugin, messages);
@@ -77,7 +84,7 @@ public final class VibeCoreCommand implements TabExecutor {
             messages.send(sender, "command.unknown");
             return true;
         }
-        if (!sender.hasPermission(subcommand.permission)) {
+        if (!subcommand.allowed(sender)) {
             messages.send(sender, "command.no-permission");
             return true;
         }
@@ -87,6 +94,7 @@ public final class VibeCoreCommand implements TabExecutor {
             case DIAGNOSTICS -> diagnostics(sender);
             case RELOAD -> plugin.reload(sender);
             case MENU -> menus.execute(sender, Arrays.copyOfRange(args, 1, args.length));
+            case SCREEN -> screens.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case PACK -> packs.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case HUD -> huds.hud(sender, Arrays.copyOfRange(args, 1, args.length));
             case POPUP -> huds.popup(sender, Arrays.copyOfRange(args, 1, args.length));
@@ -100,7 +108,7 @@ public final class VibeCoreCommand implements TabExecutor {
         messages.sendLine(sender, "help.header");
         String locale = messages.localeOf(sender);
         for (Subcommand subcommand : Subcommand.values()) {
-            if (sender.hasPermission(subcommand.permission)) {
+            if (subcommand.allowed(sender)) {
                 String description = plugin.catalog().template(locale, "help." + subcommand.label);
                 messages.sendLine(sender, "help.entry", "command", subcommand.label, "description", description);
             }
@@ -133,6 +141,9 @@ public final class VibeCoreCommand implements TabExecutor {
 
     @Override
     public List<String> onTabComplete(CommandSender sender, Command command, String label, String[] args) {
+        if (args.length > 1 && args[0].equalsIgnoreCase("screen") && Subcommand.SCREEN.allowed(sender)) {
+            return screens.complete(sender, Arrays.copyOfRange(args, 1, args.length));
+        }
         if (args.length > 1 && args[0].equalsIgnoreCase("menu") && sender.hasPermission(Subcommand.MENU.permission)) {
             return menus.complete(sender, Arrays.copyOfRange(args, 1, args.length));
         }
@@ -158,7 +169,7 @@ public final class VibeCoreCommand implements TabExecutor {
         String typed = args[0].toLowerCase(Locale.ROOT);
         List<String> matches = new ArrayList<>();
         for (Subcommand subcommand : Subcommand.values()) {
-            if (subcommand.label.startsWith(typed) && sender.hasPermission(subcommand.permission)) {
+            if (subcommand.label.startsWith(typed) && subcommand.allowed(sender)) {
                 matches.add(subcommand.label);
             }
         }

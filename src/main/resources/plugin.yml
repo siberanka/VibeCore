@@ -25,6 +25,18 @@ permissions:
   vibecore.admin.reload:
     description: Validates and activates configuration and messages.
     default: op
+  vibecore.screen.open:
+    description: Open cursor screens.
+    default: true
+  vibecore.screen.open.others:
+    description: Open cursor screens for another player.
+    default: op
+  vibecore.screen.close.others:
+    description: Close cursor screens for another player.
+    default: op
+  vibecore.screen.list:
+    description: List loaded cursor screens.
+    default: op
   vibecore.menu.open:
     description: Opens menus for yourself; each menu may require its own permission as well.
     default: true
@@ -75,6 +87,10 @@ permissions:
       vibecore.admin.status: true
       vibecore.admin.diagnostics: true
       vibecore.admin.reload: true
+      vibecore.screen.open: true
+      vibecore.screen.open.others: true
+      vibecore.screen.close.others: true
+      vibecore.screen.list: true
       vibecore.menu.open: true
       vibecore.menu.open.others: true
       vibecore.menu.close.others: true
