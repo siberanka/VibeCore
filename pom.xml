@@ -26,7 +26,9 @@
     </developers>
 
     <properties>
-        <maven.compiler.release>25</maven.compiler.release>
+        <!-- Built with JDK 25; bytecode targets Java 21, the oldest runtime Paper 1.21.4 supports. Paper 1.21.4
+             cannot read Java 25 class files (major version 69) and refuses to load such a plugin. -->
+        <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
         <project.build.outputTimestamp>2026-10-31T00:00:00Z</project.build.outputTimestamp>

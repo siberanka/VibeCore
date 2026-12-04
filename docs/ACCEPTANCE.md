@@ -3,7 +3,7 @@
 Unit tests cover the implemented core foundation. No live server or client result is claimed yet. Each item below must be checked on recorded server and client versions before the related feature is described as supported.
 
 - Verify the chosen build with JDK 25 and inspect metadata and dependency packaging.
-- Start the exact Paper build on Java 25; confirm enable, disable and cleanup.
+- Start the exact Paper build on Java 21 or newer (the plugin is Java 21 bytecode); confirm enable, disable and cleanup.
 - Exercise commands and completion with operator, ordinary player and console identities.
 - Confirm invalid configuration/import/deploy retains the previous valid state.
 - Check every inventory click/drag path, delayed action cancellation and transaction failure.

@@ -5,7 +5,7 @@
 [![Status](https://img.shields.io/badge/status-under%20development-orange)](#development-status)
 [![Version](https://img.shields.io/badge/version-0.1.0--SNAPSHOT-6d5dfc)](CHANGELOG.md)
 [![Paper](https://img.shields.io/badge/Paper-1.21.4%2B-3fa9f5)](docs/COMPATIBILITY.md)
-[![Java](https://img.shields.io/badge/Java-25-e76f00)](docs/COMPATIBILITY.md)
+[![Java](https://img.shields.io/badge/Java-21%2B-e76f00)](docs/COMPATIBILITY.md)
 [![License: VibeCore License (PolyForm Noncommercial 1.0.0 with additional terms)](https://img.shields.io/badge/license-VibeCore%20License%20%28PolyForm%20NC%20%2B%20terms%29-blue.svg)](LICENSE)
 
 VibeCore is a modular Paper plugin for server interfaces and visual content: inventory menus, cursor-driven screens, HUDs and pop-ups, holograms, rank badges and resource pack generation, managed through one project model, one condition/action/variable engine and one visual workspace.
@@ -39,7 +39,7 @@ Enabling a planned module in `config.yml` reports it as `not-implemented` in `/v
 ## Requirements
 
 - Paper 1.21.4 or newer (each later version needs its own acceptance run; see [compatibility](docs/COMPATIBILITY.md))
-- Java 25 on the server
+- Java 21 or newer on the server
 
 ## Building
 
@@ -181,7 +181,7 @@ Planlanan bir modül `config.yml` içinde açılırsa `/vibecore status` onu `no
 
 ### Gereksinimler ve derleme
 
-Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 25 gerekir. Derlemek için JDK 25 ve Maven 3.9+ ile `mvn verify` çalıştırın; JAR `target/` klasörüne yazılır.
+Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi gerekir. Derlemek için JDK 25 ve Maven 3.9+ ile `mvn verify` çalıştırın; JAR `target/` klasörüne yazılır.
 
 ### Komutlar
 
