@@ -89,6 +89,30 @@ class SettingsParserTest {
     }
 
     @Test
+    void packHostIsOffByDefaultAndValidated() {
+        CoreSettings.PackHost off = SettingsParser.parse(valid()).orThrow().packDelivery().host();
+        assertFalse(off.enabled());
+        assertEquals(CoreSettings.PackHost.OFF, off);
+
+        Map<String, Object> document = valid();
+        document.put("pack", Map.of("host", Map.of("enabled", true, "bind", "127.0.0.1", "port", 9000,
+                "public-url", "http://play.example.com:9000/", "requests-per-minute", 10, "max-concurrent", 2,
+                "request-timeout-seconds", 30)));
+        CoreSettings.PackHost host = SettingsParser.parse(document).orThrow().packDelivery().host();
+        assertEquals(new CoreSettings.PackHost(true, "127.0.0.1", 9000, "http://play.example.com:9000", 10, 2, 30), host);
+
+        document.put("pack", Map.of("host", Map.of("enabled", true)));
+        assertEquals(Set.of("missing"), codes(SettingsParser.parse(document)));
+
+        document.put("pack", Map.of("host", Map.of("enabled", true, "port", 80, "bind", "example.com",
+                "public-url", "ftp://x.example", "requests-per-minute", 0, "max-concurrent", 100,
+                "request-timeout-seconds", 1, "extra", 1)));
+        Result<CoreSettings> bad = SettingsParser.parse(document);
+        assertEquals(Set.of("range", "format", "scheme", "unknown-key"), codes(bad));
+        assertEquals(7, bad.problems().size());
+    }
+
+    @Test
     void rejectedCandidateKeepsActiveState() {
         CoreSettings first = SettingsParser.parse(valid()).orThrow();
         ActiveState<CoreSettings> state = new ActiveState<>(first);

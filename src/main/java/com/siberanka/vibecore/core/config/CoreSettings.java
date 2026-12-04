@@ -31,9 +31,31 @@ public record CoreSettings(
      * @param sendOnJoin offer the pack when a player joins
      * @param required   ask the client to treat the pack as required
      * @param kickOnDecline remove players who decline or cannot load the pack
+     * @param host       optional embedded HTTP host that serves the built pack
      */
-    public record PackDelivery(String url, boolean sendOnJoin, boolean required, boolean kickOnDecline) {
-        public static final PackDelivery OFF = new PackDelivery("", false, false, false);
+    public record PackDelivery(String url, boolean sendOnJoin, boolean required, boolean kickOnDecline,
+                               PackHost host) {
+        public static final PackDelivery OFF = new PackDelivery("", false, false, false, PackHost.OFF);
+
+        public PackDelivery(String url, boolean sendOnJoin, boolean required, boolean kickOnDecline) {
+            this(url, sendOnJoin, required, kickOnDecline, PackHost.OFF);
+        }
+    }
+
+    /**
+     * Embedded resource pack host.
+     *
+     * @param enabled           start the host
+     * @param bind              local address to listen on
+     * @param port              local port, 1024 to 65535
+     * @param publicUrl         external base URL players reach, without path (empty while disabled)
+     * @param requestsPerMinute requests allowed per client address and minute
+     * @param maxConcurrent     requests served at the same time
+     * @param timeoutSeconds    longest time one request may take
+     */
+    public record PackHost(boolean enabled, String bind, int port, String publicUrl, int requestsPerMinute,
+                           int maxConcurrent, int timeoutSeconds) {
+        public static final PackHost OFF = new PackHost(false, "0.0.0.0", 8163, "", 30, 8, 120);
     }
 
     /** Bounds for the background worker pool used by file, media and pack work. */

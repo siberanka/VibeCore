@@ -55,7 +55,22 @@ final class PackCommand {
                         "time", build.builtAt().toString()),
                 () -> messages.send(sender, "pack.none"));
         problems(sender, module.lastProblems());
-        Map<String, Integer> counts = module.deliveryCounts();
+PackModule.HostStatus host = module.hostStatus();
+if (host.enabled()) {
+    if (host.listening().isPresent()) {
+        var stats = host.stats().orElseThrow();
+        messages.send(sender, "pack.host-status",
+                "address", host.listening().get().getHostString() + ":" + host.listening().get().getPort(),
+                "url", host.publicUrl(), "hash", host.servedHash().orElse("-"),
+                "requests", Long.toString(stats.requests()), "served", Long.toString(stats.served()),
+                "notfound", Long.toString(stats.notFound() + stats.methodNotAllowed()),
+                "throttled", Long.toString(stats.throttled() + stats.busy()));
+    } else {
+        messages.send(sender, "pack.host-down");
+    }
+    problems(sender, host.problems());
+}
+Map<String, Integer> counts = module.deliveryCounts();
         if (!counts.isEmpty()) {
             messages.send(sender, "pack.delivery", "counts", counts.toString());
         }

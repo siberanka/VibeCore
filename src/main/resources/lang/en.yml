@@ -81,9 +81,11 @@ pack:
   prompt: "<gray>This server uses VibeCore resources for its menus and icons.</gray>"
   offered: "<gray>Resource pack offered to <white><count></white> player(s).</gray>"
   no-build: "<red>No resource pack has been built yet.</red>"
-  no-url: "<red>Set pack.url in config.yml to the HTTPS address of the uploaded pack first.</red>"
+  no-url: "<red>Set pack.url in config.yml to the address of the uploaded pack, or enable pack.host, first.</red>"
   not-loaded: "<yellow>The resource pack was not loaded; some icons may look different.</yellow>"
   kick: "<red>This server needs its resource pack. Allow server resource packs and join again.</red>"
+  host-status: "<gray>Pack host <green>listening</green> on <white><address></white> · players use <white><url></white> · serving <white><hash></white> · <white><requests></white> request(s), <white><served></white> served, <white><notfound></white> not found, <white><throttled></white> refused</gray>"
+  host-down: "<red>Pack host is enabled but not listening.</red>"
   delivery: "<gray>Pack responses of online players: <white><counts></white></gray>"
 
 hud:

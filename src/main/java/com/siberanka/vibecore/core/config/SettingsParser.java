@@ -5,6 +5,7 @@ import com.siberanka.vibecore.core.text.MessageCatalog;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.menu.CommandTemplate;
+import com.siberanka.vibecore.pack.HostAddress;
 import java.util.Arrays;
 import java.util.EnumSet;
 import java.util.List;
@@ -26,7 +27,36 @@ public final class SettingsParser {
     private SettingsParser() {
     }
 
-    public static Result<CoreSettings> parse(Map<String, ?> document) {
+private static CoreSettings.PackHost packHost(MapReader host) {
+    host.rejectUnknownKeys(Set.of("enabled", "bind", "port", "public-url", "requests-per-minute",
+            "max-concurrent", "request-timeout-seconds"));
+    CoreSettings.PackHost defaults = CoreSettings.PackHost.OFF;
+    boolean enabled = host.bool("enabled", false);
+    String bind = host.text("bind", defaults.bind(), 64).trim();
+    if (!HostAddress.validBind(bind)) {
+        host.report("bind", "format", "must be an IP address such as 0.0.0.0 or 127.0.0.1");
+        bind = defaults.bind();
+    }
+    int port = host.integer("port", defaults.port(), 1024, 65535);
+    String publicUrl = host.text("public-url", "", HostAddress.MAX_URL).trim();
+    if (!publicUrl.isEmpty()) {
+        Result<String> base = HostAddress.publicBase(publicUrl);
+        if (base.isAccepted()) {
+            publicUrl = base.orThrow();
+        } else {
+            base.problems().forEach(problem -> host.report("public-url", problem.code(), problem.detail()));
+            publicUrl = "";
+        }
+    } else if (enabled) {
+        host.report("public-url", "missing", "is required while the host is enabled, for example http://play.example.com:8163");
+    }
+    int rate = host.integer("requests-per-minute", defaults.requestsPerMinute(), 1, 6000);
+    int concurrent = host.integer("max-concurrent", defaults.maxConcurrent(), 1, 64);
+    int timeout = host.integer("request-timeout-seconds", defaults.timeoutSeconds(), 5, 3600);
+    return new CoreSettings.PackHost(enabled, bind, port, publicUrl, rate, concurrent, timeout);
+}
+
+public static Result<CoreSettings> parse(Map<String, ?> document) {
         MapReader root = MapReader.root(document);
         root.rejectUnknownKeys(ROOT_KEYS);
 
@@ -80,7 +110,7 @@ public final class SettingsParser {
         }
 
         MapReader pack = root.section("pack");
-        pack.rejectUnknownKeys(Set.of("url", "send-on-join", "required", "on-decline"));
+        pack.rejectUnknownKeys(Set.of("url", "send-on-join", "required", "on-decline", "host"));
         String url = pack.text("url", "", 512).trim();
         if (!url.isEmpty() && !url.matches("https://\\S+")) {
             pack.report("url", "format", "must be an https:// address without spaces");
@@ -90,7 +120,8 @@ public final class SettingsParser {
             pack.report("on-decline", "format", "must be keep or kick");
         }
         CoreSettings.PackDelivery delivery = new CoreSettings.PackDelivery(url,
-                pack.bool("send-on-join", false), pack.bool("required", false), onDecline.equals("kick"));
+                pack.bool("send-on-join", false), pack.bool("required", false), onDecline.equals("kick"),
+                packHost(pack.section("host")));
 
         if (root.hasProblems()) {
             return Result.rejected(root.problems());

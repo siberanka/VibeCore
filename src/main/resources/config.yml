@@ -35,9 +35,12 @@ workers:
 actions:
   allowed-commands: []
 
-# Resource pack delivery (pack module). Upload packs/vibecore-java.zip after
-# every build to an HTTPS address you control and put it here; clients
-# verify the file against the SHA-1 of the build, so the file must match.
+# Resource pack delivery (pack module). Either upload packs/vibecore-java.zip
+# after every build to an address you control and put it in url, or let
+# VibeCore host it with the built-in host below. Clients verify the file
+# against the SHA-1 of the build, so the file must match. When url is set it
+# is always used; when it is empty and the host is enabled, players are sent
+# to <host.public-url>/<sha1>.zip automatically.
 pack:
   url: ""
   # Offer the pack when a player joins.
@@ -46,3 +49,27 @@ pack:
   required: false
   # keep: players who decline stay online. kick: they are disconnected.
   on-decline: keep
+
+  # Built-in pack host (off by default). It serves only the current built pack
+  # at /<sha1>.zip with GET and HEAD, never a file path taken from a request.
+  # A rebuild switches to the new hash at once; the old hash answers 404.
+  # Open the port in your firewall and prefer a TLS proxy for public servers;
+  # per-IP limits see the proxy's address when you run one.
+  host:
+    enabled: false
+    # Local address to listen on. 0.0.0.0 = all interfaces, 127.0.0.1 = this
+    # machine only (use it behind a reverse proxy).
+    bind: "0.0.0.0"
+    # 1024 to 65535. If the port is busy the pack module reports a problem
+    # and the rest of the plugin keeps working.
+    port: 8163
+    # Address players reach this host at, without a path: http or https, a
+    # host name or IP and the port. Required while enabled.
+    # Example: http://play.example.com:8163
+    public-url: ""
+    # Requests allowed per client address per minute (1 to 6000); more get 429.
+    requests-per-minute: 30
+    # Requests served at the same time (1 to 64); extra connections are dropped.
+    max-concurrent: 8
+    # A transfer that takes longer is cut off (5 to 3600 seconds).
+    request-timeout-seconds: 120

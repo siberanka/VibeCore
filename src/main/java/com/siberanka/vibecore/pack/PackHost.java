@@ -1,0 +1,202 @@
+package com.siberanka.vibecore.pack;
+
+import com.siberanka.vibecore.core.config.CoreSettings;
+import com.sun.net.httpserver.HttpExchange;
+import com.sun.net.httpserver.HttpServer;
+import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.util.Optional;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.Executor;
+import java.util.concurrent.Executors;
+import java.util.concurrent.RejectedExecutionException;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadFactory;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.LongAdder;
+import java.util.function.LongSupplier;
+
+/**
+ * Minimal HTTP host for the one built resource pack, using only the JDK.
+ * It answers GET and HEAD for {@code /<sha1>.zip} of the pack currently
+ * served and nothing else; the request path is only ever compared with that
+ * string and never mapped to a file. Work runs on a small bounded pool, each
+ * client address is throttled, and a watchdog closes slow transfers.
+ */
+public final class PackHost {
+
+    /** The pack being served. */
+    private record Served(String sha1, byte[] bytes) {
+    }
+
+    /** Request counters since the host started. */
+    public record Stats(long requests, long served, long notFound, long methodNotAllowed, long throttled,
+                        long busy, long bytes) {
+    }
+
+    private final HttpServer server;
+    private final ThreadPoolExecutor pool;
+    private final ScheduledExecutorService watchdog;
+    private final RateLimiter limiter;
+    private final long timeoutSeconds;
+    private volatile Served current;
+    private volatile boolean stopped;
+
+    private final LongAdder requests = new LongAdder();
+    private final LongAdder served = new LongAdder();
+    private final LongAdder notFound = new LongAdder();
+    private final LongAdder methodNotAllowed = new LongAdder();
+    private final LongAdder throttled = new LongAdder();
+    private final LongAdder busy = new LongAdder();
+    private final LongAdder bytes = new LongAdder();
+
+    private PackHost(HttpServer server, ThreadPoolExecutor pool, ScheduledExecutorService watchdog,
+                     RateLimiter limiter, long timeoutSeconds) {
+        this.server = server;
+        this.pool = pool;
+        this.watchdog = watchdog;
+        this.limiter = limiter;
+        this.timeoutSeconds = timeoutSeconds;
+    }
+
+    /** Binds and starts the host; fails with the bind error, leaving nothing running. */
+    public static PackHost start(CoreSettings.PackHost settings, LongSupplier nanoClock) throws IOException {
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(settings.maxConcurrent(), settings.maxConcurrent(),
+                30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(settings.maxConcurrent()),
+                daemons("VibeCore-PackHost-"), new ThreadPoolExecutor.AbortPolicy());
+        pool.allowCoreThreadTimeOut(true);
+        ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(daemons("VibeCore-PackHost-Watchdog-"));
+        HttpServer server;
+        try {
+            server = HttpServer.create(new InetSocketAddress(InetAddress.getByName(settings.bind()), settings.port()), 64);
+        } catch (IOException | RuntimeException failure) {
+            pool.shutdownNow();
+            watchdog.shutdownNow();
+            throw failure;
+        }
+        PackHost host = new PackHost(server, pool, watchdog, new RateLimiter(settings.requestsPerMinute(), nanoClock),
+                settings.timeoutSeconds());
+        Executor bounded = task -> {
+            try {
+                pool.execute(task);
+            } catch (RejectedExecutionException full) {
+                host.busy.increment();
+            }
+        };
+        server.setExecutor(bounded);
+        server.createContext("/", host::handle);
+        server.start();
+        return host;
+    }
+
+    private static ThreadFactory daemons(String prefix) {
+        AtomicInteger counter = new AtomicInteger();
+        return task -> {
+            Thread thread = new Thread(task, prefix + counter.incrementAndGet());
+            thread.setDaemon(true);
+            return thread;
+        };
+    }
+
+    /** Switches to a new pack in one step; the previous hash answers 404 from then on. */
+    public void serve(String sha1, byte[] content) {
+        if (!HostAddress.isSha1(sha1)) {
+            throw new IllegalArgumentException("sha1 must be 40 lower-case hex digits");
+        }
+        current = new Served(sha1, content.clone());
+    }
+
+    public Optional<String> servedHash() {
+        Served snapshot = current;
+        return snapshot == null ? Optional.empty() : Optional.of(snapshot.sha1());
+    }
+
+    public InetSocketAddress address() {
+        return server.getAddress();
+    }
+
+    public Stats stats() {
+        return new Stats(requests.sum(), served.sum(), notFound.sum(), methodNotAllowed.sum(), throttled.sum(),
+                busy.sum(), bytes.sum());
+    }
+
+    /** Stops listening and releases the port. Safe to call more than once. */
+    public void stop() {
+        if (stopped) {
+            return;
+        }
+        stopped = true;
+        server.stop(0);
+        pool.shutdownNow();
+        watchdog.shutdownNow();
+        current = null;
+    }
+
+    private void handle(HttpExchange exchange) throws IOException {
+        requests.increment();
+        ScheduledFuture<?> guard = null;
+        try {
+            guard = watchdog.schedule(exchange::close, timeoutSeconds, TimeUnit.SECONDS);
+            String client = exchange.getRemoteAddress().getAddress().getHostAddress();
+            if (!limiter.tryAcquire(client)) {
+                throttled.increment();
+                exchange.getResponseHeaders().set("Retry-After", "60");
+                reply(exchange, 429);
+                return;
+            }
+            Served snapshot = current;
+            PackRoute.Outcome outcome = PackRoute.resolve(exchange.getRequestMethod(),
+                    exchange.getRequestURI().getRawPath(), snapshot == null ? null : snapshot.sha1());
+            switch (outcome) {
+                case METHOD_NOT_ALLOWED -> {
+                    methodNotAllowed.increment();
+                    exchange.getResponseHeaders().set("Allow", "GET, HEAD");
+                    reply(exchange, 405);
+                }
+                case NOT_FOUND -> {
+                    notFound.increment();
+                    reply(exchange, 404);
+                }
+                case SERVE_HEAD -> {
+                    packHeaders(exchange, snapshot);
+                    exchange.sendResponseHeaders(200, -1);
+                    served.increment();
+                }
+                case SERVE -> {
+                    packHeaders(exchange, snapshot);
+                    exchange.sendResponseHeaders(200, snapshot.bytes().length);
+                    try (OutputStream out = exchange.getResponseBody()) {
+                        out.write(snapshot.bytes());
+                    }
+                    served.increment();
+                    bytes.add(snapshot.bytes().length);
+                }
+            }
+        } catch (IOException | RuntimeException failure) {
+            // client went away, timed out or sent garbage: nothing to answer
+        } finally {
+            if (guard != null) {
+                guard.cancel(false);
+            }
+            exchange.close();
+        }
+    }
+
+    private static void packHeaders(HttpExchange exchange, Served pack) {
+        var headers = exchange.getResponseHeaders();
+        headers.set("Content-Type", "application/zip");
+        headers.set("Content-Length", Integer.toString(pack.bytes().length));
+        headers.set("Cache-Control", "public, max-age=31536000, immutable");
+        headers.set("X-Content-Type-Options", "nosniff");
+    }
+
+    private static void reply(HttpExchange exchange, int status) throws IOException {
+        exchange.getResponseHeaders().set("X-Content-Type-Options", "nosniff");
+        exchange.sendResponseHeaders(status, -1);
+    }
+}

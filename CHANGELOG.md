@@ -4,6 +4,7 @@
 
 ### Added
 
+- Optional built-in resource pack host (`pack.host`, off by default, JDK only): serves only the current built pack at `/<sha1>.zip` with GET and HEAD, per-address rate limit, bounded concurrency, transfer timeout, atomic switch to a rebuilt pack, automatic delivery address when `pack.url` is empty, and listening address, hash and request counts in `/vibecore pack status`.
 - Maven build for JDK 25 against the Paper 1.21.4 API.
 - Plugin lifecycle with tracked scheduler tasks and a bounded background worker pool.
 - Validated `config.yml` and message loading. `/vibecore reload` validates on a worker and keeps the previous configuration when any problem is found.

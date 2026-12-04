@@ -81,9 +81,11 @@ pack:
   prompt: "<gray>Bu sunucu menüleri ve simgeleri için VibeCore kaynaklarını kullanır.</gray>"
   offered: "<gray>Kaynak paketi <white><count></white> oyuncuya sunuldu.</gray>"
   no-build: "<red>Henüz kaynak paketi oluşturulmadı.</red>"
-  no-url: "<red>Önce config.yml içindeki pack.url değerini yüklenen paketin HTTPS adresi yap.</red>"
+  no-url: "<red>Önce config.yml içindeki pack.url değerini yüklenen paketin adresi yap veya pack.host özelliğini aç.</red>"
   not-loaded: "<yellow>Kaynak paketi yüklenmedi; bazı simgeler farklı görünebilir.</yellow>"
   kick: "<red>Bu sunucu kaynak paketini gerektirir. Sunucu kaynak paketlerine izin verip tekrar katıl.</red>"
+  host-status: "<gray>Paket sunucusu <green>dinliyor</green>: <white><address></white> · oyuncular <white><url></white> kullanır · sunulan <white><hash></white> · <white><requests></white> istek, <white><served></white> sunuldu, <white><notfound></white> bulunamadı, <white><throttled></white> reddedildi</gray>"
+  host-down: "<red>Paket sunucusu açık ama dinlemiyor.</red>"
   delivery: "<gray>Çevrimiçi oyuncuların paket yanıtları: <white><counts></white></gray>"
 
 hud:

@@ -11,13 +11,18 @@ import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.pack.registry.StableIdRegistry;
 import java.io.IOException;
+import java.net.InetSocketAddress;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.EnumSet;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -64,6 +69,9 @@ public final class PackModule implements VibeModule, Listener {
     private volatile StableIdRegistry registry;
     private volatile Build lastBuild;
     private volatile List<Problem> lastProblems = List.of();
+    private volatile PackHost host;
+    private volatile CoreSettings.PackHost hostSettings;
+    private volatile List<Problem> hostProblems = List.of();
 
     private final Messages messages;
     private final Supplier<CoreSettings.PackDelivery> delivery;
@@ -106,6 +114,8 @@ public final class PackModule implements VibeModule, Listener {
             registry = StableIdRegistry.glyphs("glyph:vibecore", 0xE000, 0xF8FF);
         }
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
+        hostProblems = applyHost();
+        hostProblems.forEach(problem -> plugin.getLogger().warning("Pack host: " + problem));
         build(result -> {
             if (!result.isAccepted()) {
                 plugin.getLogger().warning("Resource pack not built:");
@@ -117,6 +127,7 @@ public final class PackModule implements VibeModule, Listener {
     @Override
     public void stop() {
         HandlerList.unregisterAll(this);
+        stopHost();
         statuses.clear();
         glyphs.update(Map.of());
     }
@@ -128,11 +139,12 @@ public final class PackModule implements VibeModule, Listener {
         if (build == null) {
             return Result.rejected("pack", "no-build", "no pack has been built");
         }
-        if (settings.url().isEmpty()) {
-            return Result.rejected("pack", "no-url", "pack.url is not set");
+        String url = deliveryUrl(settings, build);
+        if (url.isEmpty()) {
+            return Result.rejected("pack", "no-url", "pack.url is not set and the pack host is not running");
         }
         ResourcePackInfo info = ResourcePackInfo.resourcePackInfo(PackDelivery.packId(build.sha1()),
-                URI.create(settings.url()), build.sha1());
+                URI.create(url), build.sha1());
         player.sendResourcePacks(ResourcePackRequest.resourcePackRequest().packs(info).replace(false)
                 .required(settings.required()).prompt(messages.render(messages.localeOf(player), "pack.prompt")));
         statuses.remove(player.getUniqueId());
@@ -148,7 +160,8 @@ public final class PackModule implements VibeModule, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onJoin(PlayerJoinEvent event) {
-        if (delivery.get().sendOnJoin() && lastBuild != null && !delivery.get().url().isEmpty()) {
+        Build joined = lastBuild;
+        if (delivery.get().sendOnJoin() && joined != null && !deliveryUrl(delivery.get(), joined).isEmpty()) {
             Player player = event.getPlayer();
             tasks.runLater(() -> {
                 if (player.isOnline()) {
@@ -180,16 +193,103 @@ public final class PackModule implements VibeModule, Listener {
         statuses.remove(event.getPlayer().getUniqueId());
     }
 
+    /** The address clients download from: an explicit pack.url, else the running host's, else empty. */
+    private String deliveryUrl(CoreSettings.PackDelivery settings, Build build) {
+        if (!settings.url().isEmpty()) {
+            return settings.url();
+        }
+        PackHost running = host;
+        if (running != null && settings.host().enabled() && running.servedHash().filter(build.sha1()::equals).isPresent()) {
+            return HostAddress.packUrl(settings.host().publicUrl(), build.sha1());
+        }
+        return "";
+    }
+
+    /** State of the embedded host for status output. */
+    public record HostStatus(boolean enabled, Optional<InetSocketAddress> listening, Optional<String> servedHash,
+                             Optional<PackHost.Stats> stats, String publicUrl, List<Problem> problems) {
+    }
+
+    public HostStatus hostStatus() {
+        PackHost running = host;
+        CoreSettings.PackHost settings = delivery.get().host();
+        return new HostStatus(settings.enabled(), Optional.ofNullable(running).map(PackHost::address),
+                Optional.ofNullable(running).flatMap(PackHost::servedHash),
+                Optional.ofNullable(running).map(PackHost::stats), settings.publicUrl(), hostProblems);
+    }
+
+    /**
+     * Makes the running host match the configuration: starts, restarts on a
+     * changed setting or stops it. A bind failure is reported and leaves the
+     * rest of the module working.
+     */
+    private List<Problem> applyHost() {
+        CoreSettings.PackHost wanted = delivery.get().host();
+        PackHost running = host;
+        if (!wanted.enabled()) {
+            stopHost();
+            return List.of();
+        }
+        if (running != null && wanted.equals(hostSettings)) {
+            return List.of();
+        }
+        stopHost();
+        try {
+            PackHost started = PackHost.start(wanted, System::nanoTime);
+            host = started;
+            hostSettings = wanted;
+            publishToHost();
+            plugin.getLogger().info("Pack host listening on " + started.address().getHostString() + ":"
+                    + started.address().getPort());
+            return List.of();
+        } catch (IOException | RuntimeException failure) {
+            return List.of(new Problem("pack.host", "bind-failed", "could not listen on " + wanted.bind() + ":"
+                    + wanted.port() + " (" + failure.getClass().getSimpleName() + "); the port may be in use"));
+        }
+    }
+
+    private void stopHost() {
+        PackHost running = host;
+        host = null;
+        hostSettings = null;
+        if (running != null) {
+            running.stop();
+        }
+    }
+
+    /** Serves the last build from its file after checking that the file still has the build's hash. */
+    private void publishToHost() {
+        PackHost running = host;
+        Build build = lastBuild;
+        if (running == null || build == null) {
+            return;
+        }
+        try {
+            byte[] content = Files.readAllBytes(packFile);
+            if (HexFormat.of().formatHex(MessageDigest.getInstance("SHA-1").digest(content)).equals(build.sha1())) {
+                running.serve(build.sha1(), content);
+            } else {
+                plugin.getLogger().warning("Pack host: packs/vibecore-java.zip does not match the last build; not served");
+            }
+        } catch (IOException | NoSuchAlgorithmException failure) {
+            plugin.getLogger().warning("Pack host: the pack file could not be read (" + failure.getClass().getSimpleName() + ")");
+        }
+    }
+
     @Override
     public List<Problem> reload() {
+        List<Problem> problems = new ArrayList<>(applyHost());
+        hostProblems = List.copyOf(problems);
         Result<PackSource> source = PackSource.load(plugin.getDataFolder().toPath());
         if (!source.isAccepted()) {
-            return source.problems();
+            problems.addAll(source.problems());
+            return problems;
         }
         build(result -> {
         });
-        return List.of();
+        return problems;
     }
+
 
     public Optional<Build> lastBuild() {
         return Optional.ofNullable(lastBuild);
@@ -235,6 +335,9 @@ public final class PackModule implements VibeModule, Listener {
                 registry = working;
                 lastBuild = result.orThrow();
                 glyphs.update(outcome.glyphs());
+                if (host != null) {
+                    host.serve(lastBuild.sha1(), outcome.zip());
+                }
                 lastProblems = List.of();
             } else {
                 lastProblems = result.problems();
@@ -244,17 +347,17 @@ public final class PackModule implements VibeModule, Listener {
         return true;
     }
 
-    private record Compiled(Result<Build> result, Map<String, Integer> glyphs) {
+    private record Compiled(Result<Build> result, Map<String, Integer> glyphs, byte[] zip) {
     }
 
     private Compiled compileAndWrite(StableIdRegistry working) throws IOException {
         Result<PackSource> source = PackSource.load(plugin.getDataFolder().toPath());
         if (!source.isAccepted()) {
-            return new Compiled(Result.rejected(source.problems()), Map.of());
+            return new Compiled(Result.rejected(source.problems()), Map.of(), null);
         }
         Result<PackCompiler.Output> output = PackCompiler.compile(source.orThrow(), working);
         if (!output.isAccepted()) {
-            return new Compiled(Result.rejected(output.problems()), Map.of());
+            return new Compiled(Result.rejected(output.problems()), Map.of(), null);
         }
         PackCompiler.Output pack = output.orThrow();
         AtomicFiles.writeString(registryFile, working.serialize());
@@ -262,6 +365,6 @@ public final class PackModule implements VibeModule, Listener {
         AtomicFiles.writeString(packFile.resolveSibling("vibecore-java.sha1"), pack.sha1() + "\n");
         Build build = new Build(pack.sha1(), pack.zip().length, pack.glyphs().size(),
                 source.orThrow().items().size(), Instant.now());
-        return new Compiled(Result.accepted(build), pack.glyphs());
+        return new Compiled(Result.accepted(build), pack.glyphs(), pack.zip());
     }
 }
