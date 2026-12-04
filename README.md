@@ -12,25 +12,26 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 
 ## Development status
 
-> **VibeCore is under construction.** There is no release yet and it is not ready for production servers. The feature modules listed below are planned; only the core foundation is implemented. Configuration, commands and data formats may still change.
+> **VibeCore is under construction.** There is no release yet. The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change before the first release.
 
 | Area | Status |
 | --- | --- |
-| Core: lifecycle, validated configuration and safe reload, Turkish and English messages, module states, bounded workers, diagnostics | Implemented, unit tested; not yet run on a live server |
+| Core: lifecycle, validated configuration and safe reload, Turkish and English messages, module states, bounded workers, diagnostics | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Shared model: identifiers, schema migrations, typed and scoped variables with a variable store, persistent glyph and model data registry | Implemented, unit tested |
 | Condition and action engine: comparisons, branches, fail gates, variable actions with all-or-nothing commit | Implemented, unit tested |
-| Inventory menus: YAML menus with states, visibility, click actions and protected sessions | Implemented, unit tested; not yet run on a live server |
-| Shop actions: money through Vault, plain-item take and give, affordability conditions, reverting transactions | Implemented, unit tested; not yet run on a live server |
+| Inventory menus: YAML menus with states, visibility, click actions and protected sessions | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
+| Shop actions: money through Vault, plain-item take and give, affordability conditions, reverting transactions | Implemented, unit tested; item trades checked live, including repeated clicks and named items; Vault money not yet run live |
 | Command actions, paginated and generated shops | Planned |
-| HUDs on the action bar and boss bar with conditions and priorities, manual override, popups | Implemented, unit tested; not yet run on a live server |
+| HUDs on the action bar and boss bar with conditions and priorities, manual override, popups | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Cursor screens: per-viewer display panels with hover, click actions and safe close on sneak, menu, teleport, death, quit and reload | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
-| Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; not yet run on a live server |
+| Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Hologram media, motion keyframes, Bedrock fallback | Planned |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; not yet checked in a client |
 | Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
 | Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; not yet checked in a client |
-| Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; not yet checked in a client |
-| Built-in pack hosting, Bedrock pack | Planned |
+| Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer is checked live; download and apply in a real client not yet checked |
+| Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
+| Bedrock pack | Planned |
 | Visual editor and deployment | Planned |
 | Bedrock access through an optional bridge | Planned |
 
@@ -171,25 +172,26 @@ VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bi
 
 ### Geliştirme durumu
 
-> **VibeCore yapım aşamasındadır.** Henüz bir sürüm yayımlanmadı ve canlı sunucular için hazır değildir. Aşağıdaki özellik modülleri planlanmıştır; şu an yalnız çekirdek temel uygulanmıştır. Yapılandırma, komutlar ve veri biçimleri değişebilir.
+> **VibeCore yapım aşamasındadır.** Henüz bir sürüm yayımlanmadı. Aşağıda uygulandı olarak işaretlenen modüller birim testlerinden ve belirtilen yerlerde Paper 1.21.4 üzerindeki canlı denetimlerden geçer; diğerleri planlanmıştır. İlk sürümden önce yapılandırma, komutlar ve veri biçimleri değişebilir.
 
 | Alan | Durum |
 | --- | --- |
-| Çekirdek: yaşam döngüsü, doğrulanan yapılandırma ve güvenli yeniden yükleme, Türkçe ve İngilizce mesajlar, modül durumları, sınırlı arka plan işçileri, tanı bilgisi | Uygulandı, birim testleri var; henüz canlı sunucuda çalıştırılmadı |
+| Çekirdek: yaşam döngüsü, doğrulanan yapılandırma ve güvenli yeniden yükleme, Türkçe ve İngilizce mesajlar, modül durumları, sınırlı arka plan işçileri, tanı bilgisi | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | Ortak model: kimlikler, şema geçişleri, tipli ve kapsamlı değişkenler ve değişken deposu, kalıcı glyph ve model verisi kaydı | Uygulandı, birim testleri var |
 | Koşul ve eylem motoru: karşılaştırmalar, dallanma, başarısızlık kapıları, ya hep ya hiç işlenen değişken eylemleri | Uygulandı, birim testleri var |
-| Envanter menüleri: durumlar, görünürlük, tıklama eylemleri ve korumalı oturumlarla YAML menüler | Uygulandı, birim testleri var; henüz canlı sunucuda çalıştırılmadı |
-| Mağaza eylemleri: Vault ile para, düz eşya alma/verme, alım gücü koşulları, geri alınan işlemler | Uygulandı, birim testleri var; henüz canlı sunucuda çalıştırılmadı |
+| Envanter menüleri: durumlar, görünürlük, tıklama eylemleri ve korumalı oturumlarla YAML menüler | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| Mağaza eylemleri: Vault ile para, düz eşya alma/verme, alım gücü koşulları, geri alınan işlemler | Uygulandı, birim testleri var; eşya takası art arda tıklama ve isimli eşyayla canlı denendi; Vault parası henüz canlı denenmedi |
 | Komut eylemleri, sayfalı ve üretilen mağazalar | Planlandı |
-| Koşul ve önceliğe göre actionbar ve bossbar HUD'ları, elle seçim, popup'lar | Uygulandı, birim testleri var; henüz canlı sunucuda çalıştırılmadı |
-| İmleç ekranları | Planlandı |
-| Metin hologramları: süreli slaytlı tasarımlar, izleyiciye özel metin ve görünürlük, yerleşimler | Uygulandı, birim testleri var; henüz canlı sunucuda çalıştırılmadı |
+| Koşul ve önceliğe göre actionbar ve bossbar HUD'ları, elle seçim, popup'lar | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| İmleç ekranları: izleyiciye özel panel, üzerine gelme, tıklama eylemleri; eğilme, menü, ışınlanma, ölüm, çıkış ve yeniden yüklemede güvenli kapanış | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| Metin hologramları: süreli slaytlı tasarımlar, izleyiciye özel metin ve görünürlük, yerleşimler | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | Hologram medyası, hareket anahtar kareleri, Bedrock yedeği | Planlandı |
 | Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; henüz istemcide denenmedi |
 | Rozet piksel stüdyosu, metin rasterleştirme, Bedrock rozet fontları | Planlandı |
 | Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; henüz istemcide denenmedi |
-| Paket dağıtımı: girişte veya komutla sunma, yanıt takibi, tut ya da at politikası | Uygulandı; henüz istemcide denenmedi |
-| Dahili paket barındırma, Bedrock paketi | Planlandı |
+| Paket dağıtımı: girişte veya komutla sunma, yanıt takibi, tut ya da at politikası | Uygulandı; paket teklifi canlı denendi; gerçek istemcide indirme ve uygulama henüz denenmedi |
+| Dahili paket barındırma: yalnız güncel paket, hash ile, hız sınırlı, varsayılan kapalı | Uygulandı, birim testleri var; HTTP davranışı Paper 1.21.4 üzerinde canlı denendi |
+| Bedrock paketi | Planlandı |
 | Görsel editör ve dağıtım | Planlandı |
 | İsteğe bağlı köprüyle Bedrock erişimi | Planlandı |
 
@@ -219,6 +221,12 @@ Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi ge
 - `open-command: [shop, market]` (ad veya liste; küçük harf `a-z0-9_-`, en çok 32 karakter) `/shop` ve `/market` komutlarını `/vibecore menu open` ile aynı yetki denetimleriyle menüyü açan kısa komutlar olarak kaydeder. Yeniden yükleme ve durdurmada eklenir/kaldırılır, tamamlama yenilenir. Başka bir menünün, VibeCore'un (`vibecore`, `vc`) veya mevcut bir sunucu komutunun adı sorun olarak bildirilir, menüler eskisi gibi kalır; hiçbir şey ezilmez.
 - Menü komutundan sonra yazılan kelimeler başlık, ad, lore ve mesajlarda `{arg1}`–`{arg9}` ve `{args}` (hepsi) olarak kullanılır; en çok 9 kelime, her biri 64 karakter, kontrol, biçim ve `§` karakteri olmadan; düz metin olarak eklenir, yani MiniMessage etiketleri uygulanmaz, gösterilir. `/vibecore menu open <menü> <oyuncu> kelimeler...` içinde üçüncü kelime oyuncudur; kendin için `-` yaz. Argümanlar asla komutlara eklenmez: `{arg` içeren `emit: command` şablonları reddedilir, çünkü serbest metnin orada güvenli türlü bir biçimi yoktur.
 - `/vibecore reload` bütün menü ve değişken dosyalarını birlikte doğrular; hatalı dosya önceki menüleri etkin bırakır.
+
+### İmleç ekranları
+
+`modules.cursor: true` ile açılır; yeniden yükleyip `/vibecore screen open example` çalıştırın. Nişangâhla hedefleyin, iki fare tuşundan biriyle tıklayın, kapatmak için eğilin. Panel açıldığı yerde kalır; açılış noktasından üç bloktan fazla uzaklaşınca, menü açılınca, ışınlanma, dünya değişimi, ölüm, çıkış veya yeniden yüklemede kapanır. Ekran açıkken blok kırma, koyma ve saldırı engellenir. Panel yalnız açan oyuncuya gösterilir ve dünyaya kaydedilmez.
+
+Ekran dosyaları `screens/` altındadır; `screens/shop/main.yml` dosyası `vibecore:shop/main` olur. `schema-version: 1`, 0,5–6 blok genişlik/yükseklik ve 1–5 blok `distance` gerekir; isteğe bağlı `permission`, sekiz haneli ARGB `background` ve MiniMessage `sneak-hint` verilebilir. Ekran başına en çok 64 öğe; her öğe sol üst köşeden normalleştirilmiş `x`, `y`, `width`, `height`, `text` ve isteğe bağlı `hover-text`, `visible`, `enabled` koşulları ile menü sözdizimini kullanan `click` zinciri alır. Üst üste binen öğelerde imlecin altındaki son görünür ve etkin öğe tıklamayı alır; yetki ve koşullar her tıklamada yeniden denetlenir ve aynı tick'teki ardışık tıklamalar tek tıklama sayılır. `/vibecore screen open <ekran> [oyuncu]`, `close [oyuncu]` ve `list` komutları ayrı yetkilerle çalışır.
 
 ### HUD ve popup'lar
 
