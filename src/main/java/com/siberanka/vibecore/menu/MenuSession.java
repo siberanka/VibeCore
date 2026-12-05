@@ -1,5 +1,8 @@
 package com.siberanka.vibecore.menu;
 
+import com.siberanka.vibecore.project.Identifier;
+import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -15,24 +18,88 @@ import org.bukkit.inventory.InventoryHolder;
  */
 public final class MenuSession implements InventoryHolder {
 
+    /** The menu and page a session was opened from, so a back button can return to the same page. */
+    public record Origin(Identifier menu, int page) {
+    }
+
     private final UUID id = UUID.randomUUID();
     private final UUID viewer;
     private final MenuDefinition menu;
-    private final Inventory inventory;
+    private Inventory inventory;
     private final Map<Integer, MenuItem> items;
     private final MenuArguments arguments;
+    private final Origin origin;
+    /** Entries the viewer can currently see, in order; the pages are cut from this list, so hidden entries leave no gap. */
+    private List<MenuItem> entries;
+    /** What is drawn in each slot of the paginated region on the current page; clicks are matched against it. */
+    private Map<Integer, MenuItem> drawn = Map.of();
+    private int titledPages = 1;
     private int page;
     private int quantity = 1;
     private long lastClickNanos = Long.MIN_VALUE;
     private boolean busy;
     private boolean closed;
 
-    MenuSession(UUID viewer, MenuDefinition menu, Component title, MenuArguments arguments) {
+    /** Creates the session; the inventory is attached once the first title can be rendered. */
+    MenuSession(UUID viewer, MenuDefinition menu, MenuArguments arguments, Origin origin) {
         this.arguments = Objects.requireNonNull(arguments, "arguments");
         this.viewer = Objects.requireNonNull(viewer, "viewer");
         this.menu = Objects.requireNonNull(menu, "menu");
-        this.inventory = Bukkit.createInventory(this, menu.size(), title);
+        this.origin = origin;
         this.items = menu.bySlot();
+        this.entries = menu.pages() == null ? List.of() : menu.pages().entries();
+    }
+
+    /** Creates the inventory with its first title. */
+    void attach(Component title) {
+        this.inventory = Bukkit.createInventory(this, menu.size(), title);
+        this.titledPages = pageCount();
+    }
+
+    /** Where this session was opened from, or null when it was opened directly. */
+    public Origin origin() {
+        return origin;
+    }
+
+    /**
+     * Replaces the entries the viewer can see. Pages are recut from the new list and the current page is kept
+     * inside it.
+     */
+    void layout(List<MenuItem> visible) {
+        this.entries = List.copyOf(visible);
+        this.page = MenuPages.clamp(page, pageCount());
+        Map<Integer, MenuItem> slots = new HashMap<>();
+        if (menu.pages() != null) {
+            List<Integer> region = menu.pages().slots();
+            for (int position = 0; position < region.size(); position++) {
+                long index = (long) page * region.size() + position;
+                if (index < entries.size()) {
+                    slots.put(region.get(position), entries.get((int) index));
+                }
+            }
+        }
+        this.drawn = Map.copyOf(slots);
+    }
+
+    /** Whether the number of pages differs from the one the title was last rendered with; resets the mark. */
+    boolean pageCountChanged() {
+        boolean changed = titledPages != pageCount();
+        titledPages = pageCount();
+        return changed;
+    }
+
+    /** Opens on a 0-based page, kept inside the available pages. */
+    void setPage(int target) {
+        this.page = MenuPages.clamp(target, pageCount());
+    }
+
+    /** Entries currently visible to the viewer. */
+    List<MenuItem> entries() {
+        return entries;
+    }
+
+    Map<Integer, MenuItem> drawn() {
+        return drawn;
     }
 
     public UUID id() {
@@ -57,7 +124,7 @@ public final class MenuSession implements InventoryHolder {
         if (fixed != null || menu.pages() == null) {
             return fixed;
         }
-        return menu.pages().entryAt(page, slot);
+        return drawn.get(slot);
     }
 
     /** Current page, 0-based. */
@@ -66,7 +133,7 @@ public final class MenuSession implements InventoryHolder {
     }
 
     public int pageCount() {
-        return menu.pageCount();
+        return menu.pages() == null ? 1 : MenuPages.count(entries.size(), menu.pages().perPage());
     }
 
     public boolean hasNext() {

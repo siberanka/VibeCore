@@ -14,6 +14,8 @@ import java.util.regex.Pattern;
  *   <li>{@code {cost:N}}, {@code {items:N}}: N times the session quantity, formatted</li>
  *   <li>{@code {item:material}}: the item's translated name</li>
  *   <li>{@code {lang:shop.key|a|b}}: a bundled or overridden message whose {@code {0}} to {@code {3}} are replaced</li>
+ *   <li>{@code {quota:left:shop/entry/buy}}, {@code max} and {@code reset}: what is left of a shop limit or
+ *       stock for the viewer, its size, and the time until it resets (empty when it never does)</li>
  * </ul>
  * Numbers and keys are validated tokens, so nothing typed by a player can
  * ever reach the expanded text.
@@ -22,15 +24,22 @@ public final class MenuPlaceholders {
 
     /** Values a template may use. {@code lang} and {@code itemName} may be null in contexts without them. */
     public record Context(int page, int pages, int quantity, String locale,
-                          Function<String, String> lang, Function<String, String> itemName) {
+                          Function<String, String> lang, Function<String, String> itemName,
+                          Function<String, String> quota) {
 
-        public static final Context NONE = new Context(1, 1, 1, "en", key -> null, key -> key);
+        public static final Context NONE = new Context(1, 1, 1, "en", key -> null, key -> key, key -> "");
+
+        public Context(int page, int pages, int quantity, String locale, Function<String, String> lang,
+                       Function<String, String> itemName) {
+            this(page, pages, quantity, locale, lang, itemName, key -> "");
+        }
     }
 
     private static final String NUMBER = "[0-9]{1,10}(?:\\.[0-9]{1,2})?";
-    private static final Pattern LANG = Pattern.compile("\\{lang:(shop\\.[a-z0-9.-]{1,60})((?:\\|[A-Za-z0-9_.,-]{0,64}){0,4})\\}");
+    private static final Pattern LANG = Pattern.compile("\\{lang:(shop\\.[a-z0-9.-]{1,60})((?:\\|[A-Za-z0-9_.,/-]{0,64}){0,4})\\}");
     private static final Pattern NUMBERED = Pattern.compile("\\{(price|cost|items):(" + NUMBER + ")\\}");
     private static final Pattern ITEM = Pattern.compile("\\{item:([a-z0-9_]{1,64})\\}");
+    private static final Pattern QUOTA = Pattern.compile("\\{quota:((?:left|max|reset):[a-z0-9_./-]{1,120})\\}");
     private static final Pattern ARGUMENT = Pattern.compile("\\{([0-3])\\}");
 
     private MenuPlaceholders() {
@@ -54,6 +63,8 @@ public final class MenuPlaceholders {
             }
             return Matcher.quoteReplacement(MoneyFormat.format(value, context.locale()));
         });
+        text = QUOTA.matcher(text).replaceAll(match ->
+                Matcher.quoteReplacement(context.quota().apply(match.group(1))));
         return ITEM.matcher(text).replaceAll(match ->
                 Matcher.quoteReplacement(context.itemName().apply(match.group(1))));
     }

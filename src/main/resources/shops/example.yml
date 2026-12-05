@@ -9,6 +9,11 @@
 # Clicks: left = buy one bundle, right = sell one bundle, shift + left = buy shift-multiplier
 # bundles, shift + right = sell every plain matching item (at most sell-all-max). Named,
 # enchanted or otherwise customised items are never taken.
+# Limits and stock (optional, per entry; one bundle is one click of buying):
+#   limit: {amount: 5, per: day, scope: player, sells: false}   # per: day, week or forever; scope: player or server
+#   stock: {amount: 100, restock: 6h}                          # shared by everyone; restock refills it
+# Counters are stored in hidden variables, so they survive restarts and reloads. Days and weeks
+# start at midnight of the time zone in config.yml (shop.timezone).
 # Run /vibecore shop export example to turn this shop into editable menu files under menus/.
 schema-version: 1
 title: "<dark_green>Farm shop <gray>({page}/{pages})"
@@ -51,8 +56,8 @@ entries:
     sell: 20
     lore: ["<gray>A hearty meal."]
   cooked_porkchop: {material: cooked_porkchop, amount: 16, buy: 60, sell: 19}
-  golden_carrot: {material: golden_carrot, amount: 8, buy: 96, sell: 30}
-  honey_bottle: {material: honey_bottle, amount: 4, buy: 48, sell: 15}
+  golden_carrot: {material: golden_carrot, amount: 8, buy: 96, sell: 30, limit: {amount: 5, per: day}}
+  honey_bottle: {material: honey_bottle, amount: 4, buy: 48, sell: 15, stock: {amount: 40, restock: 6h}}
   hay_block: {material: hay_block, amount: 4, buy: 72, sell: 24}
   bone_meal: {material: bone_meal, amount: 16, buy: 40}          # buy only
   wheat_seeds: {material: wheat_seeds, amount: 32, buy: 12}      # buy only
@@ -62,3 +67,5 @@ entries:
     buy: 1500
     sell: 400
     confirm: true      # this entry opens the amount selector
+    limit: {amount: 3, per: week}
+    stock: {amount: 20, restock: 1d}

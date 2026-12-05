@@ -73,3 +73,11 @@ pack:
     max-concurrent: 8
     # A transfer that takes longer is cut off (5 to 3600 seconds).
     request-timeout-seconds: 120
+
+# Shops (menu module). Daily and weekly shop limits and stock restocks start
+# again at midnight of this time zone. "system" uses the time zone of the
+# server's operating system; otherwise use a zone name such as
+# Europe/Istanbul or America/New_York, or an offset such as UTC+03:00.
+# Changes apply on /vibecore reload; counters already stored keep their windows.
+shop:
+  timezone: system

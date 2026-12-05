@@ -49,6 +49,7 @@ public final class PlayerWorld implements Facts, SideEffects {
     private final Messages messages;
     private final Logger logger;
     private final Path ledger;
+    private volatile TransactionPlan lastPlan;
 
     private final Facts adminFacts;
 
@@ -66,6 +67,9 @@ public final class PlayerWorld implements Facts, SideEffects {
 
     @Override
     public Result<Boolean> test(Condition.Fact fact) {
+        if (fact.arguments().containsKey("times")) {
+            return Result.rejected("condition", "unsupported-fact", "'times: quantity' needs an amount selector menu");
+        }
         return switch (fact.type()) {
             case "money" -> economy()
                     .map(provider -> Result.accepted(provider.balance(player)
@@ -185,6 +189,7 @@ public final class PlayerWorld implements Facts, SideEffects {
                     : unmet("menu.inventory-full", "", material);
         }
 
+        lastPlan = plan;
         String transaction = UUID.randomUUID().toString().substring(0, 8);
         Deque<Step> undo = new ArrayDeque<>();
         EconomyProvider economy = provider;
@@ -220,6 +225,11 @@ public final class PlayerWorld implements Facts, SideEffects {
                     () -> economy.withdraw(player, plan.moneyGive())));
         }
         return Result.accepted(() -> revert(transaction, plan, undo));
+    }
+
+    /** The concrete plan of the most recent transaction, with sell-all sales resolved to counts; for the shop log. */
+    public Optional<TransactionPlan> lastPlan() {
+        return Optional.ofNullable(lastPlan);
     }
 
     /** One revert step; returns false when the revert did not succeed. */

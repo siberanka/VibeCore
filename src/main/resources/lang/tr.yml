@@ -51,7 +51,7 @@ reload:
 
 menu:
   disabled: "<red>Menü modülü etkin değil.</red>"
-  usage: "<gray>Kullanım: <white>/vibecore menu open [menü] [oyuncu|-] [argümanlar...]</white>, <white>close [oyuncu]</white> veya <white>list</white></gray>"
+  usage: "<gray>Kullanım: <white>/vibecore menu open [menü] [oyuncu|-] [page:N] [argümanlar...]</white>, <white>close [oyuncu]</white> veya <white>list</white></gray>"
   unknown: "<red>Bilinmeyen menü: <white><menu></white>.</red>"
   args-invalid: "<red>Bu argümanlar kabul edilmedi: <reason>.</red>"
   denied: "<red>Bu menüyü açamazsın.</red>"
@@ -183,16 +183,27 @@ shop:
     buy-short: "<gray>Satın al <white>{0}x</white>: <red>{price:{1}}</red> <dark_gray>(yetersiz para)</dark_gray></gray>"
     sell: "<gray>Sat <white>{0}x</white>: <gold>{price:{1}}</gold></gray>"
     sell-none: "<gray>Sat <white>{0}x</white>: <gold>{price:{1}}</gold> <dark_gray>(elinde yok)</dark_gray></gray>"
+    buy-blocked: "<gray>Satın al <white>{0}x</white>: <dark_gray>şu an alınamaz</dark_gray></gray>"
+    sell-blocked: "<gray>Sat <white>{0}x</white>: <dark_gray>sınıra ulaşıldı</dark_gray></gray>"
+    stock: "<gray>Stokta: <white>{quota:left:{0}}</white>/{quota:max:{0}}{quota:reset:{0}}</gray>"
+    limit: "<gray>Sınır: <white>{quota:left:{0}}</white>/{quota:max:{0}} kaldı{quota:reset:{0}}</gray>"
+    sell-limit: "<gray>Satış sınırı: <white>{quota:left:{0}}</white>/{quota:max:{0}} kaldı{quota:reset:{0}}</gray>"
   legend:
     buy: "<yellow>Sol tık</yellow> <gray>· {0}x satın al</gray>"
     sell: "<yellow>Sağ tık</yellow> <gray>· {0}x sat</gray>"
     buy-more: "<yellow>Shift + sol tık</yellow> <gray>· {0}x satın al</gray>"
     sell-all: "<yellow>Shift + sağ tık</yellow> <gray>· hepsini sat</gray>"
     choose: "<yellow>Tıkla</yellow> <gray>· miktarı seç</gray>"
+  quota:
+    reset: " <dark_gray>· sıfırlanmasına {0}</dark_gray>"
   msg:
     bought: "<green><white>{items:{0}}x {item:{2}}</white> satın alındı: <white>{cost:{1}}</white>.</green>"
     sold: "<green><white>{items:{0}}x {item:{2}}</white> satıldı: <white>{cost:{1}}</white>.</green>"
     sold-all: "<green>Tüm <white>{item:{0}}</white> eşyaların satıldı.</green>"
+    out-of-stock: "<red>Stokta yeterli yok (<white><left></white> kaldı).</red><reset>"
+    limit-buy: "<red>Satın alma sınırına ulaştın (<white><left></white> kaldı).</red><reset>"
+    limit-sell: "<red>Satış sınırına ulaştın (<white><left></white> kaldı).</red><reset>"
+    limit-failed: "<red>İşlem tamamlanamadı. Hiçbir şey alınmadı.</red>"
   select:
     title: "<dark_gray>{item:{0}}"
     minus: "<red>-{0}</red>"
@@ -203,15 +214,24 @@ shop:
     buy: "<green>Satın al</green>"
     sell: "<gold>Sat</gold>"
     total: "<gray><white>{items:{0}}</white> için <white>{cost:{1}}</white></gray>"
+    buy-short: "<red>Satın al</red> <dark_gray>(yeterli paran yok)</dark_gray>"
+    buy-blocked: "<red>Satın alınamaz</red>"
+    sell-none: "<red>Sat</red> <dark_gray>(yeterli eşya yok)</dark_gray>"
+    sell-blocked: "<red>Satılamaz</red>"
+    blocked-hint: "<gray>Sınır veya stok bu miktara izin vermiyor.</gray>"
 
 shopcmd:
-  usage: "<gray>Kullanım: <white>/vibecore shop</white> (merkez), <white>open <mağaza> [oyuncu]</white>, <white>list</white> veya <white>export <mağaza></white></gray>"
+  usage: "<gray>Kullanım: <white>/vibecore shop</white> (merkez), <white>open <mağaza> [oyuncu] [page:N]</white>, <white>list</white>, <white>log [oyuncu] [sınır]</white> veya <white>export <mağaza></white></gray>"
   unknown: "<red>Bilinmeyen mağaza: <white><shop></white>.</red>"
   no-hub: "<red>Hiçbir mağazanın kategorisi yok, bu yüzden merkez menü yok. Mağazayı adıyla aç.</red>"
   list-header: "<gray>Mağazalar: <white><count></white></gray>"
   list-entry: " <white><shop></white> <dark_gray>(<entries> ürün, <hub>)</dark_gray>"
   exported: "<green><white><count></white> menü dosyası dışa aktarıldı, ilki <white><file></white>.</green> <gray>Kopyayı kullanmak için mağaza dosyasını kaldır veya yeniden adlandır ve yeniden yükle.</gray>"
   export-failed: "<red>Hiçbir şey dışa aktarılmadı: <reason>.</red>"
+  log-header: "<gray>Son mağaza işlemleri: <white><count></white></gray>"
+  log-entry: " <dark_gray><time></dark_gray> <white><player></white> <gray><kind></gray> <white><amount>x <material></white> <dark_gray>karşılığı</dark_gray> <gold><price></gold> <dark_gray>(<shop>/<entry>)</dark_gray>"
+  log-empty: "<gray>Henüz kaydedilmiş mağaza işlemi yok.</gray>"
+  log-limit: "<red>Sınır 1 ile <max> arasında bir sayı olmalı.</red>"
 
 panel:
   title: "<#67e8f9>VibeCore Yönetim Paneli</#67e8f9>"

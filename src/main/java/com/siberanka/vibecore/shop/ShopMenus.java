@@ -35,14 +35,16 @@ public final class ShopMenus {
      * @param prefix        id prefix placed before the shop path, {@code "shops/"} for live shops or {@code "shop-"} for an export
      * @param hub           menu the back button opens, or null when there is no hub
      * @param openCommands  whether the document keeps the shop's open-command (an export must not)
+     * @param quotas        whether limits and stock are enforced and shown (an export has neither)
      */
-    public record Naming(String prefix, Identifier hub, boolean openCommands) {
+    public record Naming(String prefix, Identifier hub, boolean openCommands, boolean quotas) {
         public static Naming live(Identifier hub) {
-            return new Naming("shops/", hub, true);
+            return new Naming("shops/", hub, true, true);
         }
 
+        /** An export keeps no open-command and no limits or stock: those belong to the shop file. */
         public static Naming export(Identifier hub) {
-            return new Naming("shop-", hub, false);
+            return new Naming("shop-", hub, false, false);
         }
 
         Identifier main(ShopDefinition shop) {
@@ -66,7 +68,7 @@ public final class ShopMenus {
         for (ShopDefinition.Entry entry : shop.entries()) {
             entries.put(entry.key(), entryItem(shop, entry, naming));
             if (shop.confirms(entry)) {
-                documents.put(naming.selector(shop, entry.key()), selector(shop, entry, main));
+                documents.put(naming.selector(shop, entry.key()), selector(shop, entry, main, naming));
             }
         }
         Map<String, Object> items = frame(shop.rows(), shop.filler(), naming.hub());
@@ -182,52 +184,110 @@ public final class ShopMenus {
                 "actions", map("left", List.of(emit("type", "close")))));
         if (hub != null) {
             items.put("hub", map("slot", base, "material", "compass", "name", "{lang:shop.nav.hub}",
-                    "actions", map("left", List.of(emit("type", "open", "menu", hub.toString())))));
+                    "actions", map("left", List.of(emit("type", "open", "menu", hub.toString(), "page", "return")))));
         }
         return items;
     }
 
     // ---- entries
 
+    /** How one direction of an entry looks and behaves: as offered, short of money or items, or blocked by a limit. */
+    private enum Side { OK, SHORT, BLOCKED }
+
     private static Map<String, Object> entryItem(ShopDefinition shop, ShopDefinition.Entry entry, Naming naming) {
         boolean confirm = shop.confirms(entry);
         int multiplier = shiftMultiplier(shop, entry);
+        List<QuotaSpec> quotas = naming.quotas() ? entry.quotas(shop.id()) : List.of();
         Map<String, Object> item = new LinkedHashMap<>();
         item.put("material", entry.material());
         item.put("amount", entry.amount());
         if (entry.name() != null) {
             item.put("name", entry.name());
         }
-        item.put("lore", lore(entry, confirm, multiplier, true, true));
+        item.put("lore", lore(shop, entry, quotas, confirm, multiplier, Side.OK, Side.OK));
         if (entry.permission() != null) {
             item.put("visible", map("has-permission", entry.permission()));
         }
         List<Object> states = new ArrayList<>();
-        for (boolean[] combo : new boolean[][] {{false, false}, {false, true}, {true, false}}) {
-            boolean afford = combo[0];
-            boolean have = combo[1];
-            boolean affordRelevant = entry.buy() != null;
-            boolean haveRelevant = entry.sell() != null;
-            // flags that do not apply to this entry stay true, so each distinct state is generated once
-            if ((!affordRelevant && !afford) || (!haveRelevant && !have)) {
-                continue;
+        for (Side buy : sides(entry.buy() != null, hasBuyQuota(quotas))) {
+            for (Side sell : sides(entry.sell() != null, hasSellQuota(quotas))) {
+                if (buy == Side.OK && sell == Side.OK) {
+                    continue;
+                }
+                List<Object> conditions = new ArrayList<>();
+                if (entry.buy() != null) {
+                    conditions.add(buyWhen(entry, quotas, buy, false));
+                }
+                if (entry.sell() != null) {
+                    conditions.add(sellWhen(entry, quotas, sell, false));
+                }
+                states.add(map("when", conditions.size() == 1 ? conditions.getFirst() : map("all", conditions),
+                        "lore", lore(shop, entry, quotas, confirm, multiplier, buy, sell)));
             }
-            List<Object> conditions = new ArrayList<>();
-            if (!afford) {
-                conditions.add(map("not", map("has-money", price(entry.buy()))));
-            }
-            if (!have) {
-                conditions.add(map("not", map("has-item", map("material", entry.material(),
-                        "amount", entry.amount()))));
-            }
-            states.add(map("when", conditions.size() == 1 ? conditions.getFirst() : map("all", conditions),
-                    "lore", lore(entry, confirm, multiplier, afford, have)));
         }
         if (!states.isEmpty()) {
             item.put("states", states);
         }
-        item.put("actions", actions(shop, entry, naming, confirm, multiplier));
+        item.put("actions", actions(shop, entry, naming, quotas, confirm, multiplier));
         return item;
+    }
+
+    private static List<Side> sides(boolean offered, boolean limited) {
+        if (!offered) {
+            return List.of(Side.OK);
+        }
+        return limited ? List.of(Side.OK, Side.SHORT, Side.BLOCKED) : List.of(Side.OK, Side.SHORT);
+    }
+
+    private static boolean hasBuyQuota(List<QuotaSpec> quotas) {
+        return quotas.stream().anyMatch(spec -> spec.kind() != QuotaSpec.Kind.SELL_LIMIT);
+    }
+
+    private static boolean hasSellQuota(List<QuotaSpec> quotas) {
+        return quotas.stream().anyMatch(spec -> spec.kind() == QuotaSpec.Kind.SELL_LIMIT);
+    }
+
+    /** A condition that holds when every allowance of the side has room for one bundle (or the selector quantity). */
+    private static Object quotaOpen(List<QuotaSpec> quotas, boolean selling, boolean times) {
+        List<Object> checks = new ArrayList<>();
+        for (QuotaSpec spec : quotas) {
+            if ((spec.kind() == QuotaSpec.Kind.SELL_LIMIT) == selling) {
+                checks.add(times ? map("has-quota", map("key", spec.key().toString(), "times", "quantity"))
+                        : map("has-quota", spec.key().toString()));
+            }
+        }
+        return checks.isEmpty() ? null : checks.size() == 1 ? checks.getFirst() : map("all", checks);
+    }
+
+    private static Object all(List<Object> conditions) {
+        List<Object> present = conditions.stream().filter(java.util.Objects::nonNull).toList();
+        return present.size() == 1 ? present.getFirst() : map("all", present);
+    }
+
+    /** The condition of one buy side; with {@code times} the amounts scale with the selector quantity. */
+    private static Object buyWhen(ShopDefinition.Entry entry, List<QuotaSpec> quotas, Side side, boolean times) {
+        Object afford = map("has-money", times ? map("amount", price(entry.buy()), "times", "quantity")
+                : price(entry.buy()));
+        Object open = quotaOpen(quotas, false, times);
+        return switch (side) {
+            case OK -> all(java.util.Arrays.asList(afford, open));
+            case SHORT -> all(java.util.Arrays.asList(map("not", afford), open));
+            case BLOCKED -> map("not", open);
+        };
+    }
+
+    private static Object sellWhen(ShopDefinition.Entry entry, List<QuotaSpec> quotas, Side side, boolean times) {
+        Map<String, Object> need = map("material", entry.material(), "amount", entry.amount());
+        if (times) {
+            need.put("times", "quantity");
+        }
+        Object have = map("has-item", need);
+        Object open = quotaOpen(quotas, true, times);
+        return switch (side) {
+            case OK -> all(java.util.Arrays.asList(have, open));
+            case SHORT -> all(java.util.Arrays.asList(map("not", have), open));
+            case BLOCKED -> map("not", open);
+        };
     }
 
     /** Bundles bought by shift-left, bounded so one purchase never exceeds the per-effect item limit. */
@@ -235,19 +295,44 @@ public final class ShopMenus {
         return Math.max(1, Math.min(shop.shiftMultiplier(), MenuEffect.MAX_ITEMS / entry.amount()));
     }
 
-    private static List<String> lore(ShopDefinition.Entry entry, boolean confirm, int multiplier, boolean afford,
-                                     boolean have) {
+    /** The reference of an allowance inside {@code {quota:...}} placeholders: its variable path below {@code shop/}. */
+    static String reference(QuotaSpec spec) {
+        return spec.key().path().substring("shop/".length());
+    }
+
+    private static String quotaLine(QuotaSpec spec) {
+        String key = switch (spec.kind()) {
+            case STOCK -> "stock";
+            case BUY_LIMIT -> "limit";
+            case SELL_LIMIT -> "sell-limit";
+        };
+        return "{lang:shop.lore." + key + "|" + reference(spec) + "}";
+    }
+
+    private static List<String> lore(ShopDefinition shop, ShopDefinition.Entry entry, List<QuotaSpec> quotas,
+                                     boolean confirm, int multiplier, Side buy, Side sell) {
         List<String> lines = new ArrayList<>(entry.lore());
         if (!lines.isEmpty()) {
             lines.add("");
         }
         String amount = Integer.toString(entry.amount());
         if (entry.buy() != null) {
-            lines.add("{lang:shop.lore." + (afford ? "buy" : "buy-short") + "|" + amount + "|" + plain(entry.buy()) + "}");
+            String key = switch (buy) {
+                case OK -> "buy";
+                case SHORT -> "buy-short";
+                case BLOCKED -> "buy-blocked";
+            };
+            lines.add("{lang:shop.lore." + key + "|" + amount + "|" + plain(entry.buy()) + "}");
         }
         if (entry.sell() != null) {
-            lines.add("{lang:shop.lore." + (have ? "sell" : "sell-none") + "|" + amount + "|" + plain(entry.sell()) + "}");
+            String key = switch (sell) {
+                case OK -> "sell";
+                case SHORT -> "sell-none";
+                case BLOCKED -> "sell-blocked";
+            };
+            lines.add("{lang:shop.lore." + key + "|" + amount + "|" + plain(entry.sell()) + "}");
         }
+        quotas.forEach(spec -> lines.add(quotaLine(spec)));
         lines.add("");
         if (confirm) {
             lines.add("{lang:shop.legend.choose}");
@@ -262,14 +347,19 @@ public final class ShopMenus {
         if (entry.buy() != null && multiplier > 1) {
             lines.add("{lang:shop.legend.buy-more|" + entry.amount() * multiplier + "}");
         }
-        if (entry.sell() != null) {
+        if (entry.sell() != null && !sellAllLimited(quotas)) {
             lines.add("{lang:shop.legend.sell-all}");
         }
         return lines;
     }
 
+    /** A limited sale cannot sell everything at once: how many bundles go is not known until the sale runs. */
+    private static boolean sellAllLimited(List<QuotaSpec> quotas) {
+        return hasSellQuota(quotas);
+    }
+
     private static Map<String, Object> actions(ShopDefinition shop, ShopDefinition.Entry entry, Naming naming,
-                                               boolean confirm, int multiplier) {
+                                               List<QuotaSpec> quotas, boolean confirm, int multiplier) {
         Map<String, Object> actions = new LinkedHashMap<>();
         if (confirm) {
             List<Object> open = List.of(emit("type", "open", "menu", naming.selector(shop, entry.key()).toString()));
@@ -280,33 +370,54 @@ public final class ShopMenus {
             return actions;
         }
         if (entry.buy() != null) {
-            actions.put("left", buyChain(shop, entry, 1));
+            actions.put("left", buyChain(shop, entry, quotas, 1, false));
             if (multiplier > 1) {
-                actions.put("shift-left", buyChain(shop, entry, multiplier));
+                actions.put("shift-left", buyChain(shop, entry, quotas, multiplier, false));
             }
         }
         if (entry.sell() != null) {
-            actions.put("right", sellChain(shop, entry));
-            actions.put("shift-right", sellAllChain(shop, entry));
+            actions.put("right", sellChain(shop, entry, quotas, false));
+            if (!sellAllLimited(quotas)) {
+                actions.put("shift-right", sellAllChain(shop, entry));
+            }
         }
         return actions;
     }
 
-    private static List<Object> buyChain(ShopDefinition shop, ShopDefinition.Entry entry, int multiplier) {
+    private static void quotaEmits(List<Object> chain, List<QuotaSpec> quotas, boolean selling, int bundles,
+                                   boolean times) {
+        for (QuotaSpec spec : quotas) {
+            if ((spec.kind() == QuotaSpec.Kind.SELL_LIMIT) == selling) {
+                Map<String, Object> arguments = map("type", "quota", "key", spec.key().toString(), "amount", bundles);
+                if (times) {
+                    arguments.put("times", "quantity");
+                }
+                chain.add(map("emit", arguments));
+            }
+        }
+    }
+
+    private static List<Object> buyChain(ShopDefinition shop, ShopDefinition.Entry entry, List<QuotaSpec> quotas,
+                                         int multiplier, boolean times) {
         BigDecimal total = entry.buy().multiply(BigDecimal.valueOf(multiplier));
         int items = entry.amount() * multiplier;
         List<Object> chain = new ArrayList<>();
+        quotaEmits(chain, quotas, false, multiplier, times);
         chain.add(emit("type", "money-take", "amount", price(total)));
         chain.add(emit("type", "item-give", "material", entry.material(), "amount", items));
+        chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "buy"));
         feedback(chain, shop.feedback().buySound(), "entity.experience_orb.pickup", 1.1,
                 message(shop.feedback().buyMessage(), "shop.msg.bought", entry, items, total));
         return chain;
     }
 
-    private static List<Object> sellChain(ShopDefinition shop, ShopDefinition.Entry entry) {
+    private static List<Object> sellChain(ShopDefinition shop, ShopDefinition.Entry entry, List<QuotaSpec> quotas,
+                                          boolean times) {
         List<Object> chain = new ArrayList<>();
+        quotaEmits(chain, quotas, true, 1, times);
         chain.add(emit("type", "item-take", "material", entry.material(), "amount", entry.amount()));
         chain.add(emit("type", "money-give", "amount", price(entry.sell())));
+        chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell"));
         feedback(chain, shop.feedback().sellSound(), "entity.villager.trade", 1.0,
                 message(shop.feedback().sellMessage(), "shop.msg.sold", entry, entry.amount(), entry.sell()));
         return chain;
@@ -316,6 +427,7 @@ public final class ShopMenus {
         List<Object> chain = new ArrayList<>();
         chain.add(emit("type", "sell-all", "material", entry.material(), "amount", entry.amount(),
                 "price", price(entry.sell()), "max", shop.sellAllMax()));
+        chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell-all"));
         String text = shop.feedback().sellAllMessage() != null
                 ? tokens(shop.feedback().sellAllMessage(), entry, 0, BigDecimal.ZERO)
                 : "{lang:shop.msg.sold-all|" + entry.material() + "}";
@@ -345,8 +457,10 @@ public final class ShopMenus {
 
     // ---- amount selector
 
-    private static Map<String, Object> selector(ShopDefinition shop, ShopDefinition.Entry entry, Identifier back) {
+    private static Map<String, Object> selector(ShopDefinition shop, ShopDefinition.Entry entry, Identifier back,
+                                                Naming naming) {
         String amount = Integer.toString(entry.amount());
+        List<QuotaSpec> quotas = naming.quotas() ? entry.quotas(shop.id()) : List.of();
         Map<String, Object> items = new LinkedHashMap<>();
         if (shop.filler() != null) {
             List<Integer> border = new ArrayList<>();
@@ -366,6 +480,7 @@ public final class ShopMenus {
         if (entry.sell() != null) {
             lore.add("{lang:shop.select.total-sell|" + plain(entry.sell()) + "}");
         }
+        quotas.forEach(spec -> lore.add(quotaLine(spec)));
         Map<String, Object> display = map("slot", 13, "material", entry.material(), "amount", entry.amount(), "lore", lore);
         if (entry.name() != null) {
             display.put("name", entry.name());
@@ -382,28 +497,54 @@ public final class ShopMenus {
         }
         if (entry.buy() != null) {
             List<Object> chain = new ArrayList<>();
+            quotaEmits(chain, quotas, false, 1, true);
             chain.add(emit("type", "money-take", "amount", price(entry.buy()), "times", "quantity"));
             chain.add(emit("type", "item-give", "material", entry.material(), "amount", entry.amount(),
                     "times", "quantity"));
+            chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "buy"));
             feedback(chain, shop.feedback().buySound(), "entity.experience_orb.pickup", 1.1,
                     message(shop.feedback().buyMessage(), "shop.msg.bought", entry, entry.amount(), entry.buy()));
-            items.put("buy", map("slot", 29, "material", "emerald", "name", "{lang:shop.select.buy}",
-                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.buy()) + "}"),
-                    "actions", map("left", chain)));
+            Map<String, Object> buy = map("slot", 29, "material", "emerald", "name", "{lang:shop.select.buy}",
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.buy()) + "}"));
+            List<Object> states = new ArrayList<>();
+            if (hasBuyQuota(quotas)) {
+                states.add(map("when", buyWhen(entry, quotas, Side.BLOCKED, true), "material", "barrier",
+                        "name", "{lang:shop.select.buy-blocked}",
+                        "lore", List.of("{lang:shop.select.blocked-hint}")));
+            }
+            states.add(map("when", buyWhen(entry, quotas, Side.SHORT, true), "material", "gray_dye",
+                    "name", "{lang:shop.select.buy-short}",
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.buy()) + "}")));
+            buy.put("states", states);
+            buy.put("actions", map("left", chain));
+            items.put("buy", buy);
         }
         if (entry.sell() != null) {
             List<Object> chain = new ArrayList<>();
+            quotaEmits(chain, quotas, true, 1, true);
             chain.add(emit("type", "item-take", "material", entry.material(), "amount", entry.amount(),
                     "times", "quantity"));
             chain.add(emit("type", "money-give", "amount", price(entry.sell()), "times", "quantity"));
+            chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell"));
             feedback(chain, shop.feedback().sellSound(), "entity.villager.trade", 1.0,
                     message(shop.feedback().sellMessage(), "shop.msg.sold", entry, entry.amount(), entry.sell()));
-            items.put("sell", map("slot", 33, "material", "gold_ingot", "name", "{lang:shop.select.sell}",
-                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.sell()) + "}"),
-                    "actions", map("left", chain)));
+            Map<String, Object> sell = map("slot", 33, "material", "gold_ingot", "name", "{lang:shop.select.sell}",
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.sell()) + "}"));
+            List<Object> states = new ArrayList<>();
+            if (hasSellQuota(quotas)) {
+                states.add(map("when", sellWhen(entry, quotas, Side.BLOCKED, true), "material", "barrier",
+                        "name", "{lang:shop.select.sell-blocked}",
+                        "lore", List.of("{lang:shop.select.blocked-hint}")));
+            }
+            states.add(map("when", sellWhen(entry, quotas, Side.SHORT, true), "material", "gray_dye",
+                    "name", "{lang:shop.select.sell-none}",
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.sell()) + "}")));
+            sell.put("states", states);
+            sell.put("actions", map("left", chain));
+            items.put("sell", sell);
         }
         items.put("back", map("slot", 31, "material", "arrow", "name", "{lang:shop.nav.back}",
-                "actions", map("left", List.of(emit("type", "open", "menu", back.toString())))));
+                "actions", map("left", List.of(emit("type", "open", "menu", back.toString(), "page", "return")))));
         Map<String, Object> document = new LinkedHashMap<>();
         document.put("schema-version", 1);
         document.put("title", "{lang:shop.select.title|" + entry.material() + "}");

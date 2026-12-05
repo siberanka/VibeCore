@@ -35,7 +35,8 @@ import java.util.regex.Pattern;
  * filler: gray_stained_glass_pane  # border, or none
  * feedback: {buy-message: ..., sell-message: ..., sell-all-message: ..., buy-sound: ..., sell-sound: ...}
  * entries:
- *   wheat: {material: wheat, amount: 16, buy: 24.0, sell: 8.0, name: ..., lore: [...], permission: ..., confirm: ...}
+ *   wheat: {material: wheat, amount: 16, buy: 24.0, sell: 8.0, name: ..., lore: [...], permission: ..., confirm: ...,
+ *           limit: {amount: 5, per: day, scope: player, sells: false}, stock: {amount: 100, restock: 6h}}
  * </pre>
  */
 public final class ShopParser {
@@ -56,7 +57,9 @@ public final class ShopParser {
     private static final Set<String> FEEDBACK_KEYS = Set.of("buy-message", "sell-message", "sell-all-message",
             "buy-sound", "sell-sound");
     private static final Set<String> ENTRY_KEYS = Set.of("material", "amount", "buy", "sell", "name", "lore",
-            "permission", "confirm");
+            "permission", "confirm", "limit", "stock");
+    private static final Set<String> LIMIT_KEYS = Set.of("amount", "per", "scope", "sells");
+    private static final Set<String> STOCK_KEYS = Set.of("amount", "restock");
 
     private final Predicate<String> materialExists;
     private final ToIntFunction<String> maxStack;
@@ -114,6 +117,12 @@ public final class ShopParser {
         ShopDefinition.Category category = category(document.get("category"));
         ShopDefinition.Feedback feedback = feedback(document.get("feedback"));
         List<ShopDefinition.Entry> entries = entries(document.get("entries"));
+        for (ShopDefinition.Entry entry : entries) {
+            if ((entry.limit() != null || entry.stock() != null) && !QuotaSpec.keyFits(id, entry.key())) {
+                problems.add(new Problem("entries." + entry.key(), "too-long",
+                        "the shop and entry names are too long to store a limit or stock"));
+            }
+        }
         return new ShopDefinition(id, title, rows, permission, commands, category, confirm, shift, sellAllMax, filler,
                 feedback, entries);
     }
@@ -275,13 +284,84 @@ public final class ShopParser {
         List<String> lore = loreLines(reader, section.get("lore"), MAX_ENTRY_LORE);
         String permission = permission(reader);
         Boolean confirm = section.get("confirm") == null ? null : reader.bool("confirm", false);
+        ShopDefinition.Limit limit = limit(reader, section.get("limit"), buy, sell);
+        ShopDefinition.Stock stock = stock(reader, section.get("stock"), buy);
         for (Problem problem : reader.problems()) {
             problems.add(new Problem(path + "." + problem.path(), problem.code(), problem.detail()));
         }
         if (problems.size() != before || material == null || (buy == null && sell == null)) {
             return null;
         }
-        return new ShopDefinition.Entry(key, material, amount, buy, sell, name, lore, permission, confirm);
+        return new ShopDefinition.Entry(key, material, amount, buy, sell, name, lore, permission, confirm, limit,
+                stock);
+    }
+
+    private ShopDefinition.Limit limit(MapReader entry, Object raw, BigDecimal buy, BigDecimal sell) {
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof Map<?, ?> rawSection)) {
+            entry.report("limit", "type", "expected a section with amount, per and scope");
+            return null;
+        }
+        MapReader reader = MapReader.root(copy(rawSection));
+        reader.rejectUnknownKeys(LIMIT_KEYS);
+        int amount = reader.integer("amount", 1, 1, QuotaSpec.MAX_AMOUNT);
+        if (!copy(rawSection).containsKey("amount")) {
+            reader.report("amount", "missing", "a limit needs an amount of bundles");
+        }
+        String per = reader.text("per", "day", 16);
+        QuotaPeriod period = QuotaPeriod.named(per).orElse(null);
+        if (period == null) {
+            reader.report("per", "format", "use day, week or forever");
+        }
+        String scope = reader.text("scope", "player", 16);
+        if (!scope.equals("player") && !scope.equals("server")) {
+            reader.report("scope", "format", "use player or server");
+        }
+        boolean sells = reader.bool("sells", false);
+        if (sells && sell == null) {
+            reader.report("sells", "no-sell-price", "the entry has no sell price to limit");
+        }
+        if (!sells && buy == null) {
+            reader.report("amount", "no-buy-price", "the entry has no buy price; set sells: true to limit sales");
+        }
+        for (Problem problem : reader.problems()) {
+            entry.report("limit." + problem.path(), problem.code(), problem.detail());
+        }
+        return reader.hasProblems() || period == null ? null
+                : new ShopDefinition.Limit(amount, period, scope.equals("player"), sells);
+    }
+
+    private ShopDefinition.Stock stock(MapReader entry, Object raw, BigDecimal buy) {
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof Map<?, ?> rawSection)) {
+            entry.report("stock", "type", "expected a section with amount and restock");
+            return null;
+        }
+        Map<String, Object> section = copy(rawSection);
+        MapReader reader = MapReader.root(section);
+        reader.rejectUnknownKeys(STOCK_KEYS);
+        int amount = reader.integer("amount", 1, 1, QuotaSpec.MAX_AMOUNT);
+        if (!section.containsKey("amount")) {
+            reader.report("amount", "missing", "a stock needs an amount of bundles");
+        }
+        java.time.Duration restock = null;
+        if (section.containsKey("restock")) {
+            restock = QuotaPeriod.parseDuration(String.valueOf(section.get("restock"))).orElse(null);
+            if (restock == null) {
+                reader.report("restock", "format", "expected a duration such as 30m, 6h or 1d, from 1 minute to 366 days");
+            }
+        }
+        if (buy == null) {
+            reader.report("amount", "no-buy-price", "a stock only counts purchases, but the entry has no buy price");
+        }
+        for (Problem problem : reader.problems()) {
+            entry.report("stock." + problem.path(), problem.code(), problem.detail());
+        }
+        return reader.hasProblems() ? null : new ShopDefinition.Stock(amount, restock);
     }
 
     private List<String> loreLines(MapReader reader, Object raw, int max) {

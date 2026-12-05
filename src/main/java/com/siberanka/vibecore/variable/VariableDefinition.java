@@ -116,6 +116,10 @@ public record VariableDefinition(
         if (minimum > maximum) {
             reader.report("min", "range", "must not be greater than max");
         }
+        if (key.isAccepted() && VariableStore.isGenerated(key.orThrow())) {
+            reader.report("key", "reserved", "the namespace " + VariableStore.GENERATED_NAMESPACE
+                    + " is reserved for variables VibeCore generates itself");
+        }
         Object rawDefault = section.get("default");
         if (reader.hasProblems() || !key.isAccepted()) {
             var problems = new java.util.ArrayList<>(reader.problems());

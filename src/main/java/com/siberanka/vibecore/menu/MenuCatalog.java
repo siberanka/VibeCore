@@ -85,9 +85,11 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
                 menus.put(generated.getKey(), menu.orThrow());
             }
         }
+        Set<Identifier> quotaKeys = new HashSet<>();
+        shops.quotas().forEach(spec -> quotaKeys.add(spec.key()));
         for (MenuDefinition menu : menus.values()) {
             checkReferences(label(menu.id(), shops), menu, variables, menus.keySet(), materialExists, allowedCommands,
-                    problems);
+                    quotaKeys, problems);
         }
         Map<Identifier, List<String>> declared = new TreeMap<>();
         menus.values().forEach(menu -> declared.put(menu.id(), menu.openCommands()));
@@ -106,15 +108,17 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
 
     /** Identifiers and keys a menu refers to. */
     private record Refs(Set<Identifier> variables, Set<Identifier> menus, Set<String> materials,
-                        List<CommandTemplate> commands, Set<Identifier> inputs) {
+                        List<CommandTemplate> commands, Set<Identifier> inputs, Set<Identifier> quotas) {
         Refs() {
-            this(new HashSet<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>(), new HashSet<>());
+            this(new HashSet<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>(), new HashSet<>(),
+                    new HashSet<>());
         }
     }
 
     private static void checkReferences(String label, MenuDefinition menu, Map<Identifier, VariableDefinition> variables,
                                         Set<Identifier> menus, Predicate<String> materialExists,
-                                        Set<String> allowedCommands, List<Problem> problems) {
+                                        Set<String> allowedCommands, Set<Identifier> quotaKeys,
+                                        List<Problem> problems) {
         Refs refs = new Refs();
         collect(menu.openCondition(), refs);
         collect(menu.onOpen(), refs);
@@ -130,7 +134,7 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
                 collect(item.actionsFor(channel), refs);
             }
         }
-        checkReferences(label, refs, variables, menus, materialExists, allowedCommands, problems);
+        checkReferences(label, refs, variables, menus, materialExists, allowedCommands, quotaKeys, problems);
     }
 
     /** Validates references in a chain and its surrounding conditions using menu action rules. */
@@ -141,13 +145,16 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
         conditions.forEach(condition -> collect(condition, refs));
         collect(chain, refs);
         List<Problem> problems = new ArrayList<>();
-        checkReferences(label, refs, variables, menus, materialExists, allowedCommands, problems);
+        checkReferences(label, refs, variables, menus, materialExists, allowedCommands, Set.of(), problems);
         return problems;
     }
 
     private static void checkReferences(String label, Refs refs, Map<Identifier, VariableDefinition> variables,
                                         Set<Identifier> menus, Predicate<String> materialExists,
-                                        Set<String> allowedCommands, List<Problem> problems) {
+                                        Set<String> allowedCommands, Set<Identifier> quotaKeys,
+                                        List<Problem> problems) {
+        refs.quotas().stream().filter(key -> !quotaKeys.contains(key)).sorted().forEach(key ->
+                problems.add(new Problem(label, "unknown-quota", key + " is not the limit or stock of a shop entry")));
         refs.variables().stream().filter(key -> !variables.containsKey(key)).sorted().forEach(key ->
                 problems.add(new Problem(label, "unknown-variable", key + " is not declared in variables.yml")));
         refs.menus().stream().filter(key -> !menus.contains(key)).sorted().forEach(key ->
@@ -200,6 +207,8 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
                         refs.materials().add(emit.arguments().getOrDefault("material", ""));
                     } else if (emit.type().equals("input")) {
                         Identifier.parse("var", emit.arguments().get("var")).map(refs.inputs()::add);
+                    } else if (emit.type().equals("quota")) {
+                        Identifier.parse("key", emit.arguments().get("key")).map(refs.quotas()::add);
                     } else if (emit.type().equals("command")) {
                         CommandTemplate.parse("run", emit.arguments().get("run")).map(refs.commands()::add);
                     }
@@ -225,6 +234,8 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
             case Condition.Fact fact -> {
                 if (fact.type().equals("item")) {
                     refs.materials().add(fact.arguments().get("material"));
+                } else if (fact.type().equals("quota")) {
+                    Identifier.parse("key", fact.arguments().get("key")).map(refs.quotas()::add);
                 }
             }
             case Condition.Chance ignored -> {

@@ -34,6 +34,11 @@ public record ShopCatalog(Map<Identifier, ShopDefinition> shops, Map<Identifier,
         owners = Map.copyOf(owners);
     }
 
+    /** Every limit and stock of every shop. */
+    public List<QuotaSpec> quotas() {
+        return shops.values().stream().flatMap(shop -> shop.quotas().stream()).toList();
+    }
+
     public static ShopCatalog empty() {
         return new ShopCatalog(Map.of(), Map.of(), Map.of(), null);
     }

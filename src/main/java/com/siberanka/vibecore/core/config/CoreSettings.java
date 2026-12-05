@@ -12,7 +12,8 @@ public record CoreSettings(
         Set<ModuleId> enabledModules,
         WorkerSettings workers,
         Set<String> allowedCommands,
-        PackDelivery packDelivery) {
+        PackDelivery packDelivery,
+        ShopSettings shop) {
 
     public static final int CURRENT_VERSION = 1;
 
@@ -22,6 +23,7 @@ public record CoreSettings(
         enabledModules = enabledModules.isEmpty()
                 ? Set.of() : Set.copyOf(EnumSet.copyOf(enabledModules));
         allowedCommands = Set.copyOf(allowedCommands);
+        Objects.requireNonNull(shop, "shop");
     }
 
     /**
@@ -56,6 +58,19 @@ public record CoreSettings(
     public record PackHost(boolean enabled, String bind, int port, String publicUrl, int requestsPerMinute,
                            int maxConcurrent, int timeoutSeconds) {
         public static final PackHost OFF = new PackHost(false, "0.0.0.0", 8163, "", 30, 8, 120);
+    }
+
+    /**
+     * Shop settings.
+     *
+     * @param timezone zone whose midnight starts a new day or week for shop limits, or null for the server's system zone
+     */
+    public record ShopSettings(java.time.ZoneId timezone) {
+        public static final ShopSettings DEFAULT = new ShopSettings(null);
+
+        public java.time.ZoneId zone() {
+            return timezone != null ? timezone : java.time.ZoneId.systemDefault();
+        }
     }
 
     /** Bounds for the background worker pool used by file, media and pack work. */

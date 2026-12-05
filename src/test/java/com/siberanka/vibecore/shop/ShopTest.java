@@ -184,11 +184,11 @@ class ShopTest {
         assertEquals("{lang:shop.lore.buy|16|24}", wheat.base().lore().get(0));
         assertEquals("{lang:shop.lore.sell|16|8}", wheat.base().lore().get(1));
         assertEquals(3, wheat.states().size(), "cannot afford, cannot afford and has none, has none");
-        assertEquals("{lang:shop.lore.buy-short|16|24}", wheat.states().get(0).look().lore().get(0));
-        assertEquals(List.of("money-take", "item-give", "sound", "message"), types(wheat, ClickChannel.LEFT));
-        assertEquals(List.of("item-take", "money-give", "sound", "message"), types(wheat, ClickChannel.RIGHT));
-        assertEquals(List.of("money-take", "item-give", "sound", "message"), types(wheat, ClickChannel.SHIFT_LEFT));
-        assertEquals(List.of("sell-all", "sound", "message"), types(wheat, ClickChannel.SHIFT_RIGHT));
+        assertEquals("{lang:shop.lore.buy-short|16|24}", wheat.states().get(1).look().lore().get(0));
+        assertEquals(List.of("money-take", "item-give", "shop-trade", "sound", "message"), types(wheat, ClickChannel.LEFT));
+        assertEquals(List.of("item-take", "money-give", "shop-trade", "sound", "message"), types(wheat, ClickChannel.RIGHT));
+        assertEquals(List.of("money-take", "item-give", "shop-trade", "sound", "message"), types(wheat, ClickChannel.SHIFT_LEFT));
+        assertEquals(List.of("sell-all", "shop-trade", "sound", "message"), types(wheat, ClickChannel.SHIFT_RIGHT));
         assertEquals("64", emit(wheat, ClickChannel.SHIFT_LEFT, 1).arguments().get("amount"), "four bundles of 16");
         assertEquals("96", emit(wheat, ClickChannel.SHIFT_LEFT, 0).arguments().get("amount"), "4 x 24 money");
         assertEquals("2304", emit(wheat, ClickChannel.SHIFT_RIGHT, 0).arguments().get("max"));
@@ -233,9 +233,9 @@ class ShopTest {
         assertEquals(36, selector.size());
         assertEquals(64, selector.maxQuantity());
         MenuItem buy = selector.items().stream().filter(item -> item.key().equals("buy")).findFirst().orElseThrow();
-        assertEquals(List.of("money-take", "item-give", "message"), types(buy, ClickChannel.LEFT), "sound none is silent");
+        assertEquals(List.of("money-take", "item-give", "shop-trade", "message"), types(buy, ClickChannel.LEFT), "sound none is silent");
         assertEquals("quantity", emit(buy, ClickChannel.LEFT, 0).arguments().get("times"));
-        assertEquals("Got {items:1}x {item:diamond} for {cost:500}", emit(buy, ClickChannel.LEFT, 2).arguments().get("text"));
+        assertEquals("Got {items:1}x {item:diamond} for {cost:500}", emit(buy, ClickChannel.LEFT, 3).arguments().get("text"));
         assertEquals(6, selector.items().stream().filter(item -> item.key().startsWith("minus-")
                 || item.key().startsWith("plus-")).count());
         assertEquals("open", types(selector.items().stream().filter(item -> item.key().equals("back")).findFirst()

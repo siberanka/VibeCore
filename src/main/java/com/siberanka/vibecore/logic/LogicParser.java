@@ -249,13 +249,55 @@ public final class LogicParser {
         return amount.toPlainString();
     }
 
-    /** Validates {@code {material: key, amount: n}} or a bare material key; amount defaults to 1. */
+    /** Accepts {@code times: quantity}, which multiplies the amount by the session quantity of an amount selector. */
+    private boolean times(String path, Object raw, Map<String, String> arguments) {
+        if (raw == null) {
+            return true;
+        }
+        if (!"quantity".equals(raw)) {
+            problems.add(new Problem(path + ".times", "format", "only 'quantity' is allowed"));
+            return false;
+        }
+        arguments.put("times", "quantity");
+        return true;
+    }
+
+    /** Validates {@code {key: id, amount: n, times: quantity}} or a bare generated variable key. */
+    private Map<String, String> quota(String path, Object raw) {
+        Object key = raw instanceof Map<?, ?> map ? map.get("key") : raw;
+        if (raw instanceof Map<?, ?> map && !Set.of("key", "amount", "times").containsAll(
+                map.keySet().stream().map(String::valueOf).toList())) {
+            problems.add(new Problem(path, "unknown-key", "expected only key, amount and times"));
+            return null;
+        }
+        Identifier id = key instanceof String text && Identifier.parse(path, text).isAccepted()
+                ? Identifier.parse(path, text).orThrow() : null;
+        if (id == null || !com.siberanka.vibecore.variable.VariableStore.isGenerated(id)) {
+            problems.add(new Problem(path + ".key", "format", "expected the key of a shop limit or stock"));
+            return null;
+        }
+        Map<String, String> arguments = new LinkedHashMap<>();
+        arguments.put("key", id.toString());
+        Object amount = raw instanceof Map<?, ?> map ? map.get("amount") : null;
+        int count = 1;
+        if (amount != null) {
+            if (!(amount instanceof Integer value) || value < 1 || value > 1_000_000) {
+                problems.add(new Problem(path + ".amount", "range", "expected a whole number from 1 to 1000000"));
+                return null;
+            }
+            count = value;
+        }
+        arguments.put("amount", Integer.toString(count));
+        return times(path, raw instanceof Map<?, ?> map ? map.get("times") : null, arguments) ? arguments : null;
+    }
+
+    /** Validates {@code {material: key, amount: n, times: quantity}} or a bare material key; amount defaults to 1. */
     private Map<String, String> item(String path, Object raw) {
         Object material = raw instanceof Map<?, ?> map ? map.get("material") : raw;
         Object amount = raw instanceof Map<?, ?> map ? map.get("amount") : null;
-        if (raw instanceof Map<?, ?> map && !Set.of("material", "amount").containsAll(
+        if (raw instanceof Map<?, ?> map && !Set.of("material", "amount", "times").containsAll(
                 map.keySet().stream().map(String::valueOf).toList())) {
-            problems.add(new Problem(path, "unknown-key", "expected only material and amount"));
+            problems.add(new Problem(path, "unknown-key", "expected only material, amount and times"));
             return null;
         }
         if (!(material instanceof String key) || !key.matches("[a-z0-9_]{1,64}")) {
@@ -270,7 +312,10 @@ public final class LogicParser {
             }
             count = value;
         }
-        return Map.of("material", key, "amount", Integer.toString(count));
+        Map<String, String> arguments = new LinkedHashMap<>();
+        arguments.put("material", key);
+        arguments.put("amount", Integer.toString(count));
+        return times(path, raw instanceof Map<?, ?> map ? map.get("times") : null, arguments) ? arguments : null;
     }
 
     private String text(String path, Object raw) {
@@ -367,12 +412,29 @@ public final class LogicParser {
                 return child != null ? new Condition.Not(child) : null;
             }
             case "has-money" -> {
+                if (body instanceof Map<?, ?> fields) {
+                    if (!Set.of("amount", "times").containsAll(fields.keySet().stream().map(String::valueOf).toList())) {
+                        problems.add(new Problem(at, "unknown-key", "expected only amount and times"));
+                        return null;
+                    }
+                    String amount = money(at + ".amount", fields.get("amount"));
+                    Map<String, String> arguments = new LinkedHashMap<>();
+                    boolean valid = amount != null && times(at, fields.get("times"), arguments);
+                    if (amount != null) {
+                        arguments.put("amount", amount);
+                    }
+                    return valid ? new Condition.Fact("money", arguments) : null;
+                }
                 String amount = money(at, body);
                 return amount != null ? new Condition.Fact("money", Map.of("amount", amount)) : null;
             }
             case "has-item" -> {
                 Map<String, String> item = item(at, body);
                 return item != null ? new Condition.Fact("item", item) : null;
+            }
+            case "has-quota" -> {
+                Map<String, String> quota = quota(at, body);
+                return quota != null ? new Condition.Fact("quota", quota) : null;
             }
             case "page" -> {
                 if (!(body instanceof String kind) || !(kind.equals("has-next") || kind.equals("has-previous"))) {

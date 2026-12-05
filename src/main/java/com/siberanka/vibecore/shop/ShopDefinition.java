@@ -53,7 +53,7 @@ public record ShopDefinition(Identifier id, String title, int rows, String permi
      * {@code buy} or {@code sell} is null when that direction is not offered.
      */
     public record Entry(String key, String material, int amount, BigDecimal buy, BigDecimal sell, String name,
-                        List<String> lore, String permission, Boolean confirm) {
+                        List<String> lore, String permission, Boolean confirm, Limit limit, Stock stock) {
         public Entry {
             Objects.requireNonNull(key, "key");
             Objects.requireNonNull(material, "material");
@@ -61,7 +61,51 @@ public record ShopDefinition(Identifier id, String title, int rows, String permi
             if (buy == null && sell == null) {
                 throw new IllegalArgumentException("an entry needs a buy or a sell price");
             }
+            if ((limit != null && limit.sells() && sell == null) || (stock != null && buy == null)
+                    || (limit != null && !limit.sells() && buy == null)) {
+                throw new IllegalArgumentException("a limit or stock needs the matching price");
+            }
         }
+
+        public Entry(String key, String material, int amount, BigDecimal buy, BigDecimal sell, String name,
+                     List<String> lore, String permission, Boolean confirm) {
+            this(key, material, amount, buy, sell, name, lore, permission, confirm, null, null);
+        }
+
+        /** The counted allowances of this entry, in the order they are checked: stock, buy limit, sell limit. */
+        public List<QuotaSpec> quotas(Identifier shop) {
+            List<QuotaSpec> specs = new java.util.ArrayList<>();
+            if (stock != null) {
+                specs.add(new QuotaSpec(QuotaSpec.keyOf(shop, key, QuotaSpec.Kind.STOCK), QuotaSpec.Kind.STOCK,
+                        stock.amount(), stock.restock() == null ? QuotaPeriod.FOREVER
+                        : QuotaPeriod.interval(stock.restock()), false));
+            }
+            if (limit != null && buy != null) {
+                specs.add(new QuotaSpec(QuotaSpec.keyOf(shop, key, QuotaSpec.Kind.BUY_LIMIT),
+                        QuotaSpec.Kind.BUY_LIMIT, limit.amount(), limit.period(), limit.perPlayer()));
+            }
+            if (limit != null && limit.sells()) {
+                specs.add(new QuotaSpec(QuotaSpec.keyOf(shop, key, QuotaSpec.Kind.SELL_LIMIT),
+                        QuotaSpec.Kind.SELL_LIMIT, limit.amount(), limit.period(), limit.perPlayer()));
+            }
+            return specs;
+        }
+    }
+
+    /**
+     * Bundles one player (or the whole server) may buy per period; with {@code sells} the same amount also
+     * limits how many bundles may be sold, counted separately.
+     */
+    public record Limit(int amount, QuotaPeriod period, boolean perPlayer, boolean sells) {
+    }
+
+    /** Bundles in stock for everyone; {@code restock} refills the stock that often, or null for never. */
+    public record Stock(int amount, java.time.Duration restock) {
+    }
+
+    /** Every allowance of every entry, for registering the generated counters. */
+    public List<QuotaSpec> quotas() {
+        return entries.stream().flatMap(entry -> entry.quotas(id).stream()).toList();
     }
 
     /** The hub's own settings from the reserved file {@code shops/hub.yml}. */

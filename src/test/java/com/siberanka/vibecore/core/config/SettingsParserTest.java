@@ -130,4 +130,27 @@ class SettingsParserTest {
         assertEquals("en", state.get().defaultLocale());
         assertEquals(2, state.revision().revision());
     }
+
+    @Test
+    void shopTimeZoneDefaultsToTheSystemZoneAndAcceptsZoneNames() {
+        assertEquals(java.time.ZoneId.systemDefault(), SettingsParser.parse(valid()).orThrow().shop().zone());
+        Map<String, Object> document = valid();
+        document.put("shop", Map.of("timezone", "Europe/Istanbul"));
+        assertEquals(java.time.ZoneId.of("Europe/Istanbul"), SettingsParser.parse(document).orThrow().shop().zone());
+        document.put("shop", Map.of("timezone", "UTC+03:00"));
+        assertEquals(java.time.ZoneId.of("UTC+03:00"), SettingsParser.parse(document).orThrow().shop().zone());
+        document.put("shop", Map.of("timezone", "system"));
+        assertEquals(java.time.ZoneId.systemDefault(), SettingsParser.parse(document).orThrow().shop().zone());
+    }
+
+    @Test
+    void shopTimeZoneProblemsAreReportedWithPaths() {
+        Map<String, Object> document = valid();
+        document.put("shop", Map.of("timezone", "Mars/Olympus"));
+        Result<CoreSettings> result = SettingsParser.parse(document);
+        assertFalse(result.isAccepted());
+        assertEquals("shop.timezone", result.problems().getFirst().path());
+        document.put("shop", Map.of("timezone", "UTC", "extra", 1));
+        assertFalse(SettingsParser.parse(document).isAccepted());
+    }
 }

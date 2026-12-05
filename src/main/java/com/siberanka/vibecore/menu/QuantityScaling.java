@@ -39,6 +39,13 @@ public final class QuantityScaling {
                     }
                     arguments.put("amount", product.toPlainString());
                 }
+                case "quota" -> {
+                    long product = Long.parseLong(arguments.getOrDefault("amount", "1")) * quantity;
+                    if (product > 64_000_000L) {
+                        return Result.rejected("quantity", "range", "the total amount is out of range");
+                    }
+                    arguments.put("amount", Long.toString(product));
+                }
                 case "item-take", "item-give" -> {
                     long product = Long.parseLong(arguments.getOrDefault("amount", "1")) * quantity;
                     if (product > MenuEffect.MAX_ITEMS) {

@@ -52,8 +52,10 @@ public final class VariableService implements Listener {
     private final AtomicLong saveSequence = new AtomicLong();
     private long lastWrittenSequence;
     private volatile List<VariableDefinition> definitions = List.of();
+    private final Map<String, List<VariableDefinition>> generated = new java.util.TreeMap<>();
     private volatile VariableStore store;
     private volatile LogicEngine engine;
+    private final java.util.concurrent.atomic.AtomicBoolean saveQueued = new java.util.concurrent.atomic.AtomicBoolean();
     private BukkitTask saveTask;
 
     public VariableService(JavaPlugin plugin, TaskTracker tasks, BoundedWorkers workers) {
@@ -127,9 +129,37 @@ public final class VariableService implements Listener {
             store.markPersistentDirty();
             return Result.rejected(moved.problems());
         }
+        Result<Integer> restored = created.orThrow().defineGenerated(allGenerated());
+        if (!restored.isAccepted()) {
+            store.markPersistentDirty();
+            return Result.rejected(restored.problems());
+        }
         created.orThrow().markPersistentDirty();
         activate(loaded.orThrow(), created.orThrow());
         return Result.accepted(true);
+    }
+
+    private synchronized List<VariableDefinition> allGenerated() {
+        return generated.values().stream().flatMap(List::stream).toList();
+    }
+
+    /**
+     * Declares the hidden persistent variables a feature generates, such as shop limits, under the reserved
+     * {@code vibecore-generated} namespace. They never appear in {@code variables.yml} or {@link #definitions()},
+     * cannot clash with user variables, keep their stored values across reloads and are re-declared after every
+     * reload of the declarations. A later call with the same owner replaces that owner's set.
+     */
+    public synchronized Result<Integer> registerGenerated(String owner, List<VariableDefinition> definitions) {
+        List<VariableDefinition> previous = generated.put(owner, List.copyOf(definitions));
+        Result<Integer> result = store.defineGenerated(allGenerated());
+        if (!result.isAccepted()) {
+            if (previous == null) {
+                generated.remove(owner);
+            } else {
+                generated.put(owner, previous);
+            }
+        }
+        return result;
     }
 
     public VariableStore store() {
@@ -151,6 +181,21 @@ public final class VariableService implements Listener {
         VariableStore current = store;
         if (current != null) {
             current.disconnect(event.getPlayer().getUniqueId());
+        }
+    }
+
+    /**
+     * Writes the persistent values within about a second instead of waiting for the periodic save. Repeated
+     * calls share one write. Used after counters that must not be lost in a crash, such as shop limits.
+     */
+    public void saveSoon() {
+        if (store != null && saveQueued.compareAndSet(false, true)) {
+            tasks.runLater(() -> {
+                saveQueued.set(false);
+                if (store != null) {
+                    saveInBackground();
+                }
+            }, 20L);
         }
     }
 

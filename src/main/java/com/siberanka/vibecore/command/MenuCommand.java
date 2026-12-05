@@ -87,6 +87,19 @@ final class MenuCommand {
             messages.send(sender, "menu.unknown", "menu", args[1]);
             return;
         }
+        // page:N may stand anywhere after the menu; the first one is the page, the rest are menu arguments
+        List<String> kept = new ArrayList<>(List.of(args).subList(0, 2));
+        int page = 0;
+        boolean paged = false;
+        for (int index = 2; index < args.length; index++) {
+            if (!paged && args[index].matches("page:[1-9][0-9]{0,2}")) {
+                page = Integer.parseInt(args[index].substring(5)) - 1;
+                paged = true;
+            } else {
+                kept.add(args[index]);
+            }
+        }
+        args = kept.toArray(String[]::new);
         // the third word names the viewer; "-" means yourself, so arguments can follow
         String[] viewerWords = args.length > 2 && args[2].equals("-") ? new String[] {args[0], args[1]} : args;
         Player viewer = target(sender, viewerWords, 2, OPEN_OTHERS);
@@ -99,7 +112,7 @@ final class MenuCommand {
             messages.send(sender, "menu.args-invalid", "reason", arguments.problems().getFirst().detail());
             return;
         }
-        module.openFor(sender, viewer, menu.get(), arguments.orThrow());
+        module.openFor(sender, viewer, menu.get(), arguments.orThrow(), page);
     }
 
     private void close(CommandSender sender, String[] args) {

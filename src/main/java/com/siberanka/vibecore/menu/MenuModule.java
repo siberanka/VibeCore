@@ -16,14 +16,20 @@ import com.siberanka.vibecore.logic.Outcome;
 import com.siberanka.vibecore.logic.SideEffects;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
+import com.siberanka.vibecore.shop.QuotaSpec;
 import com.siberanka.vibecore.shop.ShopDefinition;
+import com.siberanka.vibecore.shop.ShopLedger;
+import com.siberanka.vibecore.shop.ShopQuotas;
 import com.siberanka.vibecore.variable.VariableContext;
 import com.siberanka.vibecore.variable.VariableStore;
 import com.siberanka.vibecore.variable.VariableValue;
 import com.siberanka.vibecore.world.PlayerWorld;
 import com.siberanka.vibecore.world.TransactionPlan;
 import io.papermc.paper.event.player.AsyncChatEvent;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
+import java.time.Clock;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
@@ -77,10 +83,17 @@ public final class MenuModule implements VibeModule, Listener {
     private final Map<UUID, PendingInput> inputs = new ConcurrentHashMap<>();
 
     private final OpenCommands openCommands;
+    private final ShopQuotas quotas;
+    private final ShopLedger ledger;
+    private final Supplier<ZoneId> shopZone;
     private volatile MenuCatalog catalog;
 
-    public MenuModule(ModuleContext context, Supplier<Set<String>> allowedCommands) {
+    public MenuModule(ModuleContext context, Supplier<Set<String>> allowedCommands, Supplier<ZoneId> shopZone) {
         this.context = context;
+        this.shopZone = shopZone;
+        this.quotas = new ShopQuotas(() -> context.variables().store(), Clock.systemUTC(), shopZone);
+        this.ledger = new ShopLedger(context.plugin().getDataFolder().toPath().resolve("data")
+                .resolve("transactions.log"), context.plugin().getLogger());
         this.plugin = context.plugin();
         this.tasks = context.tasks();
         this.messages = context.messages();
@@ -129,6 +142,11 @@ public final class MenuModule implements VibeModule, Listener {
             logProblems("Menu files rejected", loaded.problems());
             throw new IllegalStateException("menu files are invalid");
         }
+        Result<Integer> declared = declareQuotas(loaded.orThrow());
+        if (!declared.isAccepted()) {
+            logProblems("Shop limits could not be set up", declared.problems());
+            throw new IllegalStateException("shop limits could not be declared");
+        }
         catalog = loaded.orThrow();
         syncOpenCommands();
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
@@ -150,10 +168,43 @@ public final class MenuModule implements VibeModule, Listener {
         if (!loaded.isAccepted()) {
             return loaded.problems();
         }
+        Result<Integer> declared = declareQuotas(loaded.orThrow());
+        if (!declared.isAccepted()) {
+            return declared.problems();
+        }
         closeAll();
         catalog = loaded.orThrow();
         syncOpenCommands();
         return List.of();
+    }
+
+    /**
+     * Declares the hidden counters of shop limits and stock to the variable store, so they are saved with the
+     * other persistent values, keep their numbers across reloads and never clash with user variables.
+     */
+    private Result<Integer> declareQuotas(MenuCatalog loaded) {
+        List<QuotaSpec> specs = loaded.shopCatalog().quotas();
+        Result<Integer> declared = context.variables().registerGenerated("shops",
+                specs.stream().map(QuotaSpec::definition).toList());
+        if (declared.isAccepted()) {
+            quotas.replace(specs);
+        }
+        return declared;
+    }
+
+    /** Limits and stock of the loaded shops. */
+    public ShopQuotas quotas() {
+        return quotas;
+    }
+
+    /** The time zone that day and week boundaries of shop limits follow. */
+    public ZoneId shopZone() {
+        return shopZone.get();
+    }
+
+    /** The log of completed shop transactions. */
+    public ShopLedger ledger() {
+        return ledger;
     }
 
     private void syncOpenCommands() {
@@ -183,7 +234,12 @@ public final class MenuModule implements VibeModule, Listener {
 
     /** Opens a menu for a viewer and tells the sender why it did not open. */
     public void openFor(CommandSender sender, Player viewer, MenuDefinition menu, MenuArguments arguments) {
-        Result<MenuSession> opened = open(viewer, menu.id(), arguments);
+        openFor(sender, viewer, menu, arguments, 0);
+    }
+
+    /** Opens a menu on a 0-based page, which is kept inside the pages the viewer can see. */
+    public void openFor(CommandSender sender, Player viewer, MenuDefinition menu, MenuArguments arguments, int page) {
+        Result<MenuSession> opened = open(viewer, menu.id(), arguments, page, null);
         boolean self = viewer.equals(sender);
         if (opened.isAccepted()) {
             if (!self) {
@@ -253,6 +309,16 @@ public final class MenuModule implements VibeModule, Listener {
 
     /** Opens a menu whose text can use the given command arguments. */
     public Result<MenuSession> open(Player viewer, Identifier id, MenuArguments arguments) {
+        return open(viewer, id, arguments, 0, null);
+    }
+
+    /**
+     * Opens a menu on a 0-based page.
+     *
+     * @param origin the menu and page the viewer came from, or null
+     */
+    public Result<MenuSession> open(Player viewer, Identifier id, MenuArguments arguments, int page,
+                                    MenuSession.Origin origin) {
         MenuDefinition menu = catalog.menu(id).orElse(null);
         if (menu == null) {
             return Result.rejected(id.toString(), "unknown-menu", "no such menu");
@@ -271,8 +337,7 @@ public final class MenuModule implements VibeModule, Listener {
                 return Result.rejected(id.toString(), "condition", "open condition is not met");
             }
         }
-        MenuSession session = new MenuSession(viewer.getUniqueId(), menu,
-                renderTitle(menu, viewer, arguments), arguments);
+        MenuSession session = new MenuSession(viewer.getUniqueId(), menu, arguments, origin);
         VariableContext variables = VariableContext.session(viewer.getUniqueId(), session.id());
         if (!menu.onOpen().isEmpty()) {
             PlayerWorld world = context.world(viewer);
@@ -284,6 +349,9 @@ public final class MenuModule implements VibeModule, Listener {
             }
             perform(viewer, session, committed.effects(), false);
         }
+        layout(session, viewer);
+        session.setPage(page);
+        session.attach(renderTitle(viewer, arguments, session));
         draw(session, viewer);
         sessions.put(viewer.getUniqueId(), session);
         viewer.openInventory(session.getInventory());
@@ -300,10 +368,10 @@ public final class MenuModule implements VibeModule, Listener {
                 session == null ? null : session.id(), arguments.resolver());
     }
 
-    /** The first title, rendered with the menu's real page count before any session exists. */
-    private Component renderTitle(MenuDefinition menu, Player viewer, MenuArguments arguments) {
-        MenuPlaceholders.Context first = placeholders(viewer, 0, menu.pageCount(), 1);
-        String expanded = MenuPlaceholders.expand(menu.title(), first);
+    /** The first title, rendered with the real page and page count of the entries this viewer can see. */
+    private Component renderTitle(Player viewer, MenuArguments arguments, MenuSession session) {
+        MenuPlaceholders.Context first = placeholders(viewer, session.page(), session.pageCount(), 1);
+        String expanded = MenuPlaceholders.expand(session.menu().title(), first);
         return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer), null,
                 arguments.resolver());
     }
@@ -323,7 +391,14 @@ public final class MenuModule implements VibeModule, Listener {
                         return null;
                     }
                 },
-                MenuModule::itemName);
+                MenuModule::itemName,
+                reference -> quotas.text(reference, viewer.getUniqueId(), key -> {
+                    try {
+                        return messages.template(viewer, key);
+                    } catch (IllegalArgumentException unknown) {
+                        return null;
+                    }
+                }));
     }
 
     /** MiniMessage for the translated name of a material, falling back to its key. */
@@ -333,7 +408,7 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
     private Facts facts(MenuSession session, Player viewer) {
-        return new SessionFacts(session, context.world(viewer));
+        return new SessionFacts(session, quotas.facts(viewer.getUniqueId(), context.world(viewer)));
     }
 
     private boolean test(Condition condition, VariableContext variables, MenuSession session, Player viewer) {
@@ -359,13 +434,26 @@ public final class MenuModule implements VibeModule, Listener {
             drawItem(session, viewer, variables, item, item.slots());
         }
         if (menu.pages() != null) {
-            for (int slot : menu.pages().slots()) {
-                MenuItem entry = menu.pages().entryAt(session.page(), slot);
-                if (entry != null) {
-                    drawItem(session, viewer, variables, entry, List.of(slot));
-                }
+            layout(session, viewer);
+            if (session.pageCountChanged()) {
+                refreshTitle(session, viewer);
             }
+            session.drawn().forEach((slot, entry) -> drawItem(session, viewer, variables, entry, List.of(slot)));
         }
+    }
+
+    /**
+     * Cuts the pages from the entries this viewer can see right now. An entry hidden by a permission or a
+     * visible condition leaves no gap: the entries after it move up, and the page count follows.
+     */
+    private void layout(MenuSession session, Player viewer) {
+        MenuDefinition menu = session.menu();
+        if (menu.pages() == null) {
+            return;
+        }
+        VariableContext variables = VariableContext.session(viewer.getUniqueId(), session.id());
+        session.layout(menu.pages().entries().stream()
+                .filter(entry -> test(entry.visible(), variables, session, viewer)).toList());
     }
 
     private void drawItem(MenuSession session, Player viewer, VariableContext variables, MenuItem item,
@@ -485,13 +573,11 @@ public final class MenuModule implements VibeModule, Listener {
                 return;
             }
             PlayerWorld world = context.world(viewer);
-            SideEffects scaled = effects -> {
-                Result<List<Action.Emit>> amounts = QuantityScaling.scale(effects, session.quantity());
-                return amounts.isAccepted() ? world.perform(amounts.orThrow()) : Result.rejected(amounts.problems());
-            };
+            SideEffects scaled = effects -> transact(viewer, session, world, effects);
             Outcome outcome = engine().run(item.actionsFor(channel), variables, LogicEngine.Limits.DEFAULT,
                     facts(session, viewer), scaled);
             if (outcome instanceof Outcome.Committed committed) {
+                record(viewer, world, committed.effects());
                 perform(viewer, session, committed.effects(), true);
             } else {
                 report(viewer, session.menu(), outcome);
@@ -501,6 +587,64 @@ public final class MenuModule implements VibeModule, Listener {
             }
         } finally {
             session.endClick();
+        }
+    }
+
+    /**
+     * The money, item and limit part of one click. The limits and stock are checked first, then the money and
+     * items move, and only then the counters are written in one atomic write; when that write fails, the
+     * transfer is taken back, so a purchase never goes through without being counted nor is counted without
+     * going through.
+     */
+    private Result<SideEffects.Undo> transact(Player viewer, MenuSession session, PlayerWorld world,
+                                              List<Action.Emit> effects) {
+        Result<List<Action.Emit>> amounts = QuantityScaling.scale(effects, session.quantity());
+        if (!amounts.isAccepted()) {
+            return Result.rejected(amounts.problems());
+        }
+        Result<SideEffects.Undo> result = quotas.transact(viewer.getUniqueId(), amounts.orThrow(), world::perform,
+                problem -> quotaRefusal(viewer, problem), messages.template(viewer, "shop.msg.limit-failed"));
+        if (result.isAccepted() && !ShopQuotas.claims(amounts.orThrow()).isEmpty()) {
+            // limits and stock are worth a prompt save, so a crash cannot hand a player a second purchase
+            context.variables().saveSoon();
+        }
+        return result;
+    }
+
+    /** The message for a refused limit or stock, with the bundles left and the time until it resets. */
+    private String quotaRefusal(Player viewer, Problem problem) {
+        String key = switch (problem.code()) {
+            case "stock" -> "shop.msg.out-of-stock";
+            case "buy-limit" -> "shop.msg.limit-buy";
+            case "sell-limit" -> "shop.msg.limit-sell";
+            default -> "shop.msg.limit-failed";
+        };
+        String reset = "";
+        Result<Identifier> parsed = Identifier.parse("key", problem.path());
+        Identifier quota = parsed.isAccepted() ? parsed.orThrow() : null;
+        Optional<ShopQuotas.View> view = quota == null ? Optional.empty() : quotas.view(quota, viewer.getUniqueId());
+        if (view.isPresent() && view.get().resetAt() != null) {
+            long seconds = Math.max(1, java.time.Duration.between(java.time.Instant.now(), view.get().resetAt()).toSeconds());
+            reset = messages.template(viewer, "shop.quota.reset").replace("{0}", ShopQuotas.format(seconds));
+        }
+        return messages.template(viewer, key).replace("<left>", problem.detail()).replace("<reset>", reset);
+    }
+
+    /** Writes the shop transactions of a committed click to the transaction log. */
+    private void record(Player viewer, PlayerWorld world, List<Action.Emit> effects) {
+        var plan = world.lastPlan();
+        for (Action.Emit effect : effects) {
+            if (!effect.type().equals("shop-trade") || plan.isEmpty()) {
+                continue;
+            }
+            Map<String, String> arguments = effect.arguments();
+            boolean buying = arguments.get("kind").equals("buy");
+            Map<String, Integer> moved = buying ? plan.get().itemGive() : plan.get().itemTake();
+            BigDecimal price = buying ? plan.get().moneyTake() : plan.get().moneyGive();
+            String material = moved.keySet().stream().findFirst().orElse("-");
+            long amount = moved.values().stream().mapToLong(Integer::longValue).sum();
+            ledger.append(new ShopLedger.Trade(java.time.Instant.now(), viewer.getUniqueId(), viewer.getName(),
+                    arguments.get("shop"), arguments.get("entry"), arguments.get("kind"), material, amount, price));
         }
     }
 
@@ -586,9 +730,11 @@ public final class MenuModule implements VibeModule, Listener {
                 case "open" -> {
                     if (navigation) {
                         Identifier target = Identifier.parse("menu", arguments.get("menu")).orThrow();
+                        int page = openPage(session, target, arguments.get("page"));
+                        MenuSession.Origin from = new MenuSession.Origin(session.menu().id(), session.page());
                         tasks.runLater(() -> {
                             if (viewer.isOnline() && sessions.get(viewer.getUniqueId()) == session) {
-                                Result<MenuSession> opened = open(viewer, target);
+                                Result<MenuSession> opened = open(viewer, target, MenuArguments.NONE, page, from);
                                 if (!opened.isAccepted() && opened.problems().getFirst().code().equals("no-permission")) {
                                     messages.send(viewer, "menu.denied");
                                 }
@@ -618,6 +764,21 @@ public final class MenuModule implements VibeModule, Listener {
                 }
             }
         }
+    }
+
+    /**
+     * The 0-based page an {@code open} effect asks for: a number from 1, or {@code return} for the page this
+     * session was opened from when it was opened from the target menu.
+     */
+    private static int openPage(MenuSession session, Identifier target, String page) {
+        if (page == null) {
+            return 0;
+        }
+        if (page.equals("return")) {
+            MenuSession.Origin origin = session.origin();
+            return origin != null && origin.menu().equals(target) ? origin.page() : 0;
+        }
+        return Integer.parseInt(page) - 1;
     }
 
     /**

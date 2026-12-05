@@ -24,7 +24,10 @@ import java.util.Set;
  * emit: {type: money-give, amount: 10}
  * emit: {type: item-take, material: diamond, amount: 3}   # plain items only
  * emit: {type: item-give, material: diamond, amount: 3}
+ * emit: {type: open, menu: shop/main, page: return}   # reopen on the page this menu was opened from; or page: 3
  * emit: {type: page, to: next}                 # next, previous, first or last
+ * emit: {type: quota, key: "vibecore-generated:shop/farm/wheat/stock", amount: 1, times: quantity}   # shop limits and stock only
+ * emit: {type: shop-trade, shop: farm, entry: wheat, kind: buy}   # records the transaction in data/transactions.log
  * emit: {type: quantity, add: 16}              # or set: 1; bounded by the menu's max-quantity
  * emit: {type: money-take, amount: 10, times: quantity}   # amount times the session quantity
  * emit: {type: sell-all, material: wheat, amount: 16, price: 8, max: 2304}   # sells every plain item up to max
@@ -38,7 +41,7 @@ public final class MenuEffect {
             Map.entry("admin", Set.of("action", "module", "setting", "value")),
             Map.entry("message", Set.of("text")),
             Map.entry("sound", Set.of("sound", "volume", "pitch")),
-            Map.entry("open", Set.of("menu")),
+            Map.entry("open", Set.of("menu", "page")),
             Map.entry("close", Set.of()),
             Map.entry("refresh", Set.of()),
             Map.entry("money-take", Set.of("amount", "times")),
@@ -47,13 +50,15 @@ public final class MenuEffect {
             Map.entry("item-give", Set.of("material", "amount", "times")),
             Map.entry("sell-all", Set.of("material", "amount", "price", "max")),
             Map.entry("page", Set.of("to")),
+            Map.entry("quota", Set.of("key", "amount", "times")),
+            Map.entry("shop-trade", Set.of("shop", "entry", "kind")),
             Map.entry("quantity", Set.of("add", "set")),
             Map.entry("command", Set.of("as", "run")),
             Map.entry("input", Set.of("var", "prompt", "timeout")));
 
     /** Effects performed together with the variable changes, all or none. */
     public static final Set<String> TRANSACTIONAL = Set.of("money-take", "money-give", "item-take", "item-give",
-            "sell-all");
+            "sell-all", "quota");
 
     /** Largest amount of one material a single effect or sale may move. */
     public static final int MAX_ITEMS = 2304;
@@ -204,6 +209,35 @@ public final class MenuEffect {
             case "open" -> {
                 if (!Identifier.parse(path + ".menu", arguments.get("menu")).isAccepted()) {
                     problems.add(new Problem(path + ".menu", "format", "expected a menu identifier"));
+                }
+                String page = arguments.get("page");
+                if (page != null && !page.equals("return") && !page.matches("[1-9][0-9]{0,2}")) {
+                    problems.add(new Problem(path + ".page", "format", "expected return or a page number from 1"));
+                }
+            }
+            case "quota" -> {
+                if (arguments.containsKey("times") && !arguments.get("times").equals("quantity")) {
+                    problems.add(new Problem(path + ".times", "format", "only 'quantity' is allowed"));
+                }
+                String key = arguments.get("key");
+                if (key == null || !Identifier.parse(path + ".key", key).isAccepted()
+                        || !com.siberanka.vibecore.variable.VariableStore.isGenerated(Identifier.parse("key", key).orThrow())) {
+                    problems.add(new Problem(path + ".key", "format", "expected the key of a shop limit or stock"));
+                }
+                range(path + ".amount", arguments.getOrDefault("amount", "1"), 1, 1_000_000, problems);
+                if (!arguments.getOrDefault("amount", "1").matches("[0-9]{1,7}")) {
+                    problems.add(new Problem(path + ".amount", "type", "expected a whole number"));
+                }
+            }
+            case "shop-trade" -> {
+                if (!arguments.getOrDefault("shop", "").matches("[a-z0-9_./-]{1,100}")) {
+                    problems.add(new Problem(path + ".shop", "format", "expected a shop path"));
+                }
+                if (!arguments.getOrDefault("entry", "").matches("[a-z0-9_-]{1,32}")) {
+                    problems.add(new Problem(path + ".entry", "format", "expected an entry key"));
+                }
+                if (!Set.of("buy", "sell", "sell-all").contains(arguments.getOrDefault("kind", ""))) {
+                    problems.add(new Problem(path + ".kind", "format", "use buy, sell or sell-all"));
                 }
             }
             default -> {

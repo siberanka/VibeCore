@@ -98,7 +98,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         panel = new AdminPanel(this, messages, loader);
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel);
-        modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands()));
+        modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands(),
+                () -> state.get().settings().shop().zone()));
         modules.register(new CursorModule(context, () -> state.get().settings().allowedCommands(),
                 () -> modules.running(ModuleId.MENU, MenuModule.class)));
         modules.register(new HudModule(context));

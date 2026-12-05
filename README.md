@@ -63,12 +63,13 @@ The plugin JAR is written to `target/`.
 | `/vibecore reload` | `vibecore.admin.reload` | operators |
 | `/vibecore menu open <menu>` | `vibecore.menu.open` and the menu's own permission | everyone |
 | `/vibecore menu open <menu> <player>` | `vibecore.menu.open.others` | operators |
-| `/vibecore menu open <menu> [player] [args...]` (`-` = yourself), `/<open-command> [args...]` | `vibecore.menu.open` and the menu's own permission | everyone |
+| `/vibecore menu open <menu> [player] [page:N] [args...]` (`-` = yourself), `/<open-command> [args...]` | `vibecore.menu.open` and the menu's own permission | everyone |
 | `/vibecore menu close [player]` | `vibecore.menu.close.others` for other players | operators |
 | `/vibecore menu list` | `vibecore.menu.list` | operators |
-| `/vibecore shop` (hub), `/vibecore shop open <shop> [player]`, `/<open-command>` | `vibecore.shop.open` and the shop's own permission; `vibecore.shop.open.others` for a named player | self: everyone, others: operators |
+| `/vibecore shop` (hub), `/vibecore shop open <shop> [player] [page:N]`, `/<open-command>` | `vibecore.shop.open` and the shop's own permission; `vibecore.shop.open.others` for a named player | self: everyone, others: operators |
 | `/vibecore shop list` | `vibecore.shop.list` | operators |
 | `/vibecore shop export <shop>` | `vibecore.shop.export` | operators |
+| `/vibecore shop log [player] [limit]` | `vibecore.shop.log` | operators |
 | `/vibecore hud show <hud>`, `hide`, `reset`, `who` | `vibecore.hud`; others need `vibecore.hud.others` | everyone / operators |
 | `/vibecore popup <popup> <player>`, `<popup> *` | `vibecore.popup`, `vibecore.popup.all` | operators |
 | `/vibecore screen open <screen> [player]` | `vibecore.screen.open`, plus `vibecore.screen.open.others` for a named player | self: everyone, others: operators |
@@ -188,10 +189,34 @@ entries:                         # file order is the display order
 - Prices are per `amount` items. A price must be positive, finite, have at most two decimals and not exceed 100,000,000; `amount` is 1 to 64 and at most the item's stack size. Entry keys: `material` (required), `amount`, `buy`, `sell` (at least one), `name`, `lore` (extra lines, up to 8), `permission` (hides the entry and denies the click) and `confirm`. Every problem is reported with file and path; an invalid shop keeps the previous menus in effect.
 - Each shop is compiled into an ordinary paginated menu `vibecore:shops/<file name>` (the file `shops/farm.yml` becomes `vibecore:shops/farm`; the amount selector of its entry `wheat` is `vibecore:shops/farm/wheat`). It has a border, previous/next buttons that grey out at the ends, a page counter, a close button, price and click lore with an affordable/"you have none" state, and, when the shop has a category, a back button to the hub.
 - Clicks: left buys one bundle, right sells one bundle, shift + left buys `shift-multiplier` bundles, shift + right sells every plain matching item up to `sell-all-max`. Purchases take the money first and then give the items (reverted when the inventory is full); sales take the exact plain items first and then pay. Named, enchanted or customised items are never taken. Without Vault and an economy plugin the shop still opens and buying and selling is refused with a clear message. The click legend and messages are localized (`shop.*` keys in `lang/`); `feedback` overrides the message and sound per shop.
-- With `confirm: true` (shop or entry) a click opens a four-row amount selector for that entry: `-64`, `-16`, `-1`, `+1`, `+16`, `+64` change the quantity (in bundles), the buy and sell buttons show the live total and run the transaction. Page position is not restored when you return to the shop.
+- With `confirm: true` (shop or entry) a click opens a four-row amount selector for that entry: `-64`, `-16`, `-1`, `+1`, `+16`, `+64` change the quantity (in bundles), the buy and sell buttons show the live total and run the transaction. The amount selector checks affordability for the whole quantity: the buy button greys out when the total price is more than the player has, and the sell button when the player holds fewer items than the quantity needs. Its back button reopens the shop on the page the player came from.
 - **Hub:** shops with a `category` (`name`, `icon`, `slot` as sort order, `lore`) are listed in a paginated menu opened by `/vibecore shop`; shops the viewer may not open are hidden. The reserved file `shops/hub.yml` can set the hub's `title`, `permission` and `open-command` (for example `/shops`). The hub is `vibecore:shops/hub`.
 - `/vibecore shop export <shop>` writes the generated menus as normal YAML to `menus/shop-<shop>.yml`, menu `vibecore:shop-<shop>` (and `menus/shop-<shop>/<entry>.yml` for amount selectors) so you can edit beyond the wizard. Existing files are never overwritten, files are written atomically, and the `open-command` is left out so the copy does not clash with the shop; remove or rename the shop file and run `/vibecore reload` to use the copy.
-- Not included yet: per-player daily purchase limits and stock.
+- **Hidden entries leave no gap.** An entry hidden by `permission` or a `visible` condition is left out for that viewer and the entries after it move up, so pages are always full and the page count follows what the viewer can see. Clicks use what is on the screen but are checked again at click time, so a permission lost after the screen was drawn is refused.
+- **Opening on a page:** `/vibecore menu open <menu> [player] [page:N]` and `/vibecore shop open <shop> [player] [page:N]` open on page N (from 1; a page past the end opens the last page). `page:N` may stand anywhere after the menu name; the first one is taken as the page and is not passed on as a menu argument. In menus, `emit: {type: open, menu: ..., page: 3}` opens a page and `page: return` reopens the menu on the page this one was opened from, which is what the selector's back button and the shop's hub button use.
+
+### Limits and stock
+
+```yaml
+entries:
+  golden_carrot:
+    material: golden_carrot
+    amount: 8
+    buy: 96
+    limit: {amount: 5, per: day, scope: player, sells: false}   # per: day | week | forever; scope: player | server
+    stock: {amount: 100, restock: 6h}                         # shared by all players; restock is optional
+```
+
+- Both count **bundles** (one click of buying is one bundle; shift-clicking buys `shift-multiplier` bundles; the selector buys its quantity). `limit.amount` is the most bundles one player (or, with `scope: server`, all players together) may buy per period. With `sells: true` the same amount also limits sales, counted separately; then "sell everything" (shift + right) is not offered for that entry, because the number of bundles it sells is not known beforehand. `stock.amount` is what the shop holds for everyone; selling to the shop does not add to it. `restock` (`30m`, `6h`, `1d12h`, `1w`; 1 minute to 366 days) refills the stock to full at every boundary of that length; without it the stock never refills.
+- Periods follow the clock of a **time zone** set in `config.yml`: `shop.timezone: system` (the default, the server's operating system zone) or a name such as `Europe/Istanbul` or an offset such as `UTC+03:00`. A day runs from midnight to midnight, a week from Monday 00:00 to Monday 00:00 and a restock interval counts from midnight of 1970-01-01 in that zone (so `6h` resets at 00:00, 06:00, 12:00 and 18:00). A daylight saving change shortens or lengthens one window at most. Changing the zone applies on reload; counters keep their stored window, so a change may move a reset by up to a few hours once.
+- The lore shows "Limit: x/N left" or "In stock: x/N" and, once something was used, the time until it resets. When the shop is out of stock or the limit is reached, the entry shows "not available right now", and a click is refused with a message that says how much is left. A purchase that would exceed the limit or the stock is refused as a whole and never partially given; the counters are written in the same step as the money and items, and if the counter cannot be saved the transaction is taken back.
+- **Where counters live:** every limit and stock is a hidden persistent text variable `vibecore-generated:shop/<shop>/<entry>/<buy|sell|stock>` holding `window:used`. The namespace `vibecore-generated` is reserved: `variables.yml` may not use it, the variables do not appear in `variables.yml` or in menus, and they do not count toward the per-player value limit. They are declared again after every reload; the values are saved with the other persistent values (`data/variables.txt`), within about a second after a purchase and on shutdown. A counter whose limit or stock is removed from the shop file is kept as an orphan value and picked up again if you add it back. Per-player counters stay in the file after a window has passed; they are overwritten on the next purchase.
+- `/vibecore shop export` leaves limits and stock out, because they belong to the shop file.
+- `has-money` and `has-item` accept `times: quantity` (`has-money: {amount: 24, times: quantity}`), and `has-quota: {key: ..., amount: 1, times: quantity}` asks whether a limit or stock has room. The shop compiler uses them for the selector's buttons; `times: quantity` works in amount-selector menus only.
+
+### Shop log
+
+Every completed shop transaction is appended to `data/transactions.log` (the same file that records transactions that could not be reverted): `2026-12-05T10:15:30Z shop-trade player=<uuid> name=Steve shop=farm entry=wheat kind=buy material=wheat amount=16 price=24`. `/vibecore shop log [player] [limit]` (`vibecore.shop.log`) shows the newest first with time (in the shop time zone), player, item, amount and price; `limit` is 1 to 50 (default 10). Only the newest 512 KiB of the file are read, and the file moves to `transactions.log.1` when it passes 8 MiB.
 
 ## Cursor screens
 
@@ -441,12 +466,36 @@ entries:                         # dosya sırası görüntü sırasıdır
 - Fiyatlar `amount` eşya içindir. Fiyat pozitif, sonlu, en çok iki ondalıklı ve en fazla 100.000.000 olmalıdır; `amount` 1–64 ve eşyanın yığın boyutunu aşmaz. Girdi anahtarları: `material` (zorunlu), `amount`, `buy`, `sell` (en az biri), `name`, `lore` (ek satırlar, en çok 8), `permission` (girdiyi gizler, tıklamayı reddeder) ve `confirm`. Her sorun dosya ve yolla bildirilir; geçersiz mağaza önceki menüleri etkin bırakır.
 - Her mağaza sıradan sayfalı bir menüye derlenir: `vibecore:shops/<dosya adı>` (`shops/farm.yml` dosyası `vibecore:shops/farm` olur; `wheat` girdisinin miktar seçicisi `vibecore:shops/farm/wheat`). Kenar, uçlarda grileşen önceki/sonraki düğmeleri, sayfa sayacı, kapat düğmesi, fiyat ve tıklama lore'u, karşılanabilir / "elinde yok" durumu ve kategori varsa merkeze dönüş düğmesi içerir.
 - Tıklamalar: sol bir paket alır, sağ bir paket satar, shift + sol `shift-multiplier` paket alır, shift + sağ `sell-all-max`'a kadar bütün düz eşleşen eşyaları satar. Alışta önce para alınır sonra eşya verilir (envanter doluysa geri alınır); satışta önce tam düz eşyalar alınır sonra ödeme yapılır. İsimli, büyülü veya özelleştirilmiş eşyalar asla alınmaz. Vault ve ekonomi eklentisi yoksa mağaza yine açılır, alış ve satış açık bir mesajla reddedilir. Tıklama özeti ve mesajlar yerelleştirilmiştir (`lang/` içinde `shop.*` anahtarları); `feedback` mesajı ve sesi mağaza bazında değiştirir.
-- `confirm: true` (mağaza veya girdi) ile tıklama o girdi için dört satırlık bir miktar seçici açar: `-64`, `-16`, `-1`, `+1`, `+16`, `+64` miktarı (paket olarak) değiştirir, alış ve satış düğmeleri anlık toplamı gösterir ve işlemi çalıştırır. Mağazaya dönünce sayfa konumu korunmaz.
+- `confirm: true` (mağaza veya girdi) ile tıklama o girdi için dört satırlık bir miktar seçici açar: `-64`, `-16`, `-1`, `+1`, `+16`, `+64` miktarı (paket olarak) değiştirir, alış ve satış düğmeleri anlık toplamı gösterir ve işlemi çalıştırır. Miktar seçici alım gücünü bütün miktar için denetler: toplam fiyat oyuncudaki paradan fazlaysa satın alma düğmesi grileşir, oyuncuda miktarın gerektirdiğinden az eşya varsa satış düğmesi grileşir. Geri düğmesi mağazayı oyuncunun geldiği sayfada yeniden açar.
 - **Merkez:** `category` (`name`, `icon`, sıralama için `slot`, `lore`) taşıyan mağazalar `/vibecore shop` ile açılan sayfalı bir menüde listelenir; görüntüleyenin açamayacağı mağazalar gizlenir. Ayrılmış `shops/hub.yml` dosyası merkezin `title`, `permission` ve `open-command` (ör. `/shops`) değerlerini belirler. Merkez `vibecore:shops/hub` menüsüdür.
 - `/vibecore shop export <mağaza>` üretilen menüleri normal YAML olarak `menus/shop-<mağaza>.yml` (menü `vibecore:shop-<mağaza>`; miktar seçiciler için `menus/shop-<mağaza>/<girdi>.yml`) dosyalarına yazar; sihirbazın ötesinde düzenleyebilirsin. Var olan dosyalar asla ezilmez, dosyalar atomik yazılır ve kopya mağazayla çakışmasın diye `open-command` dışarıda bırakılır; kopyayı kullanmak için mağaza dosyasını kaldır veya yeniden adlandır ve `/vibecore reload` çalıştır.
-- Henüz yok: oyuncu başına günlük satın alma limiti ve stok.
+- **Gizli girdiler boşluk bırakmaz.** `permission` veya `visible` koşuluyla gizlenen girdi o oyuncu için listeden çıkar ve sonrakiler yukarı kayar; sayfalar hep dolu olur, sayfa sayısı oyuncunun gördüklerine göre değişir. Tıklama ekrandakini kullanır ama tıklama anında yeniden denetlenir; ekran çizildikten sonra yetkisi giden oyuncunun tıklaması reddedilir.
+- **Belirli sayfada açma:** `/vibecore menu open <menü> [oyuncu] [page:N]` ve `/vibecore shop open <mağaza> [oyuncu] [page:N]` N. sayfada açar (1'den başlar; sondan büyük sayfa son sayfayı açar). `page:N` menü adından sonra herhangi bir yerde olabilir; ilki sayfa olarak alınır ve menü argümanı olarak iletilmez. Menülerde `emit: {type: open, menu: ..., page: 3}` sayfa açar, `page: return` menüyü, bu menünün açıldığı sayfada yeniden açar; seçicinin geri düğmesi ve mağazanın merkez düğmesi bunu kullanır.
 
-Komutlar: `/vibecore shop` (merkez), `/vibecore shop open <mağaza> [oyuncu]` (`vibecore.shop.open`, başka oyuncu için `vibecore.shop.open.others`), `/vibecore shop list` (`vibecore.shop.list`), `/vibecore shop export <mağaza>` (`vibecore.shop.export`); mağazanın kendi yetkisi her zaman görüntüleyen oyuncuya göre denetlenir.
+#### Limit ve stok
+
+```yaml
+entries:
+  golden_carrot:
+    material: golden_carrot
+    amount: 8
+    buy: 96
+    limit: {amount: 5, per: day, scope: player, sells: false}   # per: day | week | forever; scope: player | server
+    stock: {amount: 100, restock: 6h}                         # tüm oyuncular için ortak; restock isteğe bağlı
+```
+
+- İkisi de **paket** sayar (bir alış tıklaması bir pakettir; shift ile `shift-multiplier` paket, seçici miktarı kadar paket alınır). `limit.amount` bir oyuncunun (`scope: server` ile bütün oyuncuların toplamda) dönem başına alabileceği en çok pakettir. `sells: true` ile aynı miktar satışı da sınırlar ve ayrı sayılır; bu durumda o girdi için "hepsini sat" (shift + sağ) sunulmaz, çünkü kaç paket satacağı önceden bilinmez. `stock.amount` mağazanın herkes için tuttuğu miktardır; mağazaya satış stoku artırmaz. `restock` (`30m`, `6h`, `1d12h`, `1w`; 1 dakika–366 gün) stoku o uzunluktaki her sınırda tam doluya getirir; verilmezse stok hiç dolmaz.
+- Dönemler `config.yml` içindeki **saat dilimine** göre işler: `shop.timezone: system` (varsayılan, sunucunun işletim sistemi dilimi), `Europe/Istanbul` gibi bir ad veya `UTC+03:00` gibi bir sapma. Gün gece yarısından gece yarısına, hafta Pazartesi 00:00'dan Pazartesi 00:00'a sürer; yeniden stok aralığı o dilimde 1970-01-01 gece yarısından sayılır (`6h` 00:00, 06:00, 12:00 ve 18:00'de sıfırlanır). Yaz saati değişimi en çok bir pencereyi kısaltır veya uzatır. Dilim değişikliği yeniden yüklemede uygulanır; sayaçlar saklı pencerelerini korur, bu yüzden değişiklik bir kez sıfırlamayı birkaç saat kaydırabilir.
+- Lore "Sınır: x/N kaldı" veya "Stokta: x/N" gösterir; bir şey kullanıldıysa sıfırlanmaya kalan süreyi de ekler. Stok bittiğinde veya sınıra ulaşıldığında girdi "şu an alınamaz" gösterir ve tıklama, ne kadar kaldığını söyleyen bir mesajla reddedilir. Sınırı veya stoku aşacak bir alış bütünüyle reddedilir, asla kısmen verilmez; sayaçlar para ve eşyalarla aynı adımda yazılır, sayaç kaydedilemezse işlem geri alınır.
+- **Sayaçlar nerede:** her limit ve stok, `window:used` tutan gizli kalıcı bir metin değişkenidir: `vibecore-generated:shop/<mağaza>/<girdi>/<buy|sell|stock>`. `vibecore-generated` ad alanı ayrılmıştır: `variables.yml` kullanamaz, değişkenler `variables.yml` içinde veya menülerde görünmez ve oyuncu başına değer sınırına sayılmaz. Her yeniden yüklemeden sonra yeniden tanımlanırlar; değerler diğer kalıcı değerlerle birlikte (`data/variables.txt`) alıştan yaklaşık bir saniye sonra ve kapanışta kaydedilir. Mağaza dosyasından kaldırılan limit veya stokun değeri yetim değer olarak saklanır, geri eklenirse yeniden alınır. Oyuncu başına sayaçlar pencere geçse de dosyada kalır; sonraki alışta üzerine yazılır.
+- `/vibecore shop export` limit ve stoku dışarıda bırakır, çünkü bunlar mağaza dosyasına aittir.
+- `has-money` ve `has-item` `times: quantity` kabul eder (`has-money: {amount: 24, times: quantity}`); `has-quota: {key: ..., amount: 1, times: quantity}` bir limit veya stokta yer olup olmadığını sorar. Mağaza derleyicisi bunları seçicinin düğmeleri için kullanır; `times: quantity` yalnız miktar seçici menülerinde çalışır.
+
+#### Mağaza günlüğü
+
+Tamamlanan her mağaza işlemi `data/transactions.log` dosyasına eklenir (geri alınamayan işlemlerin kaydedildiği aynı dosya): `2026-12-05T10:15:30Z shop-trade player=<uuid> name=Steve shop=farm entry=wheat kind=buy material=wheat amount=16 price=24`. `/vibecore shop log [oyuncu] [sınır]` (`vibecore.shop.log`) en yeniden başlayarak zaman (mağaza saat diliminde), oyuncu, eşya, miktar ve fiyatı gösterir; `sınır` 1–50'dir (varsayılan 10). Dosyanın yalnız son 512 KiB'ı okunur ve 8 MiB'ı aşınca dosya `transactions.log.1` olarak kenara alınır.
+
+Komutlar: `/vibecore shop` (merkez), `/vibecore shop open <mağaza> [oyuncu] [page:N]` (`vibecore.shop.open`, başka oyuncu için `vibecore.shop.open.others`), `/vibecore shop list` (`vibecore.shop.list`), `/vibecore shop export <mağaza>` (`vibecore.shop.export`), `/vibecore shop log [oyuncu] [sınır]` (`vibecore.shop.log`); mağazanın kendi yetkisi her zaman görüntüleyen oyuncuya göre denetlenir.
 
 ### İmleç ekranları
 

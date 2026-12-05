@@ -71,6 +71,9 @@ permissions:
   vibecore.shop.export:
     description: Exports a generated shop as editable menu files.
     default: op
+  vibecore.shop.log:
+    description: Shows the recent shop transactions from the transaction log.
+    default: op
   vibecore.pack.status:
     description: Shows the resource pack status.
     default: op
@@ -127,6 +130,7 @@ permissions:
       vibecore.shop.open.others: true
       vibecore.shop.list: true
       vibecore.shop.export: true
+      vibecore.shop.log: true
       vibecore.pack.status: true
       vibecore.pack.build: true
       vibecore.pack.send: true

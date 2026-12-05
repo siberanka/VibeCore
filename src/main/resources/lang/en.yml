@@ -51,7 +51,7 @@ reload:
 
 menu:
   disabled: "<red>The menu module is not enabled.</red>"
-  usage: "<gray>Usage: <white>/vibecore menu open [menu] [player|-] [args...]</white>, <white>close [player]</white> or <white>list</white></gray>"
+  usage: "<gray>Usage: <white>/vibecore menu open [menu] [player|-] [page:N] [args...]</white>, <white>close [player]</white> or <white>list</white></gray>"
   unknown: "<red>Unknown menu <white><menu></white>.</red>"
   denied: "<red>You cannot open this menu.</red>"
   args-invalid: "<red>Those arguments were not accepted: <reason>.</red>"
@@ -183,16 +183,27 @@ shop:
     buy-short: "<gray>Buy <white>{0}x</white>: <red>{price:{1}}</red> <dark_gray>(not enough money)</dark_gray></gray>"
     sell: "<gray>Sell <white>{0}x</white>: <gold>{price:{1}}</gold></gray>"
     sell-none: "<gray>Sell <white>{0}x</white>: <gold>{price:{1}}</gold> <dark_gray>(you have none)</dark_gray></gray>"
+    buy-blocked: "<gray>Buy <white>{0}x</white>: <dark_gray>not available right now</dark_gray></gray>"
+    sell-blocked: "<gray>Sell <white>{0}x</white>: <dark_gray>limit reached</dark_gray></gray>"
+    stock: "<gray>In stock: <white>{quota:left:{0}}</white>/{quota:max:{0}}{quota:reset:{0}}</gray>"
+    limit: "<gray>Limit: <white>{quota:left:{0}}</white>/{quota:max:{0}} left{quota:reset:{0}}</gray>"
+    sell-limit: "<gray>Sell limit: <white>{quota:left:{0}}</white>/{quota:max:{0}} left{quota:reset:{0}}</gray>"
   legend:
     buy: "<yellow>Left click</yellow> <gray>· buy {0}x</gray>"
     sell: "<yellow>Right click</yellow> <gray>· sell {0}x</gray>"
     buy-more: "<yellow>Shift + left click</yellow> <gray>· buy {0}x</gray>"
     sell-all: "<yellow>Shift + right click</yellow> <gray>· sell everything</gray>"
     choose: "<yellow>Click</yellow> <gray>· choose the amount</gray>"
+  quota:
+    reset: " <dark_gray>· resets in {0}</dark_gray>"
   msg:
     bought: "<green>Bought <white>{items:{0}}x {item:{2}}</white> for <white>{cost:{1}}</white>.</green>"
     sold: "<green>Sold <white>{items:{0}}x {item:{2}}</white> for <white>{cost:{1}}</white>.</green>"
     sold-all: "<green>Sold all your <white>{item:{0}}</white>.</green>"
+    out-of-stock: "<red>Not enough in stock (<white><left></white> left).</red><reset>"
+    limit-buy: "<red>You reached the buying limit (<white><left></white> left).</red><reset>"
+    limit-sell: "<red>You reached the selling limit (<white><left></white> left).</red><reset>"
+    limit-failed: "<red>The trade could not be completed. Nothing was taken.</red>"
   select:
     title: "<dark_gray>{item:{0}}"
     minus: "<red>-{0}</red>"
@@ -203,15 +214,24 @@ shop:
     buy: "<green>Buy</green>"
     sell: "<gold>Sell</gold>"
     total: "<gray><white>{items:{0}}</white> for <white>{cost:{1}}</white></gray>"
+    buy-short: "<red>Buy</red> <dark_gray>(not enough money)</dark_gray>"
+    buy-blocked: "<red>Cannot buy</red>"
+    sell-none: "<red>Sell</red> <dark_gray>(not enough items)</dark_gray>"
+    sell-blocked: "<red>Cannot sell</red>"
+    blocked-hint: "<gray>The limit or the stock does not allow this amount.</gray>"
 
 shopcmd:
-  usage: "<gray>Usage: <white>/vibecore shop</white> (hub), <white>open <shop> [player]</white>, <white>list</white> or <white>export <shop></white></gray>"
+  usage: "<gray>Usage: <white>/vibecore shop</white> (hub), <white>open <shop> [player] [page:N]</white>, <white>list</white>, <white>log [player] [limit]</white> or <white>export <shop></white></gray>"
   unknown: "<red>Unknown shop <white><shop></white>.</red>"
   no-hub: "<red>No shop has a category yet, so there is no hub. Open a shop by name.</red>"
   list-header: "<gray>Shops: <white><count></white></gray>"
   list-entry: " <white><shop></white> <dark_gray>(<entries> entries, <hub>)</dark_gray>"
   exported: "<green>Exported <white><count></white> menu file(s), starting with <white><file></white>.</green> <gray>Remove or rename the shop file and reload to use the copy.</gray>"
   export-failed: "<red>Nothing was exported: <reason>.</red>"
+  log-header: "<gray>Recent shop transactions: <white><count></white></gray>"
+  log-entry: " <dark_gray><time></dark_gray> <white><player></white> <gray><kind></gray> <white><amount>x <material></white> <dark_gray>for</dark_gray> <gold><price></gold> <dark_gray>(<shop>/<entry>)</dark_gray>"
+  log-empty: "<gray>No shop transactions were recorded yet.</gray>"
+  log-limit: "<red>The limit must be a number from 1 to <max>.</red>"
 
 panel:
   title: "<#67e8f9>VibeCore Control Panel</#67e8f9>"

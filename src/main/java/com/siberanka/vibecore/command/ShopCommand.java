@@ -10,6 +10,7 @@ import com.siberanka.vibecore.menu.MenuModule;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.shop.ShopDefinition;
 import com.siberanka.vibecore.shop.ShopExport;
+import com.siberanka.vibecore.shop.ShopLedger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -30,6 +31,9 @@ final class ShopCommand {
     static final String OPEN_OTHERS = "vibecore.shop.open.others";
     static final String LIST = "vibecore.shop.list";
     static final String EXPORT = "vibecore.shop.export";
+    static final String LOG = "vibecore.shop.log";
+    private static final java.time.format.DateTimeFormatter TIME =
+            java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
 
     private final VibeCorePlugin plugin;
     private final Messages messages;
@@ -51,14 +55,15 @@ final class ShopCommand {
         }
         String action = args.length == 0 ? "hub" : args[0].toLowerCase(Locale.ROOT);
         switch (action) {
-            case "hub" -> open(sender, module.get(), null, args.length > 1 ? args[1] : null);
+            case "hub" -> openWithPage(sender, module.get(), null, args, 1);
             case "open" -> {
-                if (args.length < 2 || args.length > 3) {
+                if (args.length < 2 || args.length > 4) {
                     messages.send(sender, "shopcmd.usage");
                 } else {
-                    open(sender, module.get(), args[1].toLowerCase(Locale.ROOT), args.length > 2 ? args[2] : null);
+                    openWithPage(sender, module.get(), args[1].toLowerCase(Locale.ROOT), args, 2);
                 }
             }
+            case "log" -> log(sender, module.get(), args);
             case "list" -> list(sender, module.get());
             case "export" -> export(sender, module.get(), args);
             default -> messages.send(sender, "shopcmd.usage");
@@ -70,7 +75,70 @@ final class ShopCommand {
         return id.isAccepted() ? module.shop(id.orThrow()) : Optional.empty();
     }
 
-    private void open(CommandSender sender, MenuModule module, String shopName, String playerName) {
+    /** Reads the optional player and {@code page:N} words from {@code from} on, in either order. */
+    private void openWithPage(CommandSender sender, MenuModule module, String shopName, String[] args, int from) {
+        String player = null;
+        int page = 0;
+        boolean paged = false;
+        for (int index = from; index < args.length; index++) {
+            if (!paged && args[index].matches("page:[1-9][0-9]{0,2}")) {
+                page = Integer.parseInt(args[index].substring(5)) - 1;
+                paged = true;
+            } else if (player == null) {
+                player = args[index];
+            } else {
+                messages.send(sender, "shopcmd.usage");
+                return;
+            }
+        }
+        open(sender, module, shopName, player, page);
+    }
+
+    private void log(CommandSender sender, MenuModule module, String[] args) {
+        if (!sender.hasPermission(LOG)) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
+        String player = null;
+        String limitWord = null;
+        if (args.length == 2) {
+            if (args[1].matches("[0-9]{1,6}")) {
+                limitWord = args[1];
+            } else {
+                player = args[1];
+            }
+        } else if (args.length == 3) {
+            player = args[1];
+            limitWord = args[2];
+        } else if (args.length > 3) {
+            messages.send(sender, "shopcmd.usage");
+            return;
+        }
+        int limit = 10;
+        if (limitWord != null) {
+            if (!limitWord.matches("[0-9]{1,6}") || Integer.parseInt(limitWord) < 1
+                    || Integer.parseInt(limitWord) > ShopLedger.MAX_LIMIT) {
+                messages.send(sender, "shopcmd.log-limit", "max", Integer.toString(ShopLedger.MAX_LIMIT));
+                return;
+            }
+            limit = Integer.parseInt(limitWord);
+        }
+        List<ShopLedger.Trade> trades = module.ledger().recent(player, limit);
+        if (trades.isEmpty()) {
+            messages.send(sender, "shopcmd.log-empty");
+            return;
+        }
+        messages.send(sender, "shopcmd.log-header", "count", Integer.toString(trades.size()));
+        for (ShopLedger.Trade trade : trades) {
+            messages.sendLine(sender, "shopcmd.log-entry",
+                    "time", TIME.format(trade.time().atZone(module.shopZone())),
+                    "player", trade.name(), "kind", trade.kind(), "amount", Long.toString(trade.amount()),
+                    "material", trade.material(), "price", trade.price().stripTrailingZeros().toPlainString(),
+                    "shop", trade.shop(), "entry", trade.entry());
+        }
+    }
+
+    private void open(CommandSender sender, MenuModule module, String shopName, String playerName, int page) {
         MenuDefinition menu;
         if (shopName == null || shopName.equals("hub")) {
             menu = module.hubMenu().orElse(null);
@@ -103,7 +171,7 @@ final class ShopCommand {
             messages.send(sender, "menu.console-target");
             return;
         }
-        module.openFor(sender, viewer, menu, MenuArguments.NONE);
+        module.openFor(sender, viewer, menu, MenuArguments.NONE, page);
     }
 
     private void list(CommandSender sender, MenuModule module) {
@@ -153,9 +221,10 @@ final class ShopCommand {
         }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            for (String action : List.of("open", "list", "export", "hub")) {
+            for (String action : List.of("open", "list", "log", "export", "hub")) {
                 boolean allowed = switch (action) {
                     case "list" -> sender.hasPermission(LIST);
+                    case "log" -> sender.hasPermission(LOG);
                     case "export" -> sender.hasPermission(EXPORT);
                     default -> true;
                 };
@@ -174,7 +243,9 @@ final class ShopCommand {
                     }
                 }
             }
-        } else if (args.length == 3 && args[0].equalsIgnoreCase("open") && sender.hasPermission(OPEN_OTHERS)) {
+        } else if ((args.length == 3 || args.length == 4) && args[0].equalsIgnoreCase("open")
+                && sender.hasPermission(OPEN_OTHERS)
+                || (args.length == 2 && args[0].equalsIgnoreCase("log") && sender.hasPermission(LOG))) {
             for (Player player : plugin.getServer().getOnlinePlayers()) {
                 if (player.getName().toLowerCase(Locale.ROOT).startsWith(typed)
                         && (!(sender instanceof Player self) || self.canSee(player))) {

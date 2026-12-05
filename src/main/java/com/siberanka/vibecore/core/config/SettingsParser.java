@@ -21,7 +21,7 @@ import java.util.stream.Collectors;
  */
 public final class SettingsParser {
 
-    private static final Set<String> ROOT_KEYS = Set.of("config-version", "locale", "modules", "workers", "actions", "pack");
+    private static final Set<String> ROOT_KEYS = Set.of("config-version", "locale", "modules", "workers", "actions", "pack", "shop");
     private static final Set<String> WORKER_KEYS = Set.of("threads", "queue-capacity");
 
     private SettingsParser() {
@@ -123,10 +123,23 @@ public static Result<CoreSettings> parse(Map<String, ?> document) {
                 pack.bool("send-on-join", false), pack.bool("required", false), onDecline.equals("kick"),
                 packHost(pack.section("host")));
 
+        MapReader shop = root.section("shop");
+        shop.rejectUnknownKeys(Set.of("timezone"));
+        java.time.ZoneId zone = null;
+        String timezone = shop.text("timezone", "system", 64).trim();
+        if (!timezone.equalsIgnoreCase("system")) {
+            try {
+                zone = java.time.ZoneId.of(timezone);
+            } catch (java.time.DateTimeException invalid) {
+                shop.report("timezone", "format", "must be system or a zone such as Europe/Istanbul or UTC+03:00");
+            }
+        }
+
         if (root.hasProblems()) {
             return Result.rejected(root.problems());
         }
         return Result.accepted(new CoreSettings(version, locale, enabled,
-                new CoreSettings.WorkerSettings(threads, queue), allowedCommands, delivery));
+                new CoreSettings.WorkerSettings(threads, queue), allowedCommands, delivery,
+                new CoreSettings.ShopSettings(zone)));
     }
 }
