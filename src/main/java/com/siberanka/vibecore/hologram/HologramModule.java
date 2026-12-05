@@ -38,6 +38,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
+import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 /**
@@ -50,6 +51,8 @@ import org.joml.Vector3f;
 public final class HologramModule implements VibeModule, Listener {
 
     private static final long STEP_TICKS = 10;
+    /** Most client interpolation updates sent in one tick; further due displays wait for the next tick. */
+    static final int MAX_ANIMATION_UPDATES_PER_TICK = 40;
 
     private final ModuleContext context;
     private final Path placementsFile;
@@ -57,9 +60,29 @@ public final class HologramModule implements VibeModule, Listener {
     private volatile HologramCatalog catalog;
     private HologramPlacements placements;
     private BukkitTask task;
+    private BukkitTask animator;
+    private final PlacementHistory history = new PlacementHistory();
+    private boolean savePending;
+    private HologramWand wand;
+    private long tick;
 
-    /** A display shown to one viewer and the text it currently has. */
-    private record Shown(TextDisplay entity, Component text) {
+    /** Where a display is in its animation: the next segment to send and the tick it is due. */
+    private static final class AnimationState {
+        private final Animation animation;
+        private final float baseScale;
+        private int index;
+        private long dueTick;
+        private int remaining = -1;
+        private boolean finished;
+
+        AnimationState(Animation animation, float baseScale) {
+            this.animation = animation;
+            this.baseScale = baseScale;
+        }
+    }
+
+    /** A display shown to one viewer, the text it currently has and its animation state, if any. */
+    private record Shown(TextDisplay entity, Component text, AnimationState animation) {
     }
 
     public HologramModule(ModuleContext context) {
@@ -98,7 +121,10 @@ public final class HologramModule implements VibeModule, Listener {
         catalog = loaded.orThrow();
         placements = stored;
         context.plugin().getServer().getPluginManager().registerEvents(this, context.plugin());
+        wand = new HologramWand(this, context);
+        context.plugin().getServer().getPluginManager().registerEvents(wand, context.plugin());
         task = context.tasks().runTimer(this::step, STEP_TICKS, STEP_TICKS);
+        animator = context.tasks().runTimer(this::animate, 1, 1);
     }
 
     @Override
@@ -107,7 +133,23 @@ public final class HologramModule implements VibeModule, Listener {
             context.tasks().cancel(task);
             task = null;
         }
+        if (animator != null) {
+            context.tasks().cancel(animator);
+            animator = null;
+        }
         HandlerList.unregisterAll(this);
+        if (wand != null) {
+            HandlerList.unregisterAll(wand);
+            wand = null;
+        }
+        if (savePending) {
+            savePending = false;
+            try {
+                AtomicFiles.writeString(placementsFile, placements.serialize());
+            } catch (IOException failure) {
+                context.plugin().getLogger().severe("Could not save holograms: " + failure.getMessage());
+            }
+        }
         shown.values().forEach(viewers -> viewers.values().forEach(display -> display.entity().remove()));
         shown.clear();
     }
@@ -133,22 +175,39 @@ public final class HologramModule implements VibeModule, Listener {
         return placements;
     }
 
+    /** The wand tool, or null while the module is stopped. */
+    public HologramWand wand() {
+        return wand;
+    }
+
     /** Places a design at a location and saves the placements. */
     public Result<HologramPlacements.Placement> place(Identifier design, Location location) {
+        return place(design, location, null);
+    }
+
+    /** @param actor the player whose undo history records the change, or null */
+    public Result<HologramPlacements.Placement> place(Identifier design, Location location, UUID actor) {
         if (catalog.design(design).isEmpty()) {
             return Result.rejected("design", "unknown-design", "no such design");
         }
         Result<HologramPlacements.Placement> added = placements.add(design, location.getWorld().getUID(),
                 location.getX(), location.getY(), location.getZ());
         if (added.isAccepted()) {
+            record(actor, new PlacementHistory.Change.Placed(added.orThrow()));
             save();
         }
         return added;
     }
 
     public boolean remove(String id) {
+        return remove(id, null);
+    }
+
+    public boolean remove(String id, UUID actor) {
+        Optional<HologramPlacements.Placement> before = placements.get(id);
         boolean removed = placements.remove(id);
         if (removed) {
+            before.ifPresent(placement -> record(actor, new PlacementHistory.Change.Removed(placement)));
             despawn(id.toLowerCase(Locale.ROOT));
             save();
         }
@@ -156,13 +215,86 @@ public final class HologramModule implements VibeModule, Listener {
     }
 
     public Optional<HologramPlacements.Placement> move(String id, Location location) {
-        Optional<HologramPlacements.Placement> moved = placements.move(id, location.getWorld().getUID(),
-                location.getX(), location.getY(), location.getZ());
+        return move(id, location, null);
+    }
+
+    public Optional<HologramPlacements.Placement> move(String id, Location location, UUID actor) {
+        return relocate(id, location.getWorld().getUID(), location.getX(), location.getY(), location.getZ(), actor,
+                false);
+    }
+
+    /** Moves a placement up or down by one wand step; the save is deferred so scrolling stays cheap. */
+    public Optional<HologramPlacements.Placement> nudge(String id, int direction, UUID actor) {
+        return placements.get(id).flatMap(old -> relocate(id, old.world(), old.x(),
+                WandMath.nudge(old.y(), direction), old.z(), actor, true));
+    }
+
+    private Optional<HologramPlacements.Placement> relocate(String id, UUID world, double x, double y, double z,
+                                                            UUID actor, boolean deferSave) {
+        Optional<HologramPlacements.Placement> before = placements.get(id);
+        Optional<HologramPlacements.Placement> moved = placements.move(id, world, x, y, z);
         moved.ifPresent(placement -> {
+            before.ifPresent(old -> record(actor, new PlacementHistory.Change.Moved(old, placement)));
             despawn(placement.id());
-            save();
+            if (deferSave) {
+                saveSoon();
+            } else {
+                save();
+            }
         });
         return moved;
+    }
+
+    private void record(UUID actor, PlacementHistory.Change change) {
+        if (actor != null) {
+            history.record(actor, change, System.currentTimeMillis());
+        }
+    }
+
+    /**
+     * Reverts the newest of the player's last {@value PlacementHistory#MAX} changes.
+     *
+     * @return the reverted change, or empty when there is nothing to undo
+     */
+    public Optional<PlacementHistory.Change> undo(UUID actor) {
+        while (true) {
+            Optional<PlacementHistory.Change> popped = history.pop(actor);
+            if (popped.isEmpty()) {
+                return popped;
+            }
+            boolean applied = switch (popped.get()) {
+                case PlacementHistory.Change.Placed placed -> remove(placed.placement().id(), null);
+                case PlacementHistory.Change.Moved moved -> relocate(moved.before().id(), moved.before().world(),
+                        moved.before().x(), moved.before().y(), moved.before().z(), null, false).isPresent();
+                case PlacementHistory.Change.Removed removed -> {
+                    Result<HologramPlacements.Placement> restored = placements.restore(removed.placement());
+                    if (restored.isAccepted()) {
+                        save();
+                    }
+                    yield restored.isAccepted();
+                }
+            };
+            if (applied) {
+                return popped;
+            }
+            // the placement was changed by someone else since; try the next older change
+        }
+    }
+
+    public void forget(UUID actor) {
+        history.forget(actor);
+    }
+
+    private void saveSoon() {
+        if (!savePending) {
+            savePending = true;
+            context.tasks().runLater(() -> {
+                if (savePending) {
+                    savePending = false;
+                    save();
+                }
+            }, 20);
+        }
     }
 
     private void save() {
@@ -217,10 +349,10 @@ public final class HologramModule implements VibeModule, Listener {
                 Component text = Component.join(JoinConfiguration.newlines(), design.slideAt(now).lines().stream()
                         .map(line -> context.text().render(line, player, facts, null)).toList());
                 if (current == null || !current.entity().isValid()) {
-                    viewers.put(player.getUniqueId(), new Shown(spawn(world, placement, design, player, text), text));
+                    viewers.put(player.getUniqueId(), spawn(world, placement, design, player, text));
                 } else if (!current.text().equals(text)) {
                     current.entity().text(text);
-                    viewers.put(player.getUniqueId(), new Shown(current.entity(), text));
+                    viewers.put(player.getUniqueId(), new Shown(current.entity(), text, current.animation()));
                 }
             }
             Iterator<Map.Entry<UUID, Shown>> stale = viewers.entrySet().iterator();
@@ -248,8 +380,74 @@ public final class HologramModule implements VibeModule, Listener {
         return result.isAccepted() && result.orThrow();
     }
 
-    private TextDisplay spawn(World world, HologramPlacements.Placement placement, HologramDesign design,
-                              Player viewer, Component text) {
+    /** Sends the due client interpolations, at most {@link #MAX_ANIMATION_UPDATES_PER_TICK} per tick. */
+    private void animate() {
+        tick++;
+        int budget = MAX_ANIMATION_UPDATES_PER_TICK;
+        for (Map<UUID, Shown> viewers : shown.values()) {
+            for (Shown display : viewers.values()) {
+                AnimationState state = display.animation();
+                if (state == null || state.finished || tick < state.dueTick || !display.entity().isValid()) {
+                    continue;
+                }
+                if (budget <= 0) {
+                    return;
+                }
+                advance(display.entity(), state);
+                budget--;
+            }
+        }
+    }
+
+    /** Sends the next segment of an animation and schedules the one after it. */
+    private void advance(TextDisplay entity, AnimationState state) {
+        Animation.Plan plan = state.animation.plan();
+        Animation.Segment segment = plan.segments().get(state.index);
+        int ticks = segment.ticks();
+        int interpolation = segment.interpolationTicks();
+        if (state.remaining >= 0) {
+            ticks = Math.min(ticks, state.remaining);
+            interpolation = Math.min(interpolation, state.remaining);
+            state.remaining = -1;
+        }
+        entity.setInterpolationDelay(0);
+        entity.setInterpolationDuration(interpolation);
+        entity.setTransformation(transformation(segment.target(), state.baseScale));
+        long next = state.dueTick + Math.max(1, ticks);
+        state.dueTick = tick - state.dueTick > 20 ? tick + Math.max(1, ticks) : next;
+        state.index++;
+        if (state.index >= plan.segments().size()) {
+            if (plan.repeats()) {
+                state.index = 0;
+            } else {
+                state.finished = true;
+            }
+        }
+    }
+
+    static Transformation transformation(Animation.Pose pose, float baseScale) {
+        Quaternionf rotation = new Quaternionf().rotateY((float) Math.toRadians(pose.yaw()))
+                .rotateX((float) Math.toRadians(pose.pitch())).rotateZ((float) Math.toRadians(pose.roll()));
+        float scale = baseScale * pose.scale();
+        return new Transformation(new Vector3f(pose.x(), pose.y(), pose.z()), rotation,
+                new Vector3f(scale, scale, scale), new Quaternionf());
+    }
+
+    private Shown spawn(World world, HologramPlacements.Placement placement, HologramDesign design,
+                        Player viewer, Component text) {
+        AnimationState state = null;
+        Animation.Pose initial = Animation.Pose.REST;
+        if (design.animation() != null) {
+            Animation animation = design.animation();
+            Animation.Plan plan = animation.plan();
+            long position = plan.repeats() ? Math.floorMod(tick + animation.phaseTicks(), plan.cycleTicks()) : 0;
+            state = new AnimationState(animation, design.scale());
+            state.index = plan.locate(position);
+            state.dueTick = tick + 1;
+            state.remaining = Math.max(1, plan.segments().get(state.index).endTick() - (int) position);
+            initial = animation.sample(position / (double) Animation.TICKS_PER_SECOND);
+        }
+        Animation.Pose startPose = initial;
         Location location = new Location(world, placement.x(), placement.y(), placement.z());
         TextDisplay display = world.spawn(location, TextDisplay.class, entity -> {
             entity.setPersistent(false);
@@ -261,18 +459,17 @@ public final class HologramModule implements VibeModule, Listener {
                 entity.setDefaultBackground(false);
                 entity.setBackgroundColor(Color.fromARGB(design.background()));
             }
-            entity.setTransformation(new Transformation(new Vector3f(), entity.getTransformation().getLeftRotation(),
-                    new Vector3f(design.scale(), design.scale(), design.scale()),
-                    entity.getTransformation().getRightRotation()));
+            entity.setTransformation(transformation(startPose, design.scale()));
             entity.setViewRange((float) (design.viewRange() / 64.0));
         });
         viewer.showEntity(context.plugin(), display);
-        return display;
+        return new Shown(display, text, state);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         UUID viewer = event.getPlayer().getUniqueId();
+        history.forget(viewer);
         for (Map<UUID, Shown> viewers : shown.values()) {
             Shown display = viewers.remove(viewer);
             if (display != null) {

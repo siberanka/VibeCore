@@ -62,7 +62,7 @@ public final class VibeCorePlugin extends JavaPlugin {
         saveDefaultConfig();
         for (String resource : List.of("variables.yml", "menus/example.yml", "menus/paged.yml",
                 "shops/example.yml", "shops/hub.yml", "huds/example.yml", "popups/example.yml",
-                "holograms/example.yml", "screens/example.yml")) {
+                "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml", "screens/example.yml")) {
             if (!new File(getDataFolder(), resource).exists()) {
                 saveResource(resource, false);
             }

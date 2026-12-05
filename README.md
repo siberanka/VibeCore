@@ -25,7 +25,8 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | HUDs on the action bar and boss bar with conditions and priorities, manual override, popups | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Cursor screens: per-viewer display panels with hover, click actions and safe close on sneak, menu, teleport, death, quit and reload | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
-| Hologram media, motion keyframes, Bedrock fallback | Planned |
+| Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; not yet checked on a live server |
+| Hologram media, Bedrock fallback | Planned |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; not yet checked in a client |
 | Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
 | Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; not yet checked in a client |
@@ -74,6 +75,7 @@ The plugin JAR is written to `target/`.
 | `/vibecore screen close [player]` | `vibecore.screen.close.others` for a named player | self: everyone, others: operators |
 | `/vibecore screen list` | `vibecore.screen.list` | operators |
 | `/vibecore hologram designs`, `list`, `nearest`, `place`, `move`, `tp`, `remove` | `vibecore.hologram` | operators |
+| `/vibecore hologram wand`, `undo` and using the wand | `vibecore.hologram.wand` | operators |
 | `/vibecore badge list [search]`, `preview <badge>` | `vibecore.badge` | everyone |
 | `/vibecore pack status` | `vibecore.pack.status` | operators |
 | `/vibecore pack build` | `vibecore.pack.build` | operators |
@@ -201,6 +203,40 @@ Enable the module with `modules.hologram: true`. Designs are YAML files in `holo
 - Displays are never saved with the world: they exist only near viewers in loaded chunks and are removed when the viewer leaves the range, quits, or the module stops or reloads.
 - Placements are stored in `data/holograms.txt` with ids `h1`, `h2`, … that are never reused. `/vibecore hologram list`, `nearest`, `move <id>`, `tp <id>` and `remove <id>` manage them.
 
+### Animation
+
+Add an `animation` section to a design to move it. The server sends one transformation per segment and the client interpolates between them, so a smooth animation costs only a few updates per second per viewer (at most 40 updates per tick for the whole server; extra updates are skipped, never queued). All viewers share one clock.
+
+```yaml
+animation:            # a preset
+  preset: float       # float, spin, pulse, bounce or sway
+  amplitude: 0.12     # blocks (float, bounce), degrees per period (spin, sway), scale change (pulse)
+  period: 3           # seconds per cycle, at least 0.25
+  phase: 0.5          # seconds; placements with different phases do not move in step
+  loop: true          # true, false (play once and hold) or ping-pong
+```
+
+```yaml
+animation:            # or keyframes: absolute poses, at most 64, strictly increasing times
+  loop: ping-pong
+  keyframes:
+    - {time: 0, y: 0, yaw: -25, easing: ease-in-out}
+    - {time: 1.5, y: 0.25, scale: 1.15, yaw: 25, easing: ease-in-out}
+    - {time: 3, y: 0, yaw: -25}
+```
+
+A keyframe has `time` (seconds, up to 3600), `x`, `y`, `z` (blocks, up to 16), `scale` (0.05 to 8, multiplied with the design scale), `yaw`, `pitch`, `roll` (degrees, up to 3600) and `easing` (`linear`, `ease-in`, `ease-out`, `ease-in-out`, `step`) describing the way to the next keyframe. Use either a preset or keyframes, never both. Invalid values are reported with their path and the design is not loaded. The bundled `animated` and `keyframes` designs are examples.
+
+### Placement wand
+
+`/vibecore hologram wand` gives a marked item (needs `vibecore.hologram.wand`, which is checked at every use). While it is held, breaking, placing, attacking and interacting with entities are cancelled.
+
+- Right-click a block: place the selected design above that face (or flush against its side).
+- Left-click: select the nearest placement within 8 blocks; its id is shown in the action bar.
+- Sneak and scroll: move the selected placement up or down by 0.1 block.
+- Sneak and right-click in the air: select the next design.
+- `/vibecore hologram undo` reverts your last 10 placement changes (placing, moving, removing). History is kept in memory only and is dropped on quit. Every change goes through the placement store and is saved atomically.
+
 ## Rank badges
 
 Enable the module with `modules.badge: true`. A badge in `badges/` names a glyph from `assets/pack.yml` with a display name and description. `/vibecore badge list [search]` finds badges by id or name (Turkish dotted and dotless i match either way) and `/vibecore badge preview <badge>` shows the badge with click-to-copy forms: the character, its `XXXX` escape, its code point and the `<glyph:id>` tag for chat, tab or name-tag plugins. A badge is only a picture: it never grants a permission or a group.
@@ -263,7 +299,8 @@ VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bi
 | Koşul ve önceliğe göre actionbar ve bossbar HUD'ları, elle seçim, popup'lar | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | İmleç ekranları: izleyiciye özel panel, üzerine gelme, tıklama eylemleri; eğilme, menü, ışınlanma, ölüm, çıkış ve yeniden yüklemede güvenli kapanış | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | Metin hologramları: süreli slaytlı tasarımlar, izleyiciye özel metin ve görünürlük, yerleşimler | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
-| Hologram medyası, hareket anahtar kareleri, Bedrock yedeği | Planlandı |
+| Hologram animasyonu (hazır ayarlar ve anahtar kareler) ve yerleştirme asası | Uygulandı, birim testleri var; canlı sunucuda henüz denenmedi |
+| Hologram medyası, Bedrock yedeği | Planlandı |
 | Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; henüz istemcide denenmedi |
 | Rozet piksel stüdyosu, metin rasterleştirme, Bedrock rozet fontları | Planlandı |
 | Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; henüz istemcide denenmedi |
@@ -394,6 +431,31 @@ Kaydırıcı aralığı sonludur ve en çok 1.000 adım içerir. Son aralık `st
 ### Hologramlar
 
 `modules.hologram: true` ile açılır. Tasarımlar `holograms/` klasöründeki YAML dosyalarıdır: süreli metin slaytları, billboard, görüş mesafesi, ölçek, gölge, arka plan ve isteğe bağlı izleyiciye özel `visible` koşulu. `/vibecore hologram place <tasarım>` ile yerleştirilir; bir tasarım birçok kez yerleştirilebilir ve tasarım değişince bütün yerleşimler güncellenir. Her izleyici yalnız kendisinin görebildiği ayrı bir metin görüntüsü alır, böylece kimse başkasının değerlerini görmez. Görüntüler dünyaya kaydedilmez; yalnız yüklü chunk'larda izleyicinin yakınında var olur. Yerleşimler `data/holograms.txt` dosyasında tekrar kullanılmayan `h1`, `h2`… kimlikleriyle tutulur.
+
+#### Animasyon
+
+Bir tasarımı hareket ettirmek için `animation` bölümü ekleyin. Sunucu her parça için tek bir dönüşüm gönderir, aradaki akıcılığı istemci sağlar; bu yüzden akıcı bir animasyon izleyici başına saniyede birkaç güncellemeye mal olur (tüm sunucu için tick başına en çok 40 güncelleme; fazlası kuyruğa alınmaz, atlanır). Tüm izleyiciler aynı saati paylaşır.
+
+```yaml
+animation:            # hazır ayar
+  preset: float       # float, spin, pulse, bounce veya sway
+  amplitude: 0.12     # blok (float, bounce), periyot başına derece (spin, sway), ölçek değişimi (pulse)
+  period: 3           # çevrim süresi (saniye), en az 0.25
+  phase: 0.5          # saniye; farklı fazlı yerleşimler aynı anda hareket etmez
+  loop: true          # true, false (bir kez oynar ve durur) veya ping-pong
+```
+
+Bunun yerine en çok 64 anahtar kare (mutlak pozlar, kesin artan zamanlar) verilebilir: `time` (saniye, en çok 3600), `x`, `y`, `z` (blok, en çok 16), `scale` (0.05 - 8, tasarım ölçeğiyle çarpılır), `yaw`, `pitch`, `roll` (derece, en çok 3600) ve sonraki kareye giden yolu belirten `easing` (`linear`, `ease-in`, `ease-out`, `ease-in-out`, `step`). Ya hazır ayar ya anahtar kare kullanın, ikisini birden değil. Geçersiz değerler yoluyla birlikte bildirilir ve tasarım yüklenmez. Paketle gelen `animated` ve `keyframes` tasarımları örnektir.
+
+#### Yerleştirme asası
+
+`/vibecore hologram wand` işaretli bir eşya verir (`vibecore.hologram.wand` gerekir, her kullanımda yeniden denetlenir). Elde tutulurken blok kırma, koyma, saldırı ve varlıkla etkileşim iptal edilir.
+
+- Bloğa sağ tık: seçili tasarımı o yüzün üstüne (veya yan yüze bitişik) yerleştirir.
+- Sol tık: 8 blok içindeki en yakın yerleşimi seçer; kimliği action bar'da görünür.
+- Eğilip fare tekerleği: seçili yerleşimi 0,1 blok yukarı veya aşağı taşır.
+- Eğilip havaya sağ tık: sonraki tasarımı seçer.
+- `/vibecore hologram undo` son 10 yerleşim değişikliğinizi (yerleştirme, taşıma, silme) geri alır. Geçmiş yalnız bellekte tutulur ve oyundan çıkınca silinir. Her değişiklik yerleşim deposundan geçer ve atomik olarak kaydedilir.
 
 ### Rütbe rozetleri
 

@@ -5,6 +5,8 @@ import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.text.Messages;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.hologram.HologramModule;
+import com.siberanka.vibecore.hologram.HologramWand;
+import com.siberanka.vibecore.hologram.PlacementHistory;
 import com.siberanka.vibecore.hologram.HologramPlacements;
 import com.siberanka.vibecore.project.Identifier;
 import java.util.ArrayList;
@@ -17,12 +19,12 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /**
- * {@code /vibecore hologram designs|list|nearest|place <design>|move <id>|tp <id>|remove <id>}.
+ * {@code /vibecore hologram designs|list|nearest|place <design>|move <id>|tp <id>|remove <id>|wand|undo}.
  * Design identifiers and placement ids ({@code h1}, {@code h2}, …) are kept apart.
  */
 final class HologramCommand {
 
-    private static final List<String> ACTIONS = List.of("designs", "list", "nearest", "place", "move", "tp", "remove");
+    private static final List<String> ACTIONS = List.of("designs", "list", "nearest", "place", "move", "tp", "remove", "wand", "undo");
     private static final int LIST_LIMIT = 20;
 
     private final VibeCorePlugin plugin;
@@ -53,7 +55,7 @@ final class HologramCommand {
                 all.stream().limit(LIST_LIMIT).forEach(placement -> messages.sendLine(sender, "hologram.entry",
                         "entry", describe(placement, module.get())));
             }
-            case "nearest", "place", "move", "tp" -> {
+            case "nearest", "place", "move", "tp", "wand", "undo" -> {
                 if (!(sender instanceof Player player)) {
                     messages.send(sender, "hologram.player-only");
                     return;
@@ -63,7 +65,8 @@ final class HologramCommand {
             case "remove" -> {
                 if (args.length != 2) {
                     messages.send(sender, "hologram.usage");
-                } else if (module.get().remove(args[1])) {
+                } else if (module.get().remove(args[1],
+                        sender instanceof Player actor ? actor.getUniqueId() : null)) {
                     messages.send(sender, "hologram.removed", "id", args[1].toLowerCase(Locale.ROOT));
                 } else {
                     messages.send(sender, "hologram.unknown-placement", "id", args[1]);
@@ -87,7 +90,7 @@ final class HologramCommand {
                 }
                 Result<Identifier> design = Identifier.parse("design", args[1].toLowerCase(Locale.ROOT));
                 Result<HologramPlacements.Placement> placed = design.isAccepted()
-                        ? module.place(design.orThrow(), here.clone().add(0, 2, 0)) : Result.rejected(design.problems());
+                        ? module.place(design.orThrow(), here.clone().add(0, 2, 0), player.getUniqueId()) : Result.rejected(design.problems());
                 if (placed.isAccepted()) {
                     messages.send(player, "hologram.placed", "id", placed.orThrow().id(),
                             "design", placed.orThrow().design().toString());
@@ -95,12 +98,14 @@ final class HologramCommand {
                     messages.send(player, "hologram.unknown-design", "design", args[1]);
                 }
             }
+            case "wand" -> wand(player, module);
+            case "undo" -> undo(player, module);
             case "move" -> {
                 if (args.length != 2) {
                     messages.send(player, "hologram.usage");
                     return;
                 }
-                module.move(args[1], here.clone().add(0, 2, 0)).ifPresentOrElse(
+                module.move(args[1], here.clone().add(0, 2, 0), player.getUniqueId()).ifPresentOrElse(
                         placement -> messages.send(player, "hologram.moved", "id", placement.id()),
                         () -> messages.send(player, "hologram.unknown-placement", "id", args[1]));
             }
@@ -119,6 +124,37 @@ final class HologramCommand {
                         placement.get().z(), here.getYaw(), here.getPitch()));
             }
         }
+    }
+
+    private void wand(Player player, HologramModule module) {
+        if (!player.hasPermission(HologramWand.PERMISSION) || module.wand() == null) {
+            messages.send(player, "command.no-permission");
+            return;
+        }
+        if (!player.getInventory().addItem(module.wand().create(player)).isEmpty()) {
+            messages.send(player, "hologram.wand-full");
+            return;
+        }
+        messages.send(player, "hologram.wand-given");
+    }
+
+    private void undo(Player player, HologramModule module) {
+        Optional<PlacementHistory.Change> reverted = module.undo(player.getUniqueId());
+        if (reverted.isEmpty()) {
+            messages.send(player, "hologram.undo-empty");
+            return;
+        }
+        String id = switch (reverted.get()) {
+            case PlacementHistory.Change.Placed placed -> placed.placement().id();
+            case PlacementHistory.Change.Moved moved -> moved.before().id();
+            case PlacementHistory.Change.Removed removed -> removed.placement().id();
+        };
+        String kind = switch (reverted.get()) {
+            case PlacementHistory.Change.Placed ignored -> "placed";
+            case PlacementHistory.Change.Moved ignored -> "moved";
+            case PlacementHistory.Change.Removed ignored -> "removed";
+        };
+        messages.send(player, "hologram.undone-" + kind, "id", id);
     }
 
     private String describe(HologramPlacements.Placement placement, HologramModule module) {

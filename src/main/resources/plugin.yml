@@ -89,6 +89,9 @@ permissions:
   vibecore.hologram:
     description: Places, moves, removes and lists holograms.
     default: op
+  vibecore.hologram.wand:
+    description: Gives and uses the hologram wand; checked on every use.
+    default: op
   vibecore.badge:
     description: Lists and previews rank badges. Badges never grant permissions.
     default: true
@@ -121,4 +124,5 @@ permissions:
       vibecore.popup: true
       vibecore.popup.all: true
       vibecore.hologram: true
+      vibecore.hologram.wand: true
       vibecore.badge: true

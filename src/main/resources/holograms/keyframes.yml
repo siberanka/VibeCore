@@ -1,0 +1,20 @@
+# Animated hologram with keyframes. Place it with /vibecore hologram place keyframes
+# Poses are absolute: x, y, z (blocks, up to 16), scale (0.05 to 8, times the design scale),
+# yaw, pitch and roll (degrees). Missing values are 0 (scale 1). At most 64 keyframes,
+# times in seconds must strictly increase; a first keyframe after 0 starts from the rest pose.
+# easing describes how to move from this keyframe to the next: linear, ease-in, ease-out,
+# ease-in-out or step. loop: true repeats, false plays once and holds, ping-pong plays back and forth.
+schema-version: 1
+billboard: fixed
+view-range: 24
+animation:
+  loop: ping-pong
+  keyframes:
+    - {time: 0, y: 0, yaw: -25, easing: ease-in-out}
+    - {time: 1.5, y: 0.25, scale: 1.15, yaw: 25, easing: ease-in-out}
+    - {time: 3, y: 0, yaw: -25}
+slides:
+  - seconds: 5
+    lines:
+      - "<gold>Keyframes"
+      - "<gray>Swinging and breathing"

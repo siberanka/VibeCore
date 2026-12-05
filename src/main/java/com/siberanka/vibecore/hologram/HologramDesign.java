@@ -10,7 +10,13 @@ import java.util.Objects;
  * be placed many times; changing the design changes every placement.
  */
 public record HologramDesign(Identifier id, List<Slide> slides, Billboard billboard, double viewRange,
-                             float scale, boolean shadow, Integer background, Condition visible) {
+                             float scale, boolean shadow, Integer background, Condition visible,
+                             Animation animation) {
+
+    public HologramDesign(Identifier id, List<Slide> slides, Billboard billboard, double viewRange, float scale,
+                          boolean shadow, Integer background, Condition visible) {
+        this(id, slides, billboard, viewRange, scale, shadow, background, visible, null);
+    }
 
     /** One page of text lines, shown for {@code millis} before the next. */
     public record Slide(List<String> lines, long millis) {

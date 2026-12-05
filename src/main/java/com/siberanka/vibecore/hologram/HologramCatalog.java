@@ -32,6 +32,7 @@ import java.util.TreeMap;
  * shadow: true
  * background: "#40000000"    # ARGB, or omit for the default
  * visible: {compare: ...}    # optional per-viewer condition
+ * animation: {preset: float}  # optional, see AnimationParser (presets or keyframes)
  * slides:
  *   - seconds: 5
  *     lines: ["&lt;gold&gt;Welcome, &lt;player&gt;", "&lt;gray&gt;Online: &lt;data:online&gt;"]
@@ -81,7 +82,7 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
         Map<String, Object> document = migrated.orThrow();
         MapReader reader = MapReader.root(document);
         reader.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "billboard", "view-range", "scale", "shadow",
-                "background", "visible", "slides"));
+                "background", "visible", "slides", "animation"));
         String billboardKey = reader.text("billboard", "center", 16);
         HologramDesign.Billboard billboard = null;
         try {
@@ -108,12 +109,15 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
             visible = parsed.isAccepted() ? parsed.orThrow() : null;
             LogicReferences.collect(visible, used, new HashSet<>());
         }
+        Animation animation = document.get("animation") == null ? null
+                : AnimationParser.parse("animation", document.get("animation"), problems);
         List<HologramDesign.Slide> slides = slides(document.get("slides"), problems, used);
         problems.addAll(reader.problems());
         if (!problems.isEmpty()) {
             return null;
         }
-        return new HologramDesign(id, slides, billboard, range, (float) scale, shadow, background, visible);
+        return new HologramDesign(id, slides, billboard, range, (float) scale, shadow, background, visible,
+                animation);
     }
 
     private static List<HologramDesign.Slide> slides(Object raw, List<Problem> problems, Set<Identifier> used) {

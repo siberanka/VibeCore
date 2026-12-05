@@ -1,0 +1,21 @@
+# Animated hologram with a preset. Place it with /vibecore hologram place animated
+# Presets: float (bob up and down), spin, pulse (scale), bounce, sway.
+#   amplitude: blocks for float and bounce, degrees for spin (per period) and sway, scale change for pulse
+#   period:    seconds per cycle, at least 0.25
+#   phase:     seconds, so several placements do not move in step
+#   loop:      true, false (play once and hold) or ping-pong
+# The server sends one transformation per segment and the client interpolates, so even fast
+# animations cost only a few updates per second per viewer.
+schema-version: 1
+billboard: center
+view-range: 24
+shadow: true
+animation:
+  preset: float
+  amplitude: 0.12
+  period: 3
+slides:
+  - seconds: 5
+    lines:
+      - "<gradient:#8b5cf6:#22d3ee>Floating</gradient>"
+      - "<gray>Hello, <white><player></white>"

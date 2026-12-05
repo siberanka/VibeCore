@@ -66,6 +66,19 @@ public final class HologramPlacements {
         return Result.accepted(placement);
     }
 
+    /** Puts a removed placement back under its own id; refuses when the id is taken again. */
+    public Result<Placement> restore(Placement placement) {
+        if (placements.containsKey(placement.id())) {
+            return Result.rejected(placement.id(), "exists", "the id is in use");
+        }
+        if (placements.size() >= MAX_PLACEMENTS) {
+            return Result.rejected("placements", "limit", "at most " + MAX_PLACEMENTS + " placements");
+        }
+        placements.put(placement.id(), placement);
+        next = Math.max(next, Long.parseLong(placement.id().substring(1)) + 1);
+        return Result.accepted(placement);
+    }
+
     public Optional<Placement> move(String id, UUID world, double x, double y, double z) {
         return get(id).map(old -> {
             Placement moved = new Placement(old.id(), old.design(), world, x, y, z);
