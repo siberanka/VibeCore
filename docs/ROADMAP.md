@@ -1,16 +1,17 @@
 # Roadmap
 
-The core foundation is implemented and unit tested. Live server acceptance remains pending.
+The core foundation and the first versions of the menu, shop, cursor, HUD, hologram, badge and pack modules are implemented, unit tested and checked live on Paper 1.21.4 with a protocol-level test client (see [ACCEPTANCE.md](ACCEPTANCE.md)). Rendering in a real game client is not yet checked.
 
-| Stage | Scope | Completion criteria |
+| Stage | State | Next completion criteria |
 | --- | --- | --- |
-| Foundation (in progress) | Lifecycle, configuration, commands, permission checks, session ownership | Local build passes; invalid reload keeps active state; sessions close cleanly |
-| Menu engine | Configurable inventory menus, pagination, requirements, actions, conditions and cooldowns | Transaction-safe interaction tests and player acceptance scenarios |
-| Cursor interfaces | Base cursor screens passed live Paper 1.21.4 checks. GUI-03 and GUI-04 widgets are implemented with unit coverage for parsing, input routing and viewport clipping. | Live-test the new widgets on Paper 1.21.4. Richer layouts and resource pack assets remain planned. |
-| Bedrock access | Optional forms and capability-aware navigation | Java and Bedrock acceptance runs; integration absence handled clearly |
-| Holograms | Text, items, blocks, images and animated media; visibility and interaction | Persistent definitions, safe decoding limits, cleanup and performance measurements |
-| Rank badges | Visual badge generation, styling, font mappings and resource pack export | Deterministic valid packs; documented client version constraints |
-| Editing | Authenticated editing, previews, validation and controlled persistence | Threat review, authorization checks, bounded requests and recoverable writes |
-| Integrations | Optional placeholders, permissions and pack providers | Versioned adapter tests; isolated failures and no compulsory integrations |
+| Foundation | Lifecycle, validated configuration, safe reload, commands, permission checks, session ownership and the admin panel checked live | Measure behaviour under load on recorded hardware |
+| Menu engine | Menus with states, conditions, actions, open commands, arguments and pages checked live | Command actions beyond the allowlist, cooldown display, player acceptance in a real client |
+| Shops | Generated shops with a hub, amount selector, sell-all, limits, stock and a transaction log checked live with Vault | Custom currencies, pack icons and backgrounds for shop screens |
+| Cursor interfaces | Panels with buttons, toggles, sliders, progress bars, scroll lists, modals and mouse-wheel input checked live | Text input, tabs, calibration for GUI scale and field of view in a real client, pack assets |
+| Holograms | Text designs, per-viewer slides, placements, preset and keyframe animation and the placement wand checked live | Items, blocks, images and animated media; smoothness in a real client; performance measurements |
+| Rank badges | Named pack glyphs with search and click-to-copy | Visual badge generation and styling; client checks |
+| Integrations | Vault economy and PlaceholderAPI (text and a separate expansion) checked live | Permission and pack provider adapters; Bedrock bridge |
+| Bedrock access | Planned | Optional forms and capability-aware navigation; Java and Bedrock acceptance runs |
+| Editing | Planned | Authenticated editing, previews, validation and controlled persistence after a threat review |
 
-Each stage requires documentation, permission review and checks on the supported Paper and client versions. Detailed implementation issues should be created from the repository templates after publication.
+Each stage requires documentation, permission review and checks on the supported Paper and client versions.

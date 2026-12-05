@@ -20,12 +20,14 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | Shared model: identifiers, schema migrations, typed and scoped variables with a variable store, persistent glyph and model data registry | Implemented, unit tested |
 | Condition and action engine: comparisons, branches, fail gates, variable actions with all-or-nothing commit | Implemented, unit tested |
 | Inventory menus: YAML menus with states, visibility, click actions and protected sessions | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
-| Shop actions: money through Vault, plain-item take and give, affordability conditions, reverting transactions | Implemented, unit tested; item trades checked live, including repeated clicks and named items; Vault money not yet run live |
-| Command actions, paginated and generated shops | Planned |
+| Shop actions: money through Vault, plain-item take and give, affordability conditions, reverting transactions | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client, including Vault with an economy plugin, repeated clicks, full inventories and named items |
+| Menu pages and generated shops: paginated menus, short shop files with a hub, amount selector, sell-all, per-player limits, stock with restock and a transaction log | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client with Vault and an economy plugin, including limits across a restart |
+| Admin panel: modules and settings managed from a cursor screen or a clickable chat panel | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
+| PlaceholderAPI: `<papi:...>` in VibeCore text and a separate `%vibecore_...%` expansion | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client with PlaceholderAPI |
 | HUDs on the action bar and boss bar with conditions and priorities, manual override, popups | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
-| Cursor screens: per-viewer display panels with hover, click actions and safe close on sneak, menu, teleport, death, quit and reload | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
+| Cursor screens: per-viewer display panels with hover, click actions, toggles, sliders, progress bars, scroll lists, modals, mouse-wheel input and safe close on sneak, menu, teleport, death, quit and reload | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
-| Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; not yet checked on a live server |
+| Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; smoothness in a real client not yet checked |
 | Hologram media, Bedrock fallback | Planned |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; not yet checked in a client |
 | Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
@@ -347,12 +349,14 @@ VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bi
 | Ortak model: kimlikler, şema geçişleri, tipli ve kapsamlı değişkenler ve değişken deposu, kalıcı glyph ve model verisi kaydı | Uygulandı, birim testleri var |
 | Koşul ve eylem motoru: karşılaştırmalar, dallanma, başarısızlık kapıları, ya hep ya hiç işlenen değişken eylemleri | Uygulandı, birim testleri var |
 | Envanter menüleri: durumlar, görünürlük, tıklama eylemleri ve korumalı oturumlarla YAML menüler | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
-| Mağaza eylemleri: Vault ile para, düz eşya alma/verme, alım gücü koşulları, geri alınan işlemler | Uygulandı, birim testleri var; eşya takası art arda tıklama ve isimli eşyayla canlı denendi; Vault parası henüz canlı denenmedi |
-| Komut eylemleri, sayfalı ve üretilen mağazalar | Planlandı |
+| Mağaza eylemleri: Vault ile para, düz eşya alma/verme, alım gücü koşulları, geri alınan işlemler | Uygulandı, birim testleri var; Vault ve bir ekonomi eklentisi, art arda tıklama, dolu envanter ve isimli eşyalarla birlikte Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| Menü sayfaları ve üretilen mağazalar: sayfalı menüler, hub'lı kısa mağaza dosyaları, miktar seçici, hepsini satma, oyuncu başı limitler, yenilenen stok ve işlem kaydı | Uygulandı, birim testleri var; Vault ve bir ekonomi eklentisiyle, yeniden başlatma sonrası limitler dahil Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| Yönetim paneli: modüller ve ayarlar imleç ekranından veya tıklanabilir sohbet panelinden yönetilir | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| PlaceholderAPI: VibeCore metninde `<papi:...>` ve ayrı `%vibecore_...%` genişlemesi | Uygulandı, birim testleri var; PlaceholderAPI ile Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | Koşul ve önceliğe göre actionbar ve bossbar HUD'ları, elle seçim, popup'lar | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
-| İmleç ekranları: izleyiciye özel panel, üzerine gelme, tıklama eylemleri; eğilme, menü, ışınlanma, ölüm, çıkış ve yeniden yüklemede güvenli kapanış | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| İmleç ekranları: izleyiciye özel panel, üzerine gelme, tıklama eylemleri, anahtarlar, kaydırıcılar, ilerleme çubukları, kaydırmalı listeler, modallar, fare tekerleği; eğilme, menü, ışınlanma, ölüm, çıkış ve yeniden yüklemede güvenli kapanış | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | Metin hologramları: süreli slaytlı tasarımlar, izleyiciye özel metin ve görünürlük, yerleşimler | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
-| Hologram animasyonu (hazır ayarlar ve anahtar kareler) ve yerleştirme asası | Uygulandı, birim testleri var; canlı sunucuda henüz denenmedi |
+| Hologram animasyonu (hazır ayarlar ve anahtar kareler) ve yerleştirme asası | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi; gerçek istemcide akıcılık henüz denenmedi |
 | Hologram medyası, Bedrock yedeği | Planlandı |
 | Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; henüz istemcide denenmedi |
 | Rozet piksel stüdyosu, metin rasterleştirme, Bedrock rozet fontları | Planlandı |
