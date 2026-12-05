@@ -1,35 +1,146 @@
 # /vibecore screen open example
 schema-version: 1
-width: 2.4
-height: 1.6
+width: 3.6
+height: 2.4
 distance: 2.5
-background: "#CC182431"
+background: "#EE182431"
 elements:
   - key: counter
-    x: 0.1
-    y: 0.10
-    width: 0.8
-    height: 0.25
-    text: "<aqua>Count: <var:example/clicks>"
-    hover-text: "<yellow>+1  |  <var:example/clicks>"
+    x: 0.06
+    y: 0.06
+    width: 0.88
+    height: 0.14
+    text: "<aqua><bold>VibeCore</bold>   <gray>|   <white>Count <var:example/clicks>"
+    hover-text: "<yellow>+1   <gray>|   <white>Count <var:example/clicks>"
     click:
       - add: {var: example/clicks, amount: 1}
-      - emit: {type: sound, sound: ui.button.click, volume: 0.6, pitch: 1.2}
-  - key: menu
-    x: 0.1
-    y: 0.375
-    width: 0.8
-    height: 0.25
-    text: "<white>Open example menu"
-    hover-text: "<yellow>Open example menu"
+      - if:
+          condition: {compare: {left: {var: example/sound}, op: '==', right: true}}
+          then:
+            - emit: {type: sound, sound: ui.button.click, volume: 0.6, pitch: 1.2}
+  - key: sound
+    type: toggle
+    x: 0.06
+    y: 0.24
+    width: 0.40
+    height: 0.13
+    var: example/sound
+    text-on: "<green>Sound on"
+    text-off: "<gray>Sound off"
+    hover-text-on: "<yellow>Mute sound"
+    hover-text-off: "<yellow>Enable sound"
+    on-change:
+      - if:
+          condition: {compare: {left: {var: example/sound}, op: '==', right: true}}
+          then:
+            - emit: {type: sound, sound: ui.button.click}
+  - key: clicks
+    type: slider
+    x: 0.06
+    y: 0.39
+    width: 0.40
+    height: 0.20
+    var: example/clicks
+    min: 0
+    max: 20
+    step: 1
+    text: "<aqua>Count <var:example/clicks>"
+    hover-text: "<yellow>Click or scroll"
+  - key: meter
+    type: progress
+    x: 0.06
+    y: 0.62
+    width: 0.40
+    height: 0.17
+    value: {var: example/clicks}
+    min: 0
+    max: 20
+    text: "<gray>{percent} of target"
+  - key: shortcuts
+    type: list
+    x: 0.50
+    y: 0.24
+    width: 0.44
+    height: 0.48
+    rows-visible: 3
+    row-height: 0.16
+    entries:
+      - key: shortcuts-menu
+        text: "Open example menu"
+        hover-text: "Open menu >"
+        click:
+          - emit: {type: open, menu: example}
+      - key: shortcuts-help
+        text: "Controls"
+        hover-text: "Show controls >"
+        click:
+          - emit: {type: modal, open: controls}
+      - key: shortcuts-nick
+        text: "Nickname: <var:example/nickname>"
+        click:
+          - emit: {type: message, text: "<aqua>Nickname <white><var:example/nickname>"}
+      - key: shortcuts-reset
+        text: "Reset count"
+        hover-text: "Reset count >"
+        click:
+          - reset: example/clicks
+  - key: previous
+    x: 0.52
+    y: 0.73
+    width: 0.18
+    height: 0.10
+    text: "<gray>Up"
+    hover-text: "<yellow>Up"
     click:
-      - emit: {type: open, menu: example}
+      - emit: {type: scroll, list: shortcuts, by: -1}
+  - key: next
+    x: 0.73
+    y: 0.73
+    width: 0.18
+    height: 0.10
+    text: "<gray>Down"
+    hover-text: "<yellow>Down"
+    click:
+      - emit: {type: scroll, list: shortcuts, by: 1}
   - key: close
-    x: 0.1
-    y: 0.65
-    width: 0.8
-    height: 0.25
+    x: 0.06
+    y: 0.85
+    width: 0.88
+    height: 0.10
     text: "<gray>Close"
     hover-text: "<red>Close"
     click:
       - emit: {type: close}
+  - key: controls
+    type: modal
+    x: 0.15
+    y: 0.22
+    width: 0.70
+    height: 0.56
+    dismiss-outside: true
+    elements:
+      - key: controls-title
+        type: progress
+        x: 0.08
+        y: 0.05
+        width: 0.84
+        height: 0.22
+        value: {data: health}
+        min: 0
+        max: 20
+        text: "<aqua>Health  <white>{percent}"
+      - key: controls-wheel
+        x: 0.05
+        y: 0.33
+        width: 0.90
+        height: 0.22
+        text: "<white>Scroll over the list or slider"
+      - key: controls-back
+        x: 0.15
+        y: 0.64
+        width: 0.70
+        height: 0.24
+        text: "<aqua>Back"
+        hover-text: "<yellow>Back"
+        click:
+          - emit: {type: modal, close: true}

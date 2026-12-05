@@ -4,9 +4,14 @@ import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.VibeModule;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Button;
+import com.siberanka.vibecore.cursor.ScreenDefinition.ScrollList;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Slider;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Toggle;
 import com.siberanka.vibecore.logic.Action;
 import com.siberanka.vibecore.logic.Condition;
 import com.siberanka.vibecore.logic.LogicEngine;
+import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.logic.Outcome;
 import com.siberanka.vibecore.menu.CommandTemplate;
 import com.siberanka.vibecore.menu.MenuEffect;
@@ -14,6 +19,7 @@ import com.siberanka.vibecore.menu.MenuModule;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
 import com.siberanka.vibecore.variable.VariableContext;
+import com.siberanka.vibecore.variable.VariableValue;
 import com.siberanka.vibecore.world.PlayerWorld;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -43,6 +49,7 @@ import org.bukkit.event.player.PlayerAnimationType;
 import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.event.player.PlayerItemHeldEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
@@ -52,6 +59,7 @@ import org.bukkit.scheduler.BukkitTask;
 /** Owns all cursor sessions and handles their input on the server thread. */
 public final class CursorModule implements VibeModule, Listener {
     private static final long DEBOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
+    private static final long WHEEL_DEBOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(40);
     private static final double MAX_TRAVEL_SQUARED = 9;
 
     private final ModuleContext context;
@@ -59,6 +67,7 @@ public final class CursorModule implements VibeModule, Listener {
     private final Supplier<Optional<MenuModule>> menus;
     private final Map<UUID, CursorSession> sessions = new HashMap<>();
     private final Map<UUID, ClickGate> gates = new HashMap<>();
+    private final Map<UUID, ClickGate> wheelGates = new HashMap<>();
     private ScreenCatalog catalog = new ScreenCatalog(Map.of());
     private BukkitTask ticker;
     private boolean loadedCatalog;
@@ -112,6 +121,7 @@ public final class CursorModule implements VibeModule, Listener {
         HandlerList.unregisterAll(this);
         closeAll();
         gates.clear();
+        wheelGates.clear();
     }
 
     @Override
@@ -204,11 +214,7 @@ public final class CursorModule implements VibeModule, Listener {
     }
 
     private void draw(CursorSession session, Location eye) {
-        var hit = session.hit(eye);
-        var visible = session.screen().elements().stream().filter(element -> test(session, element.visible())).toList();
-        var hovered = hit.flatMap(point -> session.screen().elementAt(point,
-                element -> visible.contains(element) && test(session, element.enabled())));
-        session.draw(visible, hovered.orElse(null), hit.orElse(null));
+        session.draw(condition -> test(session, condition), session.hit(eye).orElse(null));
     }
 
     private boolean test(CursorSession session, Condition condition) {
@@ -235,10 +241,30 @@ public final class CursorModule implements VibeModule, Listener {
             if (!usable(session, eye)) {
                 return;
             }
-            var selected = session.hit(eye).flatMap(point -> session.screen().elementAt(point,
-                    element -> test(session, element.visible()) && test(session, element.enabled())));
-            if (selected.isPresent() && !selected.get().click().isEmpty() && current(session)) {
-                run(session, selected.get().click());
+            var point = session.hit(eye).orElse(null);
+            if (!session.dismissOutside(point) && point != null) {
+                session.target(point, condition -> test(session, condition)).ifPresent(element -> {
+                    var hit = session.rowTarget(element, point, condition -> test(session, condition), true);
+                    switch (element.widget()) {
+                        case Button button -> run(session, button.click());
+                        case Toggle toggle -> change(session, new Action.ToggleVariable(toggle.variable()),
+                                toggle.onChange());
+                        case Slider slider -> {
+                            var bounds = element.bounds();
+                            setSlider(session, slider, (point.u() - bounds.x()) / bounds.width(), 0);
+                        }
+                        case ScrollList ignored -> {
+                            if (hit.entry() != null) {
+                                run(session, hit.entry().button().click());
+                            }
+                        }
+                        default -> {
+                        }
+                    }
+                });
+            }
+            if (current(session)) {
+                draw(session, viewer.getEyeLocation());
             }
         } catch (RuntimeException failure) {
             failed(session, failure);
@@ -247,7 +273,29 @@ public final class CursorModule implements VibeModule, Listener {
         }
     }
 
+    private void setSlider(CursorSession session, Slider slider, double fraction, int direction) {
+        var variable = new Operand.Variable(slider.variable());
+        if (session.value(variable).orElse(null) instanceof VariableValue.NumberValue current) {
+            double next = direction == 0 ? slider.range().at(fraction, slider.step())
+                    : slider.range().nudge(current.value(), slider.step(), direction);
+            if (next != current.value()) {
+                change(session, new Action.SetVariable(slider.variable(),
+                        new Operand.Literal(VariableValue.number(next))), slider.onChange());
+            }
+        }
+    }
+
+    private void change(CursorSession session, Action write, List<Action> after) {
+        List<Action> chain = new ArrayList<>(after.size() + 1);
+        chain.add(write);
+        chain.addAll(after);
+        run(session, chain);
+    }
+
     private void run(CursorSession session, List<Action> actions) {
+        if (actions.isEmpty() || !current(session)) {
+            return;
+        }
         PlayerWorld world = session.world();
         Outcome outcome = context.variables().engine().run(actions, session.variables(),
                 LogicEngine.Limits.DEFAULT, world, world);
@@ -284,7 +332,57 @@ public final class CursorModule implements VibeModule, Listener {
                 context.tasks().runLater(() -> openMenu(session, args), 1);
             }
             case "command" -> runCommand(session, args);
+            case "modal" -> session.modal(args.get("open"), args.get("close"));
+            case "scroll" -> session.scroll(args.get("list"), Integer.parseInt(args.get("by")),
+                    condition -> test(session, condition));
             default -> throw new IllegalStateException("Unsupported screen effect " + effect.type());
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onHeld(PlayerItemHeldEvent event) {
+        Player viewer = event.getPlayer();
+        CursorSession session = sessions.get(viewer.getUniqueId());
+        if (session == null) {
+            return;
+        }
+        int direction = WidgetMath.wheelDirection(event.getPreviousSlot(), event.getNewSlot());
+        if (direction == 0) {
+            return;
+        }
+        try {
+            Location eye = viewer.getEyeLocation();
+            if (!usable(session, eye)) {
+                return;
+            }
+            var target = session.hit(eye).flatMap(point ->
+                    session.target(point, condition -> test(session, condition))).orElse(null);
+            if (target == null || !(target.widget() instanceof Slider || target.widget() instanceof ScrollList)) {
+                return;
+            }
+            // The hotbar event does not distinguish a wheel notch from a number key.
+            event.setCancelled(true);
+            // Wheel notches have their own, shorter gate so fast scrolling is not swallowed by the click gate.
+            ClickGate gate = wheelGates.computeIfAbsent(viewer.getUniqueId(),
+                    ignored -> new ClickGate(System::nanoTime, WHEEL_DEBOUNCE_NANOS));
+            if (!gate.begin(context.plugin().getServer().getCurrentTick())) {
+                return;
+            }
+            try {
+                if (target.widget() instanceof Slider slider) {
+                    // Wheel up selects a lower hotbar slot; it should raise the value.
+                    setSlider(session, slider, 0, -direction);
+                } else {
+                    session.scroll(target.key(), direction, condition -> test(session, condition));
+                }
+                if (current(session)) {
+                    draw(session, viewer.getEyeLocation());
+                }
+            } finally {
+                gate.end();
+            }
+        } catch (RuntimeException failure) {
+            failed(session, failure);
         }
     }
 
@@ -436,5 +534,6 @@ public final class CursorModule implements VibeModule, Listener {
     public void onQuit(PlayerQuitEvent event) {
         close(event.getPlayer());
         gates.remove(event.getPlayer().getUniqueId());
+        wheelGates.remove(event.getPlayer().getUniqueId());
     }
 }

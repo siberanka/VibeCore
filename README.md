@@ -105,7 +105,20 @@ Set `modules.cursor: true`, reload, and run `/vibecore screen open example`. Aim
 
 Screen files live in `screens/`. For example, `screens/shop/main.yml` is `vibecore:shop/main`. Set `schema-version: 1`, width and height from 0.5 to 6 blocks, and distance from 1 to 5 blocks. Optional settings include a viewer `permission`, a quoted eight-digit ARGB `background`, and a MiniMessage `sneak-hint`. Set the hint to an empty string to hide it.
 
-Each screen supports up to 64 elements. Set each element's `key`, `x`, `y`, `width`, `height` and `text`. Coordinates are normalized from the top-left corner. Elements may overlap, and the last visible and enabled element at the cursor receives the click. Elements can set `hover-text`, `visible` and `enabled` conditions, and a `click` chain. Use menu syntax for variables, messages, sounds, opening menus, closing the screen, and commands listed in `actions.allowed-commands`. If any screen file fails validation, reload keeps the previous catalog.
+Each element has a unique `key` and normalized `x`, `y`, `width` and `height` from the top-left corner of its parent. The last visible and enabled interactive element under the cursor receives the input. Widgets accept an optional `visible` condition, except for modal wrappers. Buttons, toggles, sliders and lists also accept `enabled`. Conditions are checked again at input time. Actions use menu syntax, including the command allowlist. Reload keeps the previous catalog if validation fails.
+
+| `type` | Widget keys |
+| --- | --- |
+| `button` (default) | `text`, optional `hover-text`, `click` |
+| `toggle` | Boolean `var`, `text-on`, `text-off`, optional `hover-text-on`, `hover-text-off`, `on-change` |
+| `slider` | Number `var`, `min`, `max`, `step`, optional `text`, `hover-text`, `on-change`. Click along the track or scroll while hovering. |
+| `progress` | Numeric `value` operand (literal, `{var: key}` or `{data: name}`), `min`, `max`, optional `text` with `{percent}`. Display only. |
+| `list` | `rows-visible` (1–10), normalized `row-height`, up to 200 `entries` with `key`, `text` and optional `hover-text`, `visible`, `enabled`, `click`. The position indicator shows the first visible row and total visible entries. Row templates resolve to single-line text fitted inside each row. |
+| `modal` | `elements` with coordinates relative to the modal, optional `dismiss-outside` (default false). Hidden until opened. One modal can be active per session, and its rectangle confines hit testing. |
+
+Use `emit: {type: modal, open: controls}` to open or replace the active modal, and `emit: {type: modal, close: controls}` or `close: true` to close it. Use `emit: {type: scroll, list: shortcuts, by: -1}` or `by: 1` to scroll an active list via a button. Offsets are per session. Hotbar changes are consumed only over an eligible slider or list. Scrolling down moves a list down; scrolling up raises a slider. The shortest circular slot change determines direction (8→0 counts as down, 0→8 as up). Number keys produce the same event as the wheel. Clicks are debounced at 150 ms and wheel notches separately at 40 ms.
+
+Slider ranges have a finite span and at most 1,000 steps. The endpoints are selectable even when the final interval is shorter than `step`. `on-change` sees the widget's staged write in the same action chain. Effects run after commit. Each screen allows up to 64 elements including modal children and 128 TextDisplays per session including the background and marker. Lists use one display per viewport row plus the indicator. Bars use one track display and one display for an optional caption. Each modal has a background display.
 
 ## HUDs and popups
 
@@ -228,7 +241,24 @@ Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi ge
 
 `modules.cursor: true` ile açılır; yeniden yükleyip `/vibecore screen open example` çalıştırın. Nişangâhla hedefleyin, iki fare tuşundan biriyle tıklayın, kapatmak için eğilin. Panel açıldığı yerde kalır; açılış noktasından üç bloktan fazla uzaklaşınca, menü açılınca, ışınlanma, dünya değişimi, ölüm, çıkış veya yeniden yüklemede kapanır. Ekran açıkken blok kırma, koyma ve saldırı engellenir. Panel yalnız açan oyuncuya gösterilir ve dünyaya kaydedilmez.
 
-Ekran dosyaları `screens/` altındadır; `screens/shop/main.yml` dosyası `vibecore:shop/main` olur. `schema-version: 1`, 0,5–6 blok genişlik/yükseklik ve 1–5 blok `distance` gerekir; isteğe bağlı `permission`, sekiz haneli ARGB `background` ve MiniMessage `sneak-hint` verilebilir. Ekran başına en çok 64 öğe; her öğe sol üst köşeden normalleştirilmiş `x`, `y`, `width`, `height`, `text` ve isteğe bağlı `hover-text`, `visible`, `enabled` koşulları ile menü sözdizimini kullanan `click` zinciri alır. Üst üste binen öğelerde imlecin altındaki son görünür ve etkin öğe tıklamayı alır; yetki ve koşullar her tıklamada yeniden denetlenir ve aynı tick'teki ardışık tıklamalar tek tıklama sayılır. `/vibecore screen open <ekran> [oyuncu]`, `close [oyuncu]` ve `list` komutları ayrı yetkilerle çalışır.
+Ekran dosyaları `screens/` altındadır; `screens/shop/main.yml` dosyası `vibecore:shop/main` olur. `schema-version: 1`, 0,5–6 blok genişlik/yükseklik ve 1–5 blok `distance` gerekir; isteğe bağlı `permission`, sekiz haneli ARGB `background` ve MiniMessage `sneak-hint` verilebilir.
+
+Her öğe benzersiz bir `key` ve üst kapsayıcının sol üst köşesinden normalleştirilmiş `x`, `y`, `width`, `height` alır. İmlecin altındaki son görünür ve etkin etkileşimli öğe girdiyi alır. Modal kapsayıcısı dışındaki öğeler isteğe bağlı `visible` koşulu kabul eder. Düğme, anahtar, kaydırıcı ve listelerde `enabled` da kullanılabilir. Koşullar girdi anında yeniden denetlenir. Eylemler menü sözdizimini ve komut izin listesini kullanır. Doğrulama başarısız olursa yeniden yükleme önceki kataloğu korur.
+
+| `type` | Öğe anahtarları |
+| --- | --- |
+| `button` (varsayılan) | `text`, isteğe bağlı `hover-text`, `click` |
+| `toggle` | Mantıksal `var`, `text-on`, `text-off`, isteğe bağlı `hover-text-on`, `hover-text-off`, `on-change` |
+| `slider` | Sayısal `var`, `min`, `max`, `step`, isteğe bağlı `text`, `hover-text`, `on-change`. Çubuğa tıklayın veya üzerindeyken tekerleği çevirin. |
+| `progress` | Sayısal `value` (sabit değer, `{var: key}` veya `{data: name}`), `min`, `max`, isteğe bağlı `{percent}` içeren `text`. Yalnızca gösterim içindir. |
+| `list` | `rows-visible` (1–10), normalleştirilmiş `row-height`, en çok 200 `entries` kaydı. Her kayıt `key`, `text` ve isteğe bağlı `hover-text`, `visible`, `enabled`, `click` alır. Gösterge ilk görünür satırı ve görünür kayıtların toplamını gösterir. Satır metni tek satıra sığdırılır. |
+| `modal` | Koordinatları modala göre belirlenen `elements` ve isteğe bağlı `dismiss-outside` (varsayılan false). Açılana kadar gizlidir. Oturumda bir modal etkin olabilir ve imleç girdisi modalın sınırları içinde değerlendirilir. |
+
+`emit: {type: modal, open: controls}` modalı açar veya etkin modalın yerine geçirir. `emit: {type: modal, close: controls}` veya `close: true` ile kapatılır. `emit: {type: scroll, list: shortcuts, by: -1}` veya `by: 1` ile bir düğme etkin listeyi kaydırabilir. Kaydırma konumu oturuma özeldir. Hızlı erişim çubuğu değişikliği, imleç uygun bir kaydırıcının veya listenin üzerindeyken engellenir. Aşağı kaydırma listeyi aşağı götürür; yukarı kaydırma kaydırıcının değerini artırır. Dokuz yuvalı çubuktaki en kısa geçiş yönü belirler (8→0 aşağı, 0→8 yukarı sayılır). Sayı tuşları tekerlekle aynı olayı üretir. Tıklamalar 150 ms, tekerlek adımları ayrıca 40 ms aralıkla işlenir.
+
+Kaydırıcı aralığı sonludur ve en çok 1.000 adım içerir. Son aralık `step` değerinden kısa olsa bile uç değerler seçilebilir. `on-change`, aynı eylem zincirinde hazırlanmış yeni değeri görür. Efektler değişiklik kaydedildikten sonra uygulanır. Ekran başına modal içeriği dahil 64 öğe ve arka plan ile imleç dahil oturum başına 128 TextDisplay sınırı vardır. Listeler görünümdeki her satır ve gösterge için bir görüntü kullanır. Çubuklar için bir görüntü ve isteğe bağlı açıklama için bir görüntü ayrılır. Her modal bir arka plan görüntüsü kullanır.
+
+`/vibecore screen open <ekran> [oyuncu]`, `close [oyuncu]` ve `list` komutları ayrı yetkilerle çalışır.
 
 ### HUD ve popup'lar
 

@@ -6,7 +6,7 @@ The core foundation is implemented and unit tested. Live server acceptance remai
 | --- | --- | --- |
 | Foundation (in progress) | Lifecycle, configuration, commands, permission checks, session ownership | Local build passes; invalid reload keeps active state; sessions close cleanly |
 | Menu engine | Configurable inventory menus, pagination, requirements, actions, conditions and cooldowns | Transaction-safe interaction tests and player acceptance scenarios |
-| Cursor interfaces | MVP implemented and unit tested: YAML layouts, per-viewer text panels, hover, click chains and session cleanup | Verify rendering, input and cleanup on a live Paper server with clients. Richer layouts and resource pack assets remain planned. |
+| Cursor interfaces | Base cursor screens passed live Paper 1.21.4 checks. GUI-03 and GUI-04 widgets are implemented with unit coverage for parsing, input routing and viewport clipping. | Live-test the new widgets on Paper 1.21.4. Richer layouts and resource pack assets remain planned. |
 | Bedrock access | Optional forms and capability-aware navigation | Java and Bedrock acceptance runs; integration absence handled clearly |
 | Holograms | Text, items, blocks, images and animated media; visibility and interaction | Persistent definitions, safe decoding limits, cleanup and performance measurements |
 | Rank badges | Visual badge generation, styling, font mappings and resource pack export | Deterministic valid packs; documented client version constraints |

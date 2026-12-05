@@ -3,26 +3,78 @@ package com.siberanka.vibecore.cursor;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Bounds;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Button;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Element;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Entry;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Modal;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Progress;
+import com.siberanka.vibecore.cursor.ScreenDefinition.ScrollList;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Slider;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Toggle;
+import com.siberanka.vibecore.cursor.ScreenDefinition.Widget;
 import com.siberanka.vibecore.logic.Action;
 import com.siberanka.vibecore.logic.Condition;
+import com.siberanka.vibecore.logic.Facts;
 import com.siberanka.vibecore.logic.LogicParser;
+import com.siberanka.vibecore.logic.Operand;
+import com.siberanka.vibecore.menu.MenuCatalog;
 import com.siberanka.vibecore.menu.MenuEffect;
 import com.siberanka.vibecore.project.Identifier;
+import com.siberanka.vibecore.variable.VariableDefinition;
+import com.siberanka.vibecore.variable.VariableType;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Predicate;
 
 /** Reads the versioned cursor screen schema without server dependencies. */
 public final class ScreenParser {
     static final int MAX_ELEMENTS = 64;
-    private static final Set<String> EFFECTS = Set.of("message", "sound", "open", "close", "command");
+    private static final int MAX_CONTENT_DISPLAYS = 126;
+    private static final int MAX_ENTRIES = 200;
+    private static final int MAX_ROWS = 10;
+    private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command");
+    private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height");
+    private static final Map<String, Set<String>> FIELDS = Map.of(
+            "button", Set.of("text", "hover-text", "click"),
+            "toggle", Set.of("var", "text-on", "text-off", "hover-text-on", "hover-text-off", "on-change"),
+            "slider", Set.of("var", "min", "max", "step", "text", "hover-text", "on-change"),
+            "progress", Set.of("value", "min", "max", "text"),
+            "list", Set.of("rows-visible", "row-height", "entries"),
+            "modal", Set.of("dismiss-outside", "elements"));
 
-    private ScreenParser() {
+    record References(Map<Identifier, VariableDefinition> variables, Set<Identifier> menus,
+                      Predicate<String> materialExists, Set<String> commands) {
+    }
+
+    private record EffectTarget(String path, String key, String type) {
+    }
+
+    private final References references;
+    private final List<Problem> problems = new ArrayList<>();
+    private final Set<String> keys = new HashSet<>();
+    private final Map<String, String> types = new HashMap<>();
+    private final List<EffectTarget> targets = new ArrayList<>();
+    private int elementCount;
+    private int displays;
+
+    private ScreenParser(References references) {
+        this.references = references;
     }
 
     public static Result<ScreenDefinition> parse(Identifier id, Map<String, ?> document) {
+        return parse(id, document, null);
+    }
+
+    static Result<ScreenDefinition> parse(Identifier id, Map<String, ?> document, References references) {
+        return new ScreenParser(references).screen(id, document);
+    }
+
+    private Result<ScreenDefinition> screen(Identifier id, Map<String, ?> document) {
         MapReader reader = MapReader.root(document);
         reader.rejectUnknownKeys(Set.of("schema-version", "width", "height", "distance", "permission",
                 "background", "sneak-hint", "elements"));
@@ -45,22 +97,17 @@ public final class ScreenParser {
             }
         }
         String hint = reader.text("sneak-hint", null, 512);
-        List<ScreenDefinition.Element> elements = new ArrayList<>();
-        List<Problem> problems = new ArrayList<>();
-        Set<String> keys = new HashSet<>();
-        if (!(document.get("elements") instanceof List<?> entries)) {
-            reader.report("elements", "type", "expected an element list");
-        } else {
-            if (entries.size() > MAX_ELEMENTS) {
-                reader.report("elements", "size-limit", "at most " + MAX_ELEMENTS + " elements are allowed");
-            }
-            for (int i = 0; i < entries.size(); i++) {
-                String path = "elements[" + i + "]";
-                if (entries.get(i) instanceof Map<?, ?> fields) {
-                    elements.add(element(fields, path, keys, problems));
-                } else {
-                    problems.add(new Problem(path, "type", "expected an element section"));
-                }
+        var elements = elements("elements", document.get("elements"), null);
+        if (elementCount > MAX_ELEMENTS) {
+            reader.report("elements", "size-limit", "at most " + MAX_ELEMENTS + " elements including modal children");
+        }
+        if (displays > MAX_CONTENT_DISPLAYS) {
+            reader.report("elements", "display-limit", "at most " + MAX_CONTENT_DISPLAYS + " widget displays");
+        }
+        for (EffectTarget target : targets) {
+            if (!target.type().equals(types.get(target.key()))) {
+                problems.add(new Problem(target.path(), "unknown-" + target.type(),
+                        "expected the key of a " + target.type() + " in this screen"));
             }
         }
         problems.addAll(reader.problems());
@@ -69,45 +116,298 @@ public final class ScreenParser {
                 : Result.rejected(problems);
     }
 
-    private static ScreenDefinition.Element element(Map<?, ?> fields, String path, Set<String> keys,
-                                                    List<Problem> problems) {
-        MapReader reader = MapReader.root(Map.of(path, fields)).section(path);
-        reader.rejectUnknownKeys(Set.of("key", "x", "y", "width", "height", "text", "hover-text",
-                "visible", "enabled", "click"));
-        required(reader, fields, "key");
-        String key = reader.text("key", "", 64);
-        if (!key.matches("[a-z0-9_.-]+")) {
-            reader.report("key", "format", "expected a lower-case element key");
-        } else if (!keys.add(key)) {
-            reader.report("key", "duplicate", "element keys must be unique");
+    private List<Element> elements(String path, Object raw, Bounds parent) {
+        List<Element> elements = new ArrayList<>();
+        List<?> sections = sections(path, raw);
+        for (int i = 0; i < sections.size(); i++) {
+            String at = path + "[" + i + "]";
+            if (sections.get(i) instanceof Map<?, ?> fields) {
+                elements.add(element(fields, at, parent));
+            } else {
+                problems.add(new Problem(at, "type", "expected an element section"));
+            }
         }
+        return elements;
+    }
+
+    private Element element(Map<?, ?> fields, String path, Bounds parent) {
+        elementCount++;
+        displays++;
+        MapReader reader = section(path, fields);
+        String type = reader.text("type", "button", 16);
+        Set<String> allowed = new HashSet<>(RECTANGLE);
+        if (!FIELDS.containsKey(type)) {
+            reader.report("type", "unknown-type", "use button, toggle, slider, progress, list or modal");
+            type = "button";
+        }
+        allowed.addAll(FIELDS.get(type));
+        if (!type.equals("modal")) {
+            allowed.add("visible");
+            if (!type.equals("progress")) {
+                allowed.add("enabled");
+            }
+        }
+        reader.rejectUnknownKeys(allowed);
+        String key = key(reader, fields);
+        types.putIfAbsent(key, type);
         double x = number(reader, fields, "x", 0, 1);
         double y = number(reader, fields, "y", 0, 1);
         double width = number(reader, fields, "width", Double.MIN_VALUE, 1);
         double height = number(reader, fields, "height", Double.MIN_VALUE, 1);
         if (x + width > 1 || y + height > 1 || x >= 1 || y >= 1) {
-            reader.report("width", "bounds", "the element rectangle must fit within the panel");
+            reader.report("width", "bounds", "the element rectangle must fit within its parent");
         }
-        required(reader, fields, "text");
-        String text = reader.text("text", "", 512);
-        String hover = reader.text("hover-text", text, 512);
-        Condition visible = condition(reader.path("visible"), fields.get("visible"), problems);
-        Condition enabled = condition(reader.path("enabled"), fields.get("enabled"), problems);
-        Result<List<Action>> parsed = LogicParser.actions(reader.path("click"), fields.get("click"));
-        problems.addAll(parsed.problems());
-        List<Action> click = parsed.isAccepted() ? parsed.orThrow() : List.of();
-        problems.addAll(MenuEffect.validate(reader.path("click"), click, EFFECTS));
+        Bounds local = new Bounds(x, y, width, height);
+        Bounds bounds = parent == null ? local : local.within(parent);
+        Widget widget = switch (type) {
+            case "toggle" -> {
+                Identifier var = variable(reader, fields, VariableType.BOOLEAN);
+                String on = text(reader, fields, "text-on");
+                String off = text(reader, fields, "text-off");
+                yield new Toggle(var, on, off, reader.text("hover-text-on", on, 512),
+                        reader.text("hover-text-off", off, 512), actions(reader, fields, "on-change"));
+            }
+            case "slider" -> {
+                Identifier var = variable(reader, fields, VariableType.NUMBER);
+                WidgetMath.Range range = range(reader, fields);
+                double step = number(reader, fields, "step", Double.MIN_VALUE, Double.MAX_VALUE);
+                if ((range.max() - range.min()) / step > 1000) {
+                    reader.report("step", "range", "range must contain at most 1000 steps");
+                }
+                String text = reader.text("text", "", 512);
+                var slider = new Slider(var, range, step, text, reader.text("hover-text", text, 512),
+                        actions(reader, fields, "on-change"));
+                if (slider.hasCaption()) {
+                    displays++;
+                }
+                yield slider;
+            }
+            case "progress" -> {
+                String text = reader.text("text", "", 512);
+                if (!text.isEmpty()) {
+                    displays++;
+                }
+                yield new Progress(operand(reader.path("value"), fields.get("value")), range(reader, fields), text);
+            }
+            case "list" -> scrollList(reader, fields, local, bounds);
+            case "modal" -> {
+                if (parent != null) {
+                    reader.report("type", "depth-limit", "modals are only allowed at the screen root");
+                }
+                yield new Modal(reader.bool("dismiss-outside", false), parent == null
+                        ? elements(reader.path("elements"), fields.get("elements"), bounds) : List.of());
+            }
+            default -> button(reader, fields);
+        };
+        Condition visible = condition(reader.path("visible"), fields.get("visible"));
+        Condition enabled = condition(reader.path("enabled"), fields.get("enabled"));
         problems.addAll(reader.problems());
-        return new ScreenDefinition.Element(key, x, y, width, height, text, hover, visible, enabled, click);
+        return new Element(key, bounds, visible, enabled, widget);
     }
 
-    private static Condition condition(String path, Object raw, List<Problem> problems) {
+    private ScrollList scrollList(MapReader reader, Map<?, ?> fields, Bounds local, Bounds bounds) {
+        required(reader, fields, "rows-visible");
+        int rows = reader.integer("rows-visible", 1, 1, MAX_ROWS);
+        double rowHeight = number(reader, fields, "row-height", Double.MIN_VALUE, 1);
+        if (rows * rowHeight > Math.nextUp(local.height())) {
+            reader.report("row-height", "bounds", "all visible rows must fit within the list rectangle");
+        }
+        displays += rows;
+        String path = reader.path("entries");
+        List<?> sections = sections(path, fields.get("entries"));
+        if (sections.size() > MAX_ENTRIES) {
+            reader.report("entries", "size-limit", "at most " + MAX_ENTRIES + " entries are allowed");
+        }
+        List<Entry> entries = new ArrayList<>();
+        for (int i = 0; i < sections.size(); i++) {
+            String at = path + "[" + i + "]";
+            if (sections.get(i) instanceof Map<?, ?> entry) {
+                MapReader child = section(at, entry);
+                child.rejectUnknownKeys(Set.of("key", "text", "hover-text", "visible", "enabled", "click"));
+                entries.add(new Entry(key(child, entry), button(child, entry),
+                        condition(child.path("visible"), entry.get("visible")),
+                        condition(child.path("enabled"), entry.get("enabled"))));
+                problems.addAll(child.problems());
+            } else {
+                problems.add(new Problem(at, "type", "expected a list entry section"));
+            }
+        }
+        return new ScrollList(rows, Math.min(rowHeight / local.height(), 1.0 / rows) * bounds.height(), entries);
+    }
+
+    private List<?> sections(String path, Object raw) {
+        if (raw instanceof List<?> list) {
+            return list;
+        }
+        problems.add(new Problem(path, "type", "expected a list of sections"));
+        return List.of();
+    }
+
+    private String key(MapReader reader, Map<?, ?> fields) {
+        required(reader, fields, "key");
+        String key = reader.text("key", "", 64);
+        if (!key.matches("[a-z0-9_.-]+")) {
+            reader.report("key", "format", "expected a lower-case key");
+        } else if (!keys.add(key)) {
+            reader.report("key", "duplicate", "keys must be unique within a screen");
+        }
+        return key;
+    }
+
+    private Button button(MapReader reader, Map<?, ?> fields) {
+        String text = text(reader, fields, "text");
+        return new Button(text, reader.text("hover-text", text, 512), actions(reader, fields, "click"));
+    }
+
+    private Identifier variable(MapReader reader, Map<?, ?> fields, VariableType type) {
+        required(reader, fields, "var");
+        String path = reader.path("var");
+        var parsed = Identifier.parse(path, reader.text("var", null, 200));
+        problems.addAll(parsed.problems());
+        if (!parsed.isAccepted()) {
+            return null;
+        }
+        Identifier key = parsed.orThrow();
+        checkVariable(path, key, type);
+        return key;
+    }
+
+    private void checkVariable(String path, Identifier key, VariableType type) {
+        if (references == null) {
+            return;
+        }
+        VariableDefinition definition = references.variables().get(key);
+        if (definition == null) {
+            problems.add(new Problem(path, "unknown-variable", key + " is not declared in variables.yml"));
+        } else if (definition.type() != type) {
+            problems.add(new Problem(path, "type", key + " must be a " + type.key() + " variable"));
+        }
+    }
+
+    private Operand operand(String path, Object raw) {
+        var parsed = LogicParser.operand(path, raw);
+        problems.addAll(parsed.problems());
+        if (!parsed.isAccepted()) {
+            return null;
+        }
+        Operand value = parsed.orThrow();
+        switch (value) {
+            case Operand.Variable variable -> checkVariable(path + ".var", variable.key(), VariableType.NUMBER);
+            case Operand.Data data when Facts.DATA.get(data.name()) != VariableType.NUMBER ->
+                    problems.add(new Problem(path + ".data", "type", "expected numeric data"));
+            case Operand.Literal literal when literal.value().type() != VariableType.NUMBER ->
+                    problems.add(new Problem(path, "type", "expected a numeric operand"));
+            default -> {
+            }
+        }
+        return value;
+    }
+
+    private WidgetMath.Range range(MapReader reader, Map<?, ?> fields) {
+        double min = number(reader, fields, "min", -Double.MAX_VALUE, Double.MAX_VALUE);
+        double max = number(reader, fields, "max", -Double.MAX_VALUE, Double.MAX_VALUE);
+        if (min >= max || !Double.isFinite(max - min)) {
+            reader.report("max", "range", "max must exceed min with a finite span");
+        }
+        return new WidgetMath.Range(min, max);
+    }
+
+    private Condition condition(String path, Object raw) {
         if (raw == null) {
             return null;
         }
         Result<Condition> result = LogicParser.condition(path, raw);
         problems.addAll(result.problems());
-        return result.isAccepted() ? result.orThrow() : null;
+        if (!result.isAccepted()) {
+            return null;
+        }
+        Condition condition = result.orThrow();
+        references(path, List.of(condition), List.of());
+        return condition;
+    }
+
+    private List<Action> actions(MapReader reader, Map<?, ?> fields, String key) {
+        String path = reader.path(key);
+        var parsed = LogicParser.actions(path, fields.get(key));
+        problems.addAll(parsed.problems());
+        if (!parsed.isAccepted()) {
+            return List.of();
+        }
+        List<Action> chain = parsed.orThrow();
+        effects(path, chain);
+        references(path, List.of(), chain);
+        return chain;
+    }
+
+    private void references(String path, List<Condition> conditions, List<Action> chain) {
+        if (references != null) {
+            problems.addAll(MenuCatalog.checkReferences(path, conditions, chain, references.variables(),
+                    references.menus(), references.materialExists(), references.commands()));
+        }
+    }
+
+    private void effects(String path, List<Action> chain) {
+        for (int i = 0; i < chain.size(); i++) {
+            String at = path + "[" + i + "]";
+            switch (chain.get(i)) {
+                case Action.If branch -> {
+                    effects(at + ".if.then", branch.then());
+                    effects(at + ".if.else", branch.otherwise());
+                }
+                case Action.Emit emit -> effect(at, emit);
+                default -> {
+                }
+            }
+        }
+    }
+
+    private void effect(String at, Action.Emit emit) {
+        Map<String, String> args = emit.arguments();
+        String path = at + ".emit";
+        MapReader reader = section(path, args);
+        switch (emit.type()) {
+            case "scroll" -> {
+                reader.rejectUnknownKeys(Set.of("list", "by"));
+                target(reader, args, "list", "list");
+                if (!Set.of("-1", "1").contains(args.getOrDefault("by", ""))) {
+                    reader.report("by", "range", "expected -1 or 1");
+                }
+            }
+            case "modal" -> {
+                reader.rejectUnknownKeys(Set.of("open", "close"));
+                if (args.containsKey("open") == args.containsKey("close")) {
+                    reader.report("type", "arguments", "expected exactly one of open or close");
+                }
+                if (args.containsKey("open")) {
+                    target(reader, args, "open", "modal");
+                }
+                if (args.containsKey("close") && !"true".equals(args.get("close"))) {
+                    target(reader, args, "close", "modal");
+                }
+            }
+            default -> MenuEffect.validate("action", List.of(emit), SHARED_EFFECTS).forEach(problem ->
+                    problems.add(new Problem(at + problem.path().substring("action[0]".length()),
+                            problem.code(), problem.detail())));
+        }
+        problems.addAll(reader.problems());
+    }
+
+    private void target(MapReader reader, Map<String, String> args, String field, String type) {
+        String key = args.getOrDefault(field, "");
+        if (!key.matches("[a-z0-9_.-]{1,64}")) {
+            reader.report(field, "format", "expected a lower-case " + type + " key");
+        } else {
+            targets.add(new EffectTarget(reader.path(field), key, type));
+        }
+    }
+
+    private static MapReader section(String path, Map<?, ?> raw) {
+        return MapReader.root(Map.of(path, raw)).section(path);
+    }
+
+    private static String text(MapReader reader, Map<?, ?> fields, String key) {
+        required(reader, fields, key);
+        return reader.text(key, "", 512);
     }
 
     private static double number(MapReader reader, Map<?, ?> fields, String key, double min, double max) {

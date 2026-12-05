@@ -2,43 +2,102 @@ package com.siberanka.vibecore.cursor;
 
 import com.siberanka.vibecore.logic.Action;
 import com.siberanka.vibecore.logic.Condition;
+import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.project.Identifier;
 import java.util.List;
-import java.util.Objects;
 import java.util.Optional;
+import java.util.function.Predicate;
 
-/**
- * A cursor screen: a panel of {@code width} by {@code height} blocks at
- * {@code distance} blocks in front of the player, with elements placed in
- * normalized coordinates. Later elements are drawn above earlier ones and
- * win the hit test.
- */
+/** A fixed panel with normalized coordinates and back-to-front element order. */
 public record ScreenDefinition(Identifier id, double width, double height, double distance, Integer background,
                                String permission, String sneakHint, List<Element> elements) {
 
-    /** A rectangle with text and an optional click chain. */
-    public record Element(String key, double x, double y, double width, double height, String text,
-                          String hoverText, Condition visible, Condition enabled, List<Action> click) {
-        public Element {
-            Objects.requireNonNull(key, "key");
-            click = List.copyOf(click);
-        }
-
+    public record Bounds(double x, double y, double width, double height) {
         public boolean contains(ScreenGeometry.Point point) {
             return point.u() >= x && point.u() <= x + width && point.v() >= y && point.v() <= y + height;
+        }
+
+        Bounds within(Bounds parent) {
+            return new Bounds(parent.x + x * parent.width, parent.y + y * parent.height,
+                    width * parent.width, height * parent.height);
+        }
+    }
+
+    public record Element(String key, Bounds bounds, Condition visible, Condition enabled, Widget widget) {
+    }
+
+    public sealed interface Widget permits Button, Toggle, Slider, Progress, ScrollList, Modal {
+    }
+
+    public record Button(String text, String hoverText, List<Action> click) implements Widget {
+        public Button {
+            click = List.copyOf(click);
+        }
+    }
+
+    public record Toggle(Identifier variable, String textOn, String textOff, String hoverOn, String hoverOff,
+                         List<Action> onChange) implements Widget {
+        public Toggle {
+            onChange = List.copyOf(onChange);
+        }
+    }
+
+    public record Slider(Identifier variable, WidgetMath.Range range, double step, String text, String hoverText,
+                         List<Action> onChange) implements Widget {
+        public Slider {
+            onChange = List.copyOf(onChange);
+        }
+
+        boolean hasCaption() {
+            return !text.isEmpty() || !hoverText.isEmpty();
+        }
+    }
+
+    public record Progress(Operand value, WidgetMath.Range range, String text) implements Widget {
+    }
+
+    public record ScrollList(int rowsVisible, double rowHeight, List<Entry> entries) implements Widget {
+        public ScrollList {
+            entries = List.copyOf(entries);
+        }
+    }
+
+    public record Entry(String key, Button button, Condition visible, Condition enabled) {
+    }
+
+    public record Modal(boolean dismissOutside, List<Element> elements) implements Widget {
+        public Modal {
+            elements = List.copyOf(elements);
         }
     }
 
     public ScreenDefinition {
-        Objects.requireNonNull(id, "id");
         elements = List.copyOf(elements);
     }
 
-    /** The topmost element under a point among those accepted by {@code shown}. */
-    public Optional<Element> elementAt(ScreenGeometry.Point point, java.util.function.Predicate<Element> shown) {
-        for (int index = elements.size() - 1; index >= 0; index--) {
-            Element element = elements.get(index);
-            if (element.contains(point) && shown.test(element)) {
+    /** Active hit layer. Modal children already have panel-relative bounds. */
+    List<Element> layer(Element modal) {
+        return modal == null ? elements : ((Modal) modal.widget()).elements();
+    }
+
+    static boolean dismissesAt(Element modal, ScreenGeometry.Point point) {
+        return modal != null && ((Modal) modal.widget()).dismissOutside()
+                && (point == null || !modal.bounds().contains(point));
+    }
+
+    public Optional<Element> elementAt(ScreenGeometry.Point point, Predicate<Element> eligible) {
+        return elementAt(point, null, eligible);
+    }
+
+    Optional<Element> elementAt(ScreenGeometry.Point point, Element modal, Predicate<Element> eligible) {
+        if (modal != null && !modal.bounds().contains(point)) {
+            return Optional.empty();
+        }
+        List<Element> layer = layer(modal);
+        for (int index = layer.size() - 1; index >= 0; index--) {
+            Element element = layer.get(index);
+            if (!(element.widget() instanceof Modal || element.widget() instanceof Progress)
+                    && element.bounds().contains(point) && eligible.test(element)) {
                 return Optional.of(element);
             }
         }

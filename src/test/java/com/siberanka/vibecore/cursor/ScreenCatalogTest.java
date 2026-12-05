@@ -25,7 +25,7 @@ class ScreenCatalogTest {
     Path directory;
 
     @Test
-    void loadsTheBundledExampleWithItsSessionCounter() throws IOException {
+    void loadsTheBundledWidgetsWithExistingVariables() throws IOException {
         copy("variables.yml");
         copy("menus/example.yml");
         copy("screens/example.yml");
@@ -33,7 +33,7 @@ class ScreenCatalogTest {
                 .stream().collect(Collectors.toMap(VariableDefinition::key, definition -> definition));
         var catalog = ScreenCatalog.load(directory, key -> true, Set.of(), variables);
         assertTrue(catalog.isAccepted(), catalog.problems().toString());
-        assertEquals(3, catalog.orThrow().screens().get(new Identifier("vibecore", "example")).elements().size());
+        assertEquals(9, catalog.orThrow().screens().get(new Identifier("vibecore", "example")).elements().size());
         assertEquals(VariableScope.PERSISTENT_PLAYER, variables.get(new Identifier("vibecore", "example/clicks")).scope());
     }
 
