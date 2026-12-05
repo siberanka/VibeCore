@@ -134,7 +134,7 @@ final class ShopCommand {
             messages.send(sender, "shopcmd.unknown", "shop", args[1]);
             return;
         }
-        Map<String, String> files = ShopExport.render(shop.get(), module.backTarget(shop.get()));
+        Map<String, String> files = ShopExport.render(shop.get());
         Result<List<String>> written = ShopExport.write(plugin.getDataFolder().toPath().resolve("menus"), files);
         if (written.isAccepted()) {
             messages.send(sender, "shopcmd.exported", "count", Integer.toString(written.orThrow().size()),

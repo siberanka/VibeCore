@@ -32,7 +32,7 @@ public final class ShopMenus {
     }
 
     /**
-     * @param prefix        id prefix placed before the shop path, {@code "shops/"} for live shops or empty for an export
+     * @param prefix        id prefix placed before the shop path, {@code "shops/"} for live shops or {@code "shop-"} for an export
      * @param hub           menu the back button opens, or null when there is no hub
      * @param openCommands  whether the document keeps the shop's open-command (an export must not)
      */
@@ -42,7 +42,7 @@ public final class ShopMenus {
         }
 
         public static Naming export(Identifier hub) {
-            return new Naming("", hub, false);
+            return new Naming("shop-", hub, false);
         }
 
         Identifier main(ShopDefinition shop) {

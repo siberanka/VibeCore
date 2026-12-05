@@ -80,8 +80,4 @@ public record ShopCatalog(Map<Identifier, ShopDefinition> shops, Map<Identifier,
         return new ShopCatalog(shops, documents, owners, hubId);
     }
 
-    /** The hub's menu id for a shop's export, or null when the shop has no category. */
-    public Identifier backTarget(ShopDefinition shop) {
-        return shop.category() != null ? hub : null;
-    }
 }

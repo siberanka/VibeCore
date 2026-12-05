@@ -294,9 +294,9 @@ class ShopTest {
                 "wheat", entry("material", "wheat", "amount", 16, "buy", 24.5, "sell", 8),
                 "diamond", entry("material", "diamond", "buy", 500, "confirm", true))));
         ShopDefinition shop = parse(document).orThrow();
-        Map<String, String> files = ShopExport.render(shop, null);
-        assertEquals(List.of("farm.yml", "farm/diamond.yml"), List.copyOf(files.keySet()));
-        assertFalse(files.get("farm.yml").contains("open-command:"), "no command conflict with the live shop");
+        Map<String, String> files = ShopExport.render(shop);
+        assertEquals(List.of("shop-farm.yml", "shop-farm/diamond.yml"), List.copyOf(files.keySet()));
+        assertFalse(files.get("shop-farm.yml").contains("open-command:"), "no command conflict with the live shop");
 
         Path menus = folder.resolve("menus");
         Result<List<String>> written = ShopExport.write(menus, files);
@@ -309,9 +309,9 @@ class ShopTest {
         }
         // the exported menu is the same menu the live shop gets, apart from the command
         MenuDefinition live = asMenu(ShopMenus.compile(shop, ShopMenus.Naming.export(null)).values().iterator().next(),
-                new Identifier("vibecore", "farm")).orThrow();
-        MenuDefinition exported = asMenu(new Yaml().load(Files.readString(menus.resolve("farm.yml"))),
-                new Identifier("vibecore", "farm")).orThrow();
+                new Identifier("vibecore", "shop-farm")).orThrow();
+        MenuDefinition exported = asMenu(new Yaml().load(Files.readString(menus.resolve("shop-farm.yml"))),
+                new Identifier("vibecore", "shop-farm")).orThrow();
         assertEquals(live.pages().entries().size(), exported.pages().entries().size());
         assertEquals(live.pages().entries().getFirst().base(), exported.pages().entries().getFirst().base());
         assertEquals(live.pages().entries().getFirst().actions(), exported.pages().entries().getFirst().actions());
@@ -320,14 +320,14 @@ class ShopTest {
     @Test
     void exportNeverOverwritesAndRefusesNothingHalfWritten(@TempDir Path folder) throws IOException {
         ShopDefinition shop = farm();
-        Map<String, String> files = ShopExport.render(shop, null);
+        Map<String, String> files = ShopExport.render(shop);
         Path menus = folder.resolve("menus");
         Files.createDirectories(menus);
-        Files.writeString(menus.resolve("farm.yml"), "mine");
+        Files.writeString(menus.resolve("shop-farm.yml"), "mine");
         Result<List<String>> refused = ShopExport.write(menus, files);
         assertFalse(refused.isAccepted());
         assertEquals("exists", refused.problems().getFirst().code());
-        assertEquals("mine", Files.readString(menus.resolve("farm.yml")));
+        assertEquals("mine", Files.readString(menus.resolve("shop-farm.yml")));
         assertFalse(ShopExport.write(menus, Map.of("../escape.yml", "x")).isAccepted());
         assertFalse(Files.exists(folder.resolve("escape.yml")));
     }
@@ -417,5 +417,23 @@ class ShopTest {
                 }
             }
         }
+    }
+
+    @Test
+    void exportOfTheBundledShopDoesNotClashWithTheBundledMenus(@TempDir Path folder) throws IOException {
+        for (String name : List.of("menus/paged.yml", "shops/example.yml")) {
+            copyBundled(folder, name);
+        }
+        Files.createDirectories(folder.resolve("menus"));
+        Files.writeString(folder.resolve("menus/example.yml"), "schema-version: 1\ntitle: mine\n");
+        MenuCatalog catalog = load(folder).orThrow();
+        ShopDefinition example = catalog.shopCatalog().shops().get(new Identifier("vibecore", "example"));
+        Result<List<String>> written = ShopExport.write(folder.resolve("menus"),
+                ShopExport.render(example));
+        assertTrue(written.isAccepted(), written.problems().toString());
+        assertTrue(Files.exists(folder.resolve("menus/shop-example.yml")));
+        assertTrue(Files.exists(folder.resolve("menus/shop-example/diamond.yml")));
+        Files.delete(folder.resolve("shops/example.yml"));
+        assertTrue(load(folder).isAccepted(), "the exported copy loads once the shop file is gone");
     }
 }

@@ -3,7 +3,6 @@ package com.siberanka.vibecore.shop;
 import com.siberanka.vibecore.core.io.AtomicFiles;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
-import com.siberanka.vibecore.project.Identifier;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
@@ -17,7 +16,7 @@ import org.yaml.snakeyaml.Yaml;
 
 /**
  * Writes a generated shop as normal, editable menu files. The shop menu becomes
- * {@code menus/<shop>.yml} and each amount selector {@code menus/<shop>/<entry>.yml}.
+ * {@code menus/shop-<shop>.yml} (menu {@code vibecore:shop-<shop>}) and each amount selector {@code menus/shop-<shop>/<entry>.yml}.
  * Existing files are never overwritten, and the shop's open-command is left out so
  * the copy can sit next to the shop it came from without a command conflict.
  */
@@ -27,13 +26,14 @@ public final class ShopExport {
     }
 
     /**
-     * @param back hub menu the back button opens, or null
+     * The export has no hub button: the hub disappears with the shop file, and a copy must stay valid on its own.
+     *
      * @return file name relative to {@code menus/} to its YAML text, shop menu first
      */
-    public static Map<String, String> render(ShopDefinition shop, Identifier back) {
+    public static Map<String, String> render(ShopDefinition shop) {
         Map<String, String> files = new LinkedHashMap<>();
-        ShopMenus.Naming naming = ShopMenus.Naming.export(back);
-        String root = shop.id().path();
+        ShopMenus.Naming naming = ShopMenus.Naming.export(null);
+        String root = naming.prefix() + shop.id().path();
         ShopMenus.compile(shop, naming).forEach((id, document) -> {
             boolean main = id.path().equals(root);
             files.put(id.path() + ".yml", header(shop, main) + dump(document));

@@ -237,10 +237,6 @@ public final class MenuModule implements VibeModule, Listener {
         return hub == null ? Optional.empty() : catalog.menu(hub);
     }
 
-    /** Hub id a shop's exported menu should link back to, or null. */
-    public Identifier backTarget(ShopDefinition shop) {
-        return catalog.shopCatalog().backTarget(shop);
-    }
 
     public boolean mayOpen(Player viewer, MenuDefinition menu) {
         return menu.permissionNode().map(viewer::hasPermission).orElse(true);
@@ -276,7 +272,7 @@ public final class MenuModule implements VibeModule, Listener {
             }
         }
         MenuSession session = new MenuSession(viewer.getUniqueId(), menu,
-                render(menu.title(), viewer, null, arguments), arguments);
+                renderTitle(menu, viewer, arguments), arguments);
         VariableContext variables = VariableContext.session(viewer.getUniqueId(), session.id());
         if (!menu.onOpen().isEmpty()) {
             PlayerWorld world = context.world(viewer);
@@ -304,9 +300,21 @@ public final class MenuModule implements VibeModule, Listener {
                 session == null ? null : session.id(), arguments.resolver());
     }
 
+    /** The first title, rendered with the menu's real page count before any session exists. */
+    private Component renderTitle(MenuDefinition menu, Player viewer, MenuArguments arguments) {
+        MenuPlaceholders.Context first = placeholders(viewer, 0, menu.pageCount(), 1);
+        String expanded = MenuPlaceholders.expand(menu.title(), first);
+        return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer), null,
+                arguments.resolver());
+    }
+
     private MenuPlaceholders.Context placeholders(Player viewer, MenuSession session) {
-        return new MenuPlaceholders.Context(session == null ? 1 : session.page() + 1,
-                session == null ? 1 : session.pageCount(), session == null ? 1 : session.quantity(),
+        return placeholders(viewer, session == null ? 0 : session.page(), session == null ? 1 : session.pageCount(),
+                session == null ? 1 : session.quantity());
+    }
+
+    private MenuPlaceholders.Context placeholders(Player viewer, int page, int pages, int quantity) {
+        return new MenuPlaceholders.Context(page + 1, pages, quantity,
                 messages.localeOf(viewer),
                 key -> {
                     try {
