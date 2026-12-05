@@ -15,6 +15,7 @@ help:
   diagnostics: "Show runtime diagnostics"
   reload: "Validate and apply configuration"
   menu: "Open, close and list menus"
+  shop: "Open shops and the shop hub"
   pack: "Build the resource pack and show its status"
   hud: "Show, hide or reset a HUD"
   popup: "Send a popup to players"
@@ -70,6 +71,7 @@ menu:
   input-cancelled: "<gray>Input cancelled.</gray>"
   input-timeout: "<gray>No answer received; input cancelled.</gray>"
   input-invalid: "<red>That value was not accepted: <reason>.</red>"
+  nothing-to-sell: "<red>You have no <white><material></white> to sell.</red>"
 
 pack:
   disabled: "<red>The pack module is not enabled.</red>"
@@ -142,3 +144,51 @@ badge:
   copy: "<gray>Click to copy:</gray> <forms>"
   unknown: "<red>Unknown badge <white><badge></white>.</red>"
   not-built: "<yellow>This glyph is not in the built pack yet; run <white>/vibecore pack build</white>.</yellow>"
+
+shop:
+  default-title: "<dark_green>Shop <gray>({page}/{pages})"
+  hub-title: "<dark_green>Shops <gray>({page}/{pages})"
+  hub-open: "<yellow>Click</yellow> <gray>to open this shop</gray>"
+  nav:
+    previous: "<yellow>Previous page</yellow>"
+    no-previous: "<dark_gray>No previous page</dark_gray>"
+    next: "<yellow>Next page</yellow>"
+    no-next: "<dark_gray>No next page</dark_gray>"
+    counter: "<gray>Page <white>{page}</white> of <white>{pages}</white></gray>"
+    close: "<red>Close</red>"
+    hub: "<yellow>All shops</yellow>"
+    back: "<yellow>Back</yellow>"
+  lore:
+    buy: "<gray>Buy <white>{0}x</white>: <green>{price:{1}}</green></gray>"
+    buy-short: "<gray>Buy <white>{0}x</white>: <red>{price:{1}}</red> <dark_gray>(not enough money)</dark_gray></gray>"
+    sell: "<gray>Sell <white>{0}x</white>: <gold>{price:{1}}</gold></gray>"
+    sell-none: "<gray>Sell <white>{0}x</white>: <gold>{price:{1}}</gold> <dark_gray>(you have none)</dark_gray></gray>"
+  legend:
+    buy: "<yellow>Left click</yellow> <gray>· buy {0}x</gray>"
+    sell: "<yellow>Right click</yellow> <gray>· sell {0}x</gray>"
+    buy-more: "<yellow>Shift + left click</yellow> <gray>· buy {0}x</gray>"
+    sell-all: "<yellow>Shift + right click</yellow> <gray>· sell everything</gray>"
+    choose: "<yellow>Click</yellow> <gray>· choose the amount</gray>"
+  msg:
+    bought: "<green>Bought <white>{items:{0}}x {item:{2}}</white> for <white>{cost:{1}}</white>.</green>"
+    sold: "<green>Sold <white>{items:{0}}x {item:{2}}</white> for <white>{cost:{1}}</white>.</green>"
+    sold-all: "<green>Sold all your <white>{item:{0}}</white>.</green>"
+  select:
+    title: "<dark_gray>{item:{0}}"
+    minus: "<red>-{0}</red>"
+    plus: "<green>+{0}</green>"
+    quantity: "<gray>Amount: <white>{items:{0}}</white></gray>"
+    total-buy: "<gray>Buying costs <green>{cost:{0}}</green></gray>"
+    total-sell: "<gray>Selling pays <gold>{cost:{0}}</gold></gray>"
+    buy: "<green>Buy</green>"
+    sell: "<gold>Sell</gold>"
+    total: "<gray><white>{items:{0}}</white> for <white>{cost:{1}}</white></gray>"
+
+shopcmd:
+  usage: "<gray>Usage: <white>/vibecore shop</white> (hub), <white>open <shop> [player]</white>, <white>list</white> or <white>export <shop></white></gray>"
+  unknown: "<red>Unknown shop <white><shop></white>.</red>"
+  no-hub: "<red>No shop has a category yet, so there is no hub. Open a shop by name.</red>"
+  list-header: "<gray>Shops: <white><count></white></gray>"
+  list-entry: " <white><shop></white> <dark_gray>(<entries> entries, <hub>)</dark_gray>"
+  exported: "<green>Exported <white><count></white> menu file(s), starting with <white><file></white>.</green> <gray>Remove or rename the shop file and reload to use the copy.</gray>"
+  export-failed: "<red>Nothing was exported: <reason>.</red>"

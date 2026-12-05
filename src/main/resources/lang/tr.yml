@@ -15,6 +15,7 @@ help:
   diagnostics: "Çalışma zamanı tanı bilgisini gösterir"
   reload: "Yapılandırmayı doğrular ve uygular"
   menu: "Menüleri açar, kapatır ve listeler"
+  shop: "Mağazaları ve mağaza merkezini açar"
   pack: "Kaynak paketini oluşturur ve durumunu gösterir"
   hud: "HUD gösterir, gizler veya sıfırlar"
   popup: "Oyunculara popup gönderir"
@@ -70,6 +71,7 @@ menu:
   input-cancelled: "<gray>Giriş iptal edildi.</gray>"
   input-timeout: "<gray>Cevap gelmedi; giriş iptal edildi.</gray>"
   input-invalid: "<red>Bu değer kabul edilmedi: <reason>.</red>"
+  nothing-to-sell: "<red>Satacak <white><material></white> eşyan yok.</red>"
 
 pack:
   disabled: "<red>Paket modülü etkin değil.</red>"
@@ -142,3 +144,51 @@ badge:
   copy: "<gray>Kopyalamak için tıkla:</gray> <forms>"
   unknown: "<red>Bilinmeyen rozet: <white><badge></white>.</red>"
   not-built: "<yellow>Bu glyph henüz derlenmiş pakette yok; <white>/vibecore pack build</white> çalıştır.</yellow>"
+
+shop:
+  default-title: "<dark_green>Mağaza <gray>({page}/{pages})"
+  hub-title: "<dark_green>Mağazalar <gray>({page}/{pages})"
+  hub-open: "<yellow>Tıkla</yellow> <gray>ve bu mağazayı aç</gray>"
+  nav:
+    previous: "<yellow>Önceki sayfa</yellow>"
+    no-previous: "<dark_gray>Önceki sayfa yok</dark_gray>"
+    next: "<yellow>Sonraki sayfa</yellow>"
+    no-next: "<dark_gray>Sonraki sayfa yok</dark_gray>"
+    counter: "<gray>Sayfa <white>{page}</white> / <white>{pages}</white></gray>"
+    close: "<red>Kapat</red>"
+    hub: "<yellow>Tüm mağazalar</yellow>"
+    back: "<yellow>Geri</yellow>"
+  lore:
+    buy: "<gray>Satın al <white>{0}x</white>: <green>{price:{1}}</green></gray>"
+    buy-short: "<gray>Satın al <white>{0}x</white>: <red>{price:{1}}</red> <dark_gray>(yetersiz para)</dark_gray></gray>"
+    sell: "<gray>Sat <white>{0}x</white>: <gold>{price:{1}}</gold></gray>"
+    sell-none: "<gray>Sat <white>{0}x</white>: <gold>{price:{1}}</gold> <dark_gray>(elinde yok)</dark_gray></gray>"
+  legend:
+    buy: "<yellow>Sol tık</yellow> <gray>· {0}x satın al</gray>"
+    sell: "<yellow>Sağ tık</yellow> <gray>· {0}x sat</gray>"
+    buy-more: "<yellow>Shift + sol tık</yellow> <gray>· {0}x satın al</gray>"
+    sell-all: "<yellow>Shift + sağ tık</yellow> <gray>· hepsini sat</gray>"
+    choose: "<yellow>Tıkla</yellow> <gray>· miktarı seç</gray>"
+  msg:
+    bought: "<green><white>{items:{0}}x {item:{2}}</white> satın alındı: <white>{cost:{1}}</white>.</green>"
+    sold: "<green><white>{items:{0}}x {item:{2}}</white> satıldı: <white>{cost:{1}}</white>.</green>"
+    sold-all: "<green>Tüm <white>{item:{0}}</white> eşyaların satıldı.</green>"
+  select:
+    title: "<dark_gray>{item:{0}}"
+    minus: "<red>-{0}</red>"
+    plus: "<green>+{0}</green>"
+    quantity: "<gray>Miktar: <white>{items:{0}}</white></gray>"
+    total-buy: "<gray>Satın alma bedeli <green>{cost:{0}}</green></gray>"
+    total-sell: "<gray>Satış geliri <gold>{cost:{0}}</gold></gray>"
+    buy: "<green>Satın al</green>"
+    sell: "<gold>Sat</gold>"
+    total: "<gray><white>{items:{0}}</white> için <white>{cost:{1}}</white></gray>"
+
+shopcmd:
+  usage: "<gray>Kullanım: <white>/vibecore shop</white> (merkez), <white>open <mağaza> [oyuncu]</white>, <white>list</white> veya <white>export <mağaza></white></gray>"
+  unknown: "<red>Bilinmeyen mağaza: <white><shop></white>.</red>"
+  no-hub: "<red>Hiçbir mağazanın kategorisi yok, bu yüzden merkez menü yok. Mağazayı adıyla aç.</red>"
+  list-header: "<gray>Mağazalar: <white><count></white></gray>"
+  list-entry: " <white><shop></white> <dark_gray>(<entries> ürün, <hub>)</dark_gray>"
+  exported: "<green><white><count></white> menü dosyası dışa aktarıldı, ilki <white><file></white>.</green> <gray>Kopyayı kullanmak için mağaza dosyasını kaldır veya yeniden adlandır ve yeniden yükle.</gray>"
+  export-failed: "<red>Hiçbir şey dışa aktarılmadı: <reason>.</red>"

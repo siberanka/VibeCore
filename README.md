@@ -65,6 +65,9 @@ The plugin JAR is written to `target/`.
 | `/vibecore menu open <menu> [player] [args...]` (`-` = yourself), `/<open-command> [args...]` | `vibecore.menu.open` and the menu's own permission | everyone |
 | `/vibecore menu close [player]` | `vibecore.menu.close.others` for other players | operators |
 | `/vibecore menu list` | `vibecore.menu.list` | operators |
+| `/vibecore shop` (hub), `/vibecore shop open <shop> [player]`, `/<open-command>` | `vibecore.shop.open` and the shop's own permission; `vibecore.shop.open.others` for a named player | self: everyone, others: operators |
+| `/vibecore shop list` | `vibecore.shop.list` | operators |
+| `/vibecore shop export <shop>` | `vibecore.shop.export` | operators |
 | `/vibecore hud show <hud>`, `hide`, `reset`, `who` | `vibecore.hud`; others need `vibecore.hud.others` | everyone / operators |
 | `/vibecore popup <popup> <player>`, `<popup> *` | `vibecore.popup`, `vibecore.popup.all` | operators |
 | `/vibecore screen open <screen> [player]` | `vibecore.screen.open`, plus `vibecore.screen.open.others` for a named player | self: everyone, others: operators |
@@ -98,6 +101,67 @@ Enable the module with `modules.menu: true` in `config.yml`. Menus are YAML file
 - `open-command: [shop, market]` (a name or a list; lower-case `a-z0-9_-`, up to 32 characters) registers `/shop` and `/market` as short commands that open the menu with the same permission checks as `/vibecore menu open`. They are added and removed on reload and stop, and tab completion is refreshed. A name used by another menu, by VibeCore (`vibecore`, `vc`) or by an existing server command is reported as a problem and the menus stay as they were; nothing is ever overridden.
 - Words typed after a menu command are available in titles, names, lore and messages as `{arg1}` to `{arg9}` and `{args}` (all words), for example `/shop weapons` shows `{arg1}` as `weapons`. At most 9 words of 64 characters, without control, formatting or `§` characters; they are inserted as plain text, so MiniMessage tags in them are shown, not applied. With `/vibecore menu open <menu> <player> words...` the third word names the viewer; use `-` for yourself. Arguments are never inserted into commands: `emit: command` templates containing `{arg` are rejected, because free text has no safe typed form there.
 - `/vibecore reload` validates every menu and variable file together; an invalid file keeps the previous menus in effect.
+
+### Pages
+
+One menu can show more entries than fit. Declare a region of slots and put the entries (normal item definitions without a slot, with the same `material`, `name`, `lore`, `states`, `visible` and `actions` keys) below it:
+
+```yaml
+rows: 4
+title: "<dark_gray>Blocks <gray>({page}/{pages})"
+pages:
+  slots: "10-16,19-25"      # ranges and numbers, in the order entries flow in
+  entries:
+    stone: {material: stone, name: "<white>Stone"}
+    dirt:  {material: dirt,  name: "<white>Dirt"}
+items:                      # static items appear on every page and may not use region slots
+  next:
+    slot: 35
+    material: arrow
+    states:
+      - when: {not: {page: has-next}}   # greyed out on the last page
+        material: gray_dye
+    actions:
+      left: [{emit: {type: page, to: next}}]    # next, previous, first or last
+```
+
+- Page `n` shows entries `[n*k, (n+1)*k)` for `k` region slots; an empty region is one page; at most 1080 entries per menu. `{page}` and `{pages}` (1-based) work in the title, names, lore and messages, and the title refreshes when the page changes.
+- The page is kept in the viewer's session on the server. A click is matched to the entry shown in that slot on the current page and checked again at click time; changing page redraws the same inventory in place. `emit: page` on the last page (or previous on the first) does nothing and shows no error.
+- Conditions `{page: has-next}` and `{page: has-previous}` work in `states`, `visible` and `if`. `menus/paged.yml` is a complete example.
+- Amount selectors use `emit: {type: quantity, add: 16}` (or `set: 1`; limited by the menu's `max-quantity`, 1 to 64), `times: quantity` on `money-*` and `item-*` effects to multiply their amount by the viewer's quantity, and the text placeholders `{qty}`, `{price:N}`, `{cost:N}` (N times the quantity), `{items:N}` and `{item:material}`. `{lang:shop.key|a|b}` inserts a bundled or overridden message (`{0}` to `{3}` are replaced). Prices are formatted per language: `1,234.50` in English, `1.234,50` in Turkish.
+- `emit: {type: sell-all, material: wheat, amount: 16, price: 8, max: 2304}` takes every plain item of that material the viewer holds (at most `max`, never more than 2304) and pays `price` per `amount` items, rounded down to two decimals, as one all-or-nothing transaction; nothing to sell, or a payout that rounds to zero, is refused.
+
+## Shops
+
+Write a short file in `plugins/VibeCore/shops/` instead of hand-writing buy and sell actions (needs `modules.menu: true`; `shops/example.yml` is a complete shop with two pages):
+
+```yaml
+schema-version: 1
+title: "<dark_green>Farm shop <gray>({page}/{pages})"
+rows: 6                          # 3 to 6, default 6
+open-command: [farmshop]         # same rules as menus
+permission: vibecore.shop.farm   # optional
+category: {name: "<green>Farm", icon: wheat, slot: 1}   # optional: list the shop in the hub
+confirm: false                   # true: a click opens the amount selector (per entry too)
+shift-multiplier: 4              # bundles bought by shift + left click
+sell-all-max: 2304               # most items one shift + right click sells
+filler: gray_stained_glass_pane  # border item, or none
+feedback:                        # optional; {amount}, {price} and {item} are filled in
+  buy-message: "<green>Thanks! {amount}x {item} for {price}."
+  buy-sound: entity.player.levelup   # or none
+entries:                         # file order is the display order
+  wheat:   {material: wheat,   amount: 16, buy: 24.0, sell: 8.0}
+  carrot:  {material: carrot,  amount: 16, buy: 30,   sell: 10}
+  diamond: {material: diamond, amount: 1,  buy: 500}      # no sell price: cannot be sold
+```
+
+- Prices are per `amount` items. A price must be positive, finite, have at most two decimals and not exceed 100,000,000; `amount` is 1 to 64 and at most the item's stack size. Entry keys: `material` (required), `amount`, `buy`, `sell` (at least one), `name`, `lore` (extra lines, up to 8), `permission` (hides the entry and denies the click) and `confirm`. Every problem is reported with file and path; an invalid shop keeps the previous menus in effect.
+- Each shop is compiled into an ordinary paginated menu `vibecore:shops/<file name>` (the file `shops/farm.yml` becomes `vibecore:shops/farm`; the amount selector of its entry `wheat` is `vibecore:shops/farm/wheat`). It has a border, previous/next buttons that grey out at the ends, a page counter, a close button, price and click lore with an affordable/"you have none" state, and, when the shop has a category, a back button to the hub.
+- Clicks: left buys one bundle, right sells one bundle, shift + left buys `shift-multiplier` bundles, shift + right sells every plain matching item up to `sell-all-max`. Purchases take the money first and then give the items (reverted when the inventory is full); sales take the exact plain items first and then pay. Named, enchanted or customised items are never taken. Without Vault and an economy plugin the shop still opens and buying and selling is refused with a clear message. The click legend and messages are localized (`shop.*` keys in `lang/`); `feedback` overrides the message and sound per shop.
+- With `confirm: true` (shop or entry) a click opens a four-row amount selector for that entry: `-64`, `-16`, `-1`, `+1`, `+16`, `+64` change the quantity (in bundles), the buy and sell buttons show the live total and run the transaction. Page position is not restored when you return to the shop.
+- **Hub:** shops with a `category` (`name`, `icon`, `slot` as sort order, `lore`) are listed in a paginated menu opened by `/vibecore shop`; shops the viewer may not open are hidden. The reserved file `shops/hub.yml` can set the hub's `title`, `permission` and `open-command` (for example `/shops`). The hub is `vibecore:shops/hub`.
+- `/vibecore shop export <shop>` writes the generated menus as normal YAML to `menus/<shop>.yml` (and `menus/<shop>/<entry>.yml` for amount selectors) so you can edit beyond the wizard. Existing files are never overwritten, files are written atomically, and the `open-command` is left out so the copy does not clash with the shop; remove or rename the shop file and run `/vibecore reload` to use the copy.
+- Not included yet: per-player daily purchase limits and stock.
 
 ## Cursor screens
 
@@ -236,6 +300,69 @@ Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi ge
 - `open-command: [shop, market]` (ad veya liste; küçük harf `a-z0-9_-`, en çok 32 karakter) `/shop` ve `/market` komutlarını `/vibecore menu open` ile aynı yetki denetimleriyle menüyü açan kısa komutlar olarak kaydeder. Yeniden yükleme ve durdurmada eklenir/kaldırılır, tamamlama yenilenir. Başka bir menünün, VibeCore'un (`vibecore`, `vc`) veya mevcut bir sunucu komutunun adı sorun olarak bildirilir, menüler eskisi gibi kalır; hiçbir şey ezilmez.
 - Menü komutundan sonra yazılan kelimeler başlık, ad, lore ve mesajlarda `{arg1}`–`{arg9}` ve `{args}` (hepsi) olarak kullanılır; en çok 9 kelime, her biri 64 karakter, kontrol, biçim ve `§` karakteri olmadan; düz metin olarak eklenir, yani MiniMessage etiketleri uygulanmaz, gösterilir. `/vibecore menu open <menü> <oyuncu> kelimeler...` içinde üçüncü kelime oyuncudur; kendin için `-` yaz. Argümanlar asla komutlara eklenmez: `{arg` içeren `emit: command` şablonları reddedilir, çünkü serbest metnin orada güvenli türlü bir biçimi yoktur.
 - `/vibecore reload` bütün menü ve değişken dosyalarını birlikte doğrular; hatalı dosya önceki menüleri etkin bırakır.
+
+### Sayfalar
+
+Bir menü sığandan fazla öğe gösterebilir. Bir slot bölgesi tanımla ve girdileri (slotsuz normal öğe tanımları; `material`, `name`, `lore`, `states`, `visible`, `actions` anahtarları aynıdır) altına yaz:
+
+```yaml
+rows: 4
+title: "<dark_gray>Bloklar <gray>({page}/{pages})"
+pages:
+  slots: "10-16,19-25"      # aralıklar ve sayılar; girdiler bu sırayla dolar
+  entries:
+    stone: {material: stone, name: "<white>Taş"}
+    dirt:  {material: dirt,  name: "<white>Toprak"}
+items:                      # sabit öğeler her sayfada görünür, bölge slotlarını kullanamaz
+  next:
+    slot: 35
+    material: arrow
+    states:
+      - when: {not: {page: has-next}}   # son sayfada grileşir
+        material: gray_dye
+    actions:
+      left: [{emit: {type: page, to: next}}]    # next, previous, first veya last
+```
+
+- `k` bölge slotu için `n`. sayfa `[n*k, (n+1)*k)` girdilerini gösterir; boş bölge tek sayfadır; menü başına en çok 1080 girdi. `{page}` ve `{pages}` (1'den başlar) başlık, ad, lore ve mesajlarda çalışır; sayfa değişince başlık yenilenir.
+- Sayfa sunucuda oyuncunun oturumunda tutulur. Tıklama, o slotta o sayfada gösterilen girdiyle eşleştirilir ve tıklama anında yeniden doğrulanır; sayfa değişimi aynı envanteri yerinde çizer. Son sayfada `next` (veya ilk sayfada `previous`) hiçbir şey yapmaz, hata göstermez.
+- `{page: has-next}` ve `{page: has-previous}` koşulları `states`, `visible` ve `if` içinde çalışır. Tam örnek: `menus/paged.yml`.
+- Miktar seçici için `emit: {type: quantity, add: 16}` (veya `set: 1`; menünün `max-quantity` değeriyle sınırlı, 1–64), `money-*` ve `item-*` etkilerinde miktarı oyuncunun miktarıyla çarpan `times: quantity` ve `{qty}`, `{price:N}`, `{cost:N}` (N × miktar), `{items:N}`, `{item:material}` yer tutucuları vardır. `{lang:shop.key|a|b}` hazır veya değiştirilmiş bir mesajı ekler (`{0}`–`{3}` yerine konur). Fiyatlar dile göre biçimlenir: İngilizce `1,234.50`, Türkçe `1.234,50`.
+- `emit: {type: sell-all, material: wheat, amount: 16, price: 8, max: 2304}` oyuncudaki o malzemenin bütün düz eşyalarını (en çok `max`, asla 2304'ten fazla değil) alır ve her `amount` eşya için `price` öder; ödeme iki ondalığa aşağı yuvarlanır, hepsi tek bir ya-hep-ya-hiç işlemdir. Satacak şey yoksa veya ödeme sıfıra yuvarlanıyorsa reddedilir.
+
+### Mağazalar
+
+Alış ve satış eylemlerini elle yazmak yerine `plugins/VibeCore/shops/` içine kısa bir dosya yaz (`modules.menu: true` gerekir; `shops/example.yml` iki sayfalı eksiksiz bir mağazadır):
+
+```yaml
+schema-version: 1
+title: "<dark_green>Çiftlik mağazası <gray>({page}/{pages})"
+rows: 6                          # 3–6, varsayılan 6
+open-command: [farmshop]         # menülerle aynı kurallar
+permission: vibecore.shop.farm   # isteğe bağlı
+category: {name: "<green>Çiftlik", icon: wheat, slot: 1}   # isteğe bağlı: mağazayı merkezde listeler
+confirm: false                   # true: tıklama miktar seçiciyi açar (girdi bazında da olur)
+shift-multiplier: 4              # shift + sol tıkla alınan paket sayısı
+sell-all-max: 2304               # shift + sağ tıkla satılan en çok eşya
+filler: gray_stained_glass_pane  # kenar öğesi veya none
+feedback:                        # isteğe bağlı; {amount}, {price}, {item} doldurulur
+  buy-message: "<green>Teşekkürler! {amount}x {item}, {price}."
+  buy-sound: entity.player.levelup   # veya none
+entries:                         # dosya sırası görüntü sırasıdır
+  wheat:   {material: wheat,   amount: 16, buy: 24.0, sell: 8.0}
+  carrot:  {material: carrot,  amount: 16, buy: 30,   sell: 10}
+  diamond: {material: diamond, amount: 1,  buy: 500}      # satış fiyatı yok: satılamaz
+```
+
+- Fiyatlar `amount` eşya içindir. Fiyat pozitif, sonlu, en çok iki ondalıklı ve en fazla 100.000.000 olmalıdır; `amount` 1–64 ve eşyanın yığın boyutunu aşmaz. Girdi anahtarları: `material` (zorunlu), `amount`, `buy`, `sell` (en az biri), `name`, `lore` (ek satırlar, en çok 8), `permission` (girdiyi gizler, tıklamayı reddeder) ve `confirm`. Her sorun dosya ve yolla bildirilir; geçersiz mağaza önceki menüleri etkin bırakır.
+- Her mağaza sıradan sayfalı bir menüye derlenir: `vibecore:shops/<dosya adı>` (`shops/farm.yml` dosyası `vibecore:shops/farm` olur; `wheat` girdisinin miktar seçicisi `vibecore:shops/farm/wheat`). Kenar, uçlarda grileşen önceki/sonraki düğmeleri, sayfa sayacı, kapat düğmesi, fiyat ve tıklama lore'u, karşılanabilir / "elinde yok" durumu ve kategori varsa merkeze dönüş düğmesi içerir.
+- Tıklamalar: sol bir paket alır, sağ bir paket satar, shift + sol `shift-multiplier` paket alır, shift + sağ `sell-all-max`'a kadar bütün düz eşleşen eşyaları satar. Alışta önce para alınır sonra eşya verilir (envanter doluysa geri alınır); satışta önce tam düz eşyalar alınır sonra ödeme yapılır. İsimli, büyülü veya özelleştirilmiş eşyalar asla alınmaz. Vault ve ekonomi eklentisi yoksa mağaza yine açılır, alış ve satış açık bir mesajla reddedilir. Tıklama özeti ve mesajlar yerelleştirilmiştir (`lang/` içinde `shop.*` anahtarları); `feedback` mesajı ve sesi mağaza bazında değiştirir.
+- `confirm: true` (mağaza veya girdi) ile tıklama o girdi için dört satırlık bir miktar seçici açar: `-64`, `-16`, `-1`, `+1`, `+16`, `+64` miktarı (paket olarak) değiştirir, alış ve satış düğmeleri anlık toplamı gösterir ve işlemi çalıştırır. Mağazaya dönünce sayfa konumu korunmaz.
+- **Merkez:** `category` (`name`, `icon`, sıralama için `slot`, `lore`) taşıyan mağazalar `/vibecore shop` ile açılan sayfalı bir menüde listelenir; görüntüleyenin açamayacağı mağazalar gizlenir. Ayrılmış `shops/hub.yml` dosyası merkezin `title`, `permission` ve `open-command` (ör. `/shops`) değerlerini belirler. Merkez `vibecore:shops/hub` menüsüdür.
+- `/vibecore shop export <mağaza>` üretilen menüleri normal YAML olarak `menus/<mağaza>.yml` (miktar seçiciler için `menus/<mağaza>/<girdi>.yml`) dosyalarına yazar; sihirbazın ötesinde düzenleyebilirsin. Var olan dosyalar asla ezilmez, dosyalar atomik yazılır ve kopya mağazayla çakışmasın diye `open-command` dışarıda bırakılır; kopyayı kullanmak için mağaza dosyasını kaldır veya yeniden adlandır ve `/vibecore reload` çalıştır.
+- Henüz yok: oyuncu başına günlük satın alma limiti ve stok.
+
+Komutlar: `/vibecore shop` (merkez), `/vibecore shop open <mağaza> [oyuncu]` (`vibecore.shop.open`, başka oyuncu için `vibecore.shop.open.others`), `/vibecore shop list` (`vibecore.shop.list`), `/vibecore shop export <mağaza>` (`vibecore.shop.export`); mağazanın kendi yetkisi her zaman görüntüleyen oyuncuya göre denetlenir.
 
 ### İmleç ekranları
 

@@ -34,10 +34,16 @@ public final class OpenCommandNames {
      * @param taken    whether the server already has a foreign command of that name
      */
     public static List<Problem> conflicts(Map<Identifier, List<String>> declared, Predicate<String> taken) {
+        return conflicts(declared, taken, id -> "menus/" + id.path() + ".yml");
+    }
+
+    /** Like {@link #conflicts(Map, Predicate)} with a custom file label per menu. */
+    public static List<Problem> conflicts(Map<Identifier, List<String>> declared, Predicate<String> taken,
+                                          java.util.function.Function<Identifier, String> labels) {
         List<Problem> problems = new ArrayList<>();
         Map<String, Identifier> owners = new HashMap<>();
         declared.entrySet().stream().sorted(Map.Entry.comparingByKey()).forEach(entry -> {
-            String label = "menus/" + entry.getKey().path() + ".yml";
+            String label = labels.apply(entry.getKey());
             for (String name : entry.getValue()) {
                 Identifier previous = owners.putIfAbsent(name, entry.getKey());
                 if (RESERVED.contains(name)) {

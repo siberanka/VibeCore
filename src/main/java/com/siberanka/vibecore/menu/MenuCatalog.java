@@ -7,6 +7,7 @@ import com.siberanka.vibecore.logic.Condition;
 import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.project.DefinitionFiles;
 import com.siberanka.vibecore.project.Identifier;
+import com.siberanka.vibecore.shop.ShopCatalog;
 import com.siberanka.vibecore.variable.VariableDefinition;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -18,6 +19,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.Predicate;
+import java.util.function.ToIntFunction;
 
 /**
  * Every menu of the data folder, validated together and against the declared
@@ -27,10 +29,15 @@ import java.util.function.Predicate;
  * <p>Menus live in {@code menus/}; the file {@code menus/shop/main.yml} becomes
  * {@code vibecore:shop/main}. Variables are declared in {@code variables.yml}.
  */
-public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
+public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog shopCatalog) {
 
     public MenuCatalog {
         menus = Map.copyOf(menus);
+        shopCatalog = shopCatalog == null ? ShopCatalog.empty() : shopCatalog;
+    }
+
+    public MenuCatalog(Map<Identifier, MenuDefinition> menus) {
+        this(menus, ShopCatalog.empty());
     }
 
     public Optional<MenuDefinition> menu(Identifier id) {
@@ -43,11 +50,18 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
         return load(dataFolder, materialExists, allowedCommands, variables, name -> false);
     }
 
+    public static Result<MenuCatalog> load(Path dataFolder, Predicate<String> materialExists,
+                                           Set<String> allowedCommands,
+                                           Map<Identifier, VariableDefinition> variables,
+                                           Predicate<String> commandTaken) {
+        return load(dataFolder, materialExists, key -> 64, allowedCommands, variables, commandTaken);
+    }
+
     /**
      * @param commandTaken whether the server already has a command of that name that is not a menu command
      */
     public static Result<MenuCatalog> load(Path dataFolder, Predicate<String> materialExists,
-                                           Set<String> allowedCommands,
+                                           ToIntFunction<String> maxStack, Set<String> allowedCommands,
                                            Map<Identifier, VariableDefinition> variables,
                                            Predicate<String> commandTaken) {
         List<Problem> problems = new ArrayList<>();
@@ -59,16 +73,35 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
                 menus.put(entry.getKey(), menu.orThrow());
             }
         }
+        ShopCatalog shops = ShopCatalog.load(dataFolder, materialExists, maxStack, problems);
+        for (var generated : shops.documents().entrySet()) {
+            Identifier owner = shops.owners().get(generated.getKey());
+            Result<MenuDefinition> menu = MenuParser.parse(generated.getKey(), generated.getValue(), materialExists);
+            problems.addAll(DefinitionFiles.label(ShopCatalog.FOLDER, owner, menu.problems()));
+            if (menus.containsKey(generated.getKey())) {
+                problems.add(new Problem(label(generated.getKey(), shops), "duplicate-id", "the menu id "
+                        + generated.getKey() + " is already used by a file in menus/"));
+            } else if (menu.isAccepted()) {
+                menus.put(generated.getKey(), menu.orThrow());
+            }
+        }
         for (MenuDefinition menu : menus.values()) {
-            checkReferences(menu, variables, menus.keySet(), materialExists, allowedCommands, problems);
+            checkReferences(label(menu.id(), shops), menu, variables, menus.keySet(), materialExists, allowedCommands,
+                    problems);
         }
         Map<Identifier, List<String>> declared = new TreeMap<>();
         menus.values().forEach(menu -> declared.put(menu.id(), menu.openCommands()));
-        problems.addAll(OpenCommandNames.conflicts(declared, commandTaken));
+        problems.addAll(OpenCommandNames.conflicts(declared, commandTaken, id -> label(id, shops)));
         if (!problems.isEmpty()) {
             return Result.rejected(problems);
         }
-        return Result.accepted(new MenuCatalog(menus));
+        return Result.accepted(new MenuCatalog(menus, shops));
+    }
+
+    /** File a menu came from: a shop file for generated menus, a menu file otherwise. */
+    private static String label(Identifier id, ShopCatalog shops) {
+        Identifier owner = shops.owners().get(id);
+        return owner != null ? ShopCatalog.FOLDER + "/" + owner.path() + ".yml" : "menus/" + id.path() + ".yml";
     }
 
     /** Identifiers and keys a menu refers to. */
@@ -79,21 +112,24 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
         }
     }
 
-    private static void checkReferences(MenuDefinition menu, Map<Identifier, VariableDefinition> variables,
+    private static void checkReferences(String label, MenuDefinition menu, Map<Identifier, VariableDefinition> variables,
                                         Set<Identifier> menus, Predicate<String> materialExists,
                                         Set<String> allowedCommands, List<Problem> problems) {
         Refs refs = new Refs();
         collect(menu.openCondition(), refs);
         collect(menu.onOpen(), refs);
         collect(menu.onClose(), refs);
-        for (MenuItem item : menu.items()) {
+        List<MenuItem> all = new ArrayList<>(menu.items());
+        if (menu.pages() != null) {
+            all.addAll(menu.pages().entries());
+        }
+        for (MenuItem item : all) {
             collect(item.visible(), refs);
             item.states().forEach(state -> collect(state.when(), refs));
             for (ClickChannel channel : EnumSet.allOf(ClickChannel.class)) {
                 collect(item.actionsFor(channel), refs);
             }
         }
-        String label = "menus/" + menu.id().path() + ".yml";
         checkReferences(label, refs, variables, menus, materialExists, allowedCommands, problems);
     }
 
@@ -160,7 +196,7 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus) {
                 case Action.Emit emit -> {
                     if (emit.type().equals("open")) {
                         Identifier.parse("menu", emit.arguments().get("menu")).map(refs.menus()::add);
-                    } else if (emit.type().startsWith("item-")) {
+                    } else if (emit.type().startsWith("item-") || emit.type().equals("sell-all")) {
                         refs.materials().add(emit.arguments().getOrDefault("material", ""));
                     } else if (emit.type().equals("input")) {
                         Identifier.parse("var", emit.arguments().get("var")).map(refs.inputs()::add);

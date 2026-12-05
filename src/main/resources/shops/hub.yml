@@ -1,0 +1,7 @@
+# Shop hub: /vibecore shop opens a menu listing every shop that has a category.
+# This reserved file only customises the hub; delete it to use the defaults.
+# open-command adds a short command, for example /vcshops.
+schema-version: 1
+# title: "<dark_green>Shops <gray>({page}/{pages})"
+# permission: vibecore.shop.hub
+open-command: [vcshops]

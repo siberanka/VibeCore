@@ -16,6 +16,7 @@ import com.siberanka.vibecore.logic.Outcome;
 import com.siberanka.vibecore.logic.SideEffects;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
+import com.siberanka.vibecore.shop.ShopDefinition;
 import com.siberanka.vibecore.variable.VariableContext;
 import com.siberanka.vibecore.variable.VariableStore;
 import com.siberanka.vibecore.variable.VariableValue;
@@ -62,6 +63,9 @@ import org.bukkit.scheduler.BukkitTask;
  */
 public final class MenuModule implements VibeModule, Listener {
 
+    private static final net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer TITLE_SERIALIZER =
+            net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.builder().character('\u00a7')
+                    .hexColors().useUnusualXRepeatedCharacterHexFormat().build();
     private static final long DEBOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
 
     private final ModuleContext context;
@@ -108,9 +112,14 @@ public final class MenuModule implements VibeModule, Listener {
         return material != null && !material.isLegacy() && material.isItem() && !material.isAir();
     }
 
+    private static int maxStack(String key) {
+        Material material = Material.matchMaterial(key);
+        return material == null ? 1 : Math.max(1, material.getMaxStackSize());
+    }
+
     private Result<MenuCatalog> loadCatalog() {
-        return MenuCatalog.load(plugin.getDataFolder().toPath(), MenuModule::isItem, allowedCommands.get(),
-                context.variables().definitions(), openCommands::foreign);
+        return MenuCatalog.load(plugin.getDataFolder().toPath(), MenuModule::isItem, MenuModule::maxStack,
+                allowedCommands.get(), context.variables().definitions(), openCommands::foreign);
     }
 
     @Override
@@ -208,6 +217,31 @@ public final class MenuModule implements VibeModule, Listener {
         return catalog.menu(id);
     }
 
+    /** Shops by id, from the {@code shops/} folder. */
+    public Collection<ShopDefinition> shops() {
+        return catalog.shopCatalog().shops().values();
+    }
+
+    public Optional<ShopDefinition> shop(Identifier id) {
+        return Optional.ofNullable(catalog.shopCatalog().shops().get(id));
+    }
+
+    /** The generated menu of a shop. */
+    public Optional<MenuDefinition> shopMenu(ShopDefinition shop) {
+        return catalog.menu(new Identifier(Identifier.DEFAULT_NAMESPACE, "shops/" + shop.id().path()));
+    }
+
+    /** The category hub, when at least one shop declares a category. */
+    public Optional<MenuDefinition> hubMenu() {
+        Identifier hub = catalog.shopCatalog().hub();
+        return hub == null ? Optional.empty() : catalog.menu(hub);
+    }
+
+    /** Hub id a shop's exported menu should link back to, or null. */
+    public Identifier backTarget(ShopDefinition shop) {
+        return catalog.shopCatalog().backTarget(shop);
+    }
+
     public boolean mayOpen(Player viewer, MenuDefinition menu) {
         return menu.permissionNode().map(viewer::hasPermission).orElse(true);
     }
@@ -265,17 +299,45 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
     private Component render(String template, Player viewer, MenuSession session, MenuArguments arguments) {
-        return context.text().render(MenuArguments.rewrite(template), viewer, context.world(viewer),
+        String expanded = MenuPlaceholders.expand(template, placeholders(viewer, session));
+        return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer),
                 session == null ? null : session.id(), arguments.resolver());
     }
 
-    private boolean test(Condition condition, VariableContext variables, MenuDefinition menu, Player viewer) {
+    private MenuPlaceholders.Context placeholders(Player viewer, MenuSession session) {
+        return new MenuPlaceholders.Context(session == null ? 1 : session.page() + 1,
+                session == null ? 1 : session.pageCount(), session == null ? 1 : session.quantity(),
+                messages.localeOf(viewer),
+                key -> {
+                    try {
+                        return messages.template(viewer, key);
+                    } catch (IllegalArgumentException unknown) {
+                        return null;
+                    }
+                },
+                MenuModule::itemName);
+    }
+
+    /** MiniMessage for the translated name of a material, falling back to its key. */
+    private static String itemName(String key) {
+        Material material = Material.matchMaterial(key);
+        return material == null ? key : "<lang:" + material.translationKey() + ">";
+    }
+
+    private Facts facts(MenuSession session, Player viewer) {
+        return new SessionFacts(session, context.world(viewer));
+    }
+
+    private boolean test(Condition condition, VariableContext variables, MenuSession session, Player viewer) {
         if (condition == null) {
             return true;
         }
-        Result<Boolean> result = engine().test(condition, variables, LogicEngine.Limits.DEFAULT, context.world(viewer));
+        Result<Boolean> result = engine().test(condition, variables, LogicEngine.Limits.DEFAULT, facts(session, viewer));
         if (!result.isAccepted()) {
-            logProblems("Condition in " + menu.id() + " could not be evaluated", result.problems());
+            // a shop without an economy is a normal state, not a defect to log on every redraw
+            if (!result.problems().getFirst().code().equals("economy-missing")) {
+                logProblems("Condition in " + session.menu().id() + " could not be evaluated", result.problems());
+            }
             return false;
         }
         return result.orThrow();
@@ -286,20 +348,45 @@ public final class MenuModule implements VibeModule, Listener {
         MenuDefinition menu = session.menu();
         session.getInventory().clear();
         for (MenuItem item : menu.items()) {
-            if (!test(item.visible(), variables, menu, viewer)) {
-                continue;
-            }
-            ItemLook look = item.base();
-            for (MenuItem.State state : item.states()) {
-                if (test(state.when(), variables, menu, viewer)) {
-                    look = state.look().over(item.base());
-                    break;
+            drawItem(session, viewer, variables, item, item.slots());
+        }
+        if (menu.pages() != null) {
+            for (int slot : menu.pages().slots()) {
+                MenuItem entry = menu.pages().entryAt(session.page(), slot);
+                if (entry != null) {
+                    drawItem(session, viewer, variables, entry, List.of(slot));
                 }
             }
-            ItemStack stack = build(look, viewer, session);
-            for (int slot : item.slots()) {
-                session.getInventory().setItem(slot, stack.clone());
+        }
+    }
+
+    private void drawItem(MenuSession session, Player viewer, VariableContext variables, MenuItem item,
+                          List<Integer> slots) {
+        if (!test(item.visible(), variables, session, viewer)) {
+            return;
+        }
+        ItemLook look = item.base();
+        for (MenuItem.State state : item.states()) {
+            if (test(state.when(), variables, session, viewer)) {
+                look = state.look().over(item.base());
+                break;
             }
+        }
+        ItemStack stack = build(look, viewer, session);
+        for (int slot : slots) {
+            session.getInventory().setItem(slot, stack.clone());
+        }
+    }
+
+    /**
+     * Re-renders the title of an open paginated menu, whose title may show the page number. Paper has
+     * no non-deprecated way to retitle an open inventory in 1.21.4.
+     */
+    @SuppressWarnings("deprecation")
+    private void refreshTitle(MenuSession session, Player viewer) {
+        if (session.menu().pages() != null && !session.isClosed()
+                && viewer.getOpenInventory().getTopInventory().getHolder(false) == session) {
+            viewer.getOpenInventory().setTitle(TITLE_SERIALIZER.serialize(render(session.menu().title(), viewer, session)));
         }
     }
 
@@ -379,7 +466,7 @@ public final class MenuModule implements VibeModule, Listener {
             return;
         }
         VariableContext variables = VariableContext.session(viewer.getUniqueId(), session.id());
-        if (!test(item.visible(), variables, session.menu(), viewer)
+        if (!test(item.visible(), variables, session, viewer)
                 || !session.tryBeginClick(System.nanoTime(), DEBOUNCE_NANOS)) {
             return;
         }
@@ -390,7 +477,12 @@ public final class MenuModule implements VibeModule, Listener {
                 return;
             }
             PlayerWorld world = context.world(viewer);
-            Outcome outcome = engine().run(item.actionsFor(channel), variables, LogicEngine.Limits.DEFAULT, world, world);
+            SideEffects scaled = effects -> {
+                Result<List<Action.Emit>> amounts = QuantityScaling.scale(effects, session.quantity());
+                return amounts.isAccepted() ? world.perform(amounts.orThrow()) : Result.rejected(amounts.problems());
+            };
+            Outcome outcome = engine().run(item.actionsFor(channel), variables, LogicEngine.Limits.DEFAULT,
+                    facts(session, viewer), scaled);
             if (outcome instanceof Outcome.Committed committed) {
                 perform(viewer, session, committed.effects(), true);
             } else {
@@ -493,6 +585,17 @@ public final class MenuModule implements VibeModule, Listener {
                                 }
                             }
                         }, 1);
+                    }
+                }
+                case "page" -> {
+                    if (navigation && session.turn(arguments.get("to"))) {
+                        refreshTitle(session, viewer);
+                    }
+                }
+                case "quantity" -> {
+                    if (navigation) {
+                        session.setQuantity(arguments.containsKey("set") ? Integer.parseInt(arguments.get("set"))
+                                : session.quantity() + Integer.parseInt(arguments.get("add")));
                     }
                 }
                 case "command" -> runCommand(viewer, session, arguments);

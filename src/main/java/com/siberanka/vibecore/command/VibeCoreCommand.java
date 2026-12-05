@@ -27,6 +27,7 @@ public final class VibeCoreCommand implements TabExecutor {
         DIAGNOSTICS("diagnostics", "vibecore.admin.diagnostics"),
         RELOAD("reload", "vibecore.admin.reload"),
         MENU("menu", "vibecore.menu.open"),
+        SHOP("shop", ShopCommand.OPEN),
         SCREEN("screen", ScreenCommand.OPEN),
         PACK("pack", "vibecore.pack.status"),
         HUD("hud", "vibecore.hud"),
@@ -59,6 +60,7 @@ public final class VibeCoreCommand implements TabExecutor {
     private final VibeCorePlugin plugin;
     private final Messages messages;
     private final MenuCommand menus;
+    private final ShopCommand shops;
     private final ScreenCommand screens;
     private final PackCommand packs;
     private final HudCommand huds;
@@ -69,6 +71,7 @@ public final class VibeCoreCommand implements TabExecutor {
         this.plugin = plugin;
         this.messages = messages;
         this.menus = new MenuCommand(plugin, messages);
+        this.shops = new ShopCommand(plugin, messages);
         this.screens = new ScreenCommand(plugin, messages);
         this.packs = new PackCommand(plugin, messages);
         this.huds = new HudCommand(plugin, messages);
@@ -94,6 +97,7 @@ public final class VibeCoreCommand implements TabExecutor {
             case DIAGNOSTICS -> diagnostics(sender);
             case RELOAD -> plugin.reload(sender);
             case MENU -> menus.execute(sender, Arrays.copyOfRange(args, 1, args.length));
+            case SHOP -> shops.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case SCREEN -> screens.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case PACK -> packs.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case HUD -> huds.hud(sender, Arrays.copyOfRange(args, 1, args.length));
@@ -146,6 +150,9 @@ public final class VibeCoreCommand implements TabExecutor {
         }
         if (args.length > 1 && args[0].equalsIgnoreCase("menu") && sender.hasPermission(Subcommand.MENU.permission)) {
             return menus.complete(sender, Arrays.copyOfRange(args, 1, args.length));
+        }
+        if (args.length > 1 && args[0].equalsIgnoreCase("shop") && sender.hasPermission(Subcommand.SHOP.permission)) {
+            return shops.complete(sender, Arrays.copyOfRange(args, 1, args.length));
         }
         if (args.length > 1 && args[0].equalsIgnoreCase("pack") && sender.hasPermission(Subcommand.PACK.permission)) {
             return packs.complete(sender, Arrays.copyOfRange(args, 1, args.length));

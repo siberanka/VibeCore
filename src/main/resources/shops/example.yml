@@ -1,0 +1,64 @@
+# Example shop: /vibecore shop open example (or /vc shop open example)
+# The file name is the shop name; the file shops/example.yml becomes the menu vibecore:shops/example.
+# A short entry list is all you need: layout, page buttons, prices, click legend and
+# safe buying/selling are generated. Prices are per "amount" items (one bundle).
+#   buy:  what the player pays          sell: what the player receives
+#   leave one out and that direction is not offered. Prices are positive, have at most
+#   two decimals and stay at or below 100000000. Needs Vault and an economy plugin;
+#   without one the shop still opens and buying or selling is refused with a message.
+# Clicks: left = buy one bundle, right = sell one bundle, shift + left = buy shift-multiplier
+# bundles, shift + right = sell every plain matching item (at most sell-all-max). Named,
+# enchanted or otherwise customised items are never taken.
+# Run /vibecore shop export example to turn this shop into editable menu files under menus/.
+schema-version: 1
+title: "<dark_green>Farm shop <gray>({page}/{pages})"
+rows: 4
+open-command: [vcfarmshop]
+# permission: vibecore.shop.farm      # optional: who may open the shop
+# confirm: true                       # optional: click opens an amount selector instead
+# shift-multiplier: 4
+# sell-all-max: 2304
+# filler: gray_stained_glass_pane     # or none
+# Optional text and sound overrides; {amount}, {price} and {item} are filled in.
+# feedback:
+#   buy-message: "<green>Thanks! You got {amount}x {item} for {price}."
+#   buy-sound: entity.player.levelup  # or none
+# Listing in the shop hub (/vibecore shop): name, icon item and ordering slot.
+category:
+  name: "<green>Farm"
+  icon: wheat
+  slot: 1
+  lore:
+    - "<gray>Crops, food and seeds."
+
+entries:
+  wheat: {material: wheat, amount: 16, buy: 24.0, sell: 8.0}
+  carrot: {material: carrot, amount: 16, buy: 30, sell: 10}
+  potato: {material: potato, amount: 16, buy: 28, sell: 9}
+  beetroot: {material: beetroot, amount: 16, buy: 26, sell: 8.5}
+  melon_slice: {material: melon_slice, amount: 16, buy: 20, sell: 6}
+  pumpkin: {material: pumpkin, amount: 8, buy: 32, sell: 10}
+  sugar_cane: {material: sugar_cane, amount: 16, buy: 22, sell: 7}
+  bamboo: {material: bamboo, amount: 16, buy: 18, sell: 5}
+  cocoa_beans: {material: cocoa_beans, amount: 16, buy: 36, sell: 12}
+  sweet_berries: {material: sweet_berries, amount: 16, buy: 34, sell: 11}
+  apple: {material: apple, amount: 8, buy: 40, sell: 12}
+  bread: {material: bread, amount: 8, buy: 30, sell: 9}
+  cooked_beef:
+    material: cooked_beef
+    amount: 16
+    buy: 64
+    sell: 20
+    lore: ["<gray>A hearty meal."]
+  cooked_porkchop: {material: cooked_porkchop, amount: 16, buy: 60, sell: 19}
+  golden_carrot: {material: golden_carrot, amount: 8, buy: 96, sell: 30}
+  honey_bottle: {material: honey_bottle, amount: 4, buy: 48, sell: 15}
+  hay_block: {material: hay_block, amount: 4, buy: 72, sell: 24}
+  bone_meal: {material: bone_meal, amount: 16, buy: 40}          # buy only
+  wheat_seeds: {material: wheat_seeds, amount: 32, buy: 12}      # buy only
+  diamond:
+    material: diamond
+    amount: 1
+    buy: 1500
+    sell: 400
+    confirm: true      # this entry opens the amount selector

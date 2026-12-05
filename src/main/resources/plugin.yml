@@ -50,6 +50,18 @@ permissions:
   vibecore.menu.list:
     description: Lists the loaded menus.
     default: op
+  vibecore.shop.open:
+    description: Opens shops and the shop hub for yourself; each shop may require its own permission as well.
+    default: true
+  vibecore.shop.open.others:
+    description: Opens shops for other players; the viewer must still be allowed to open the shop.
+    default: op
+  vibecore.shop.list:
+    description: Lists the loaded shops.
+    default: op
+  vibecore.shop.export:
+    description: Exports a generated shop as editable menu files.
+    default: op
   vibecore.pack.status:
     description: Shows the resource pack status.
     default: op
@@ -96,6 +108,10 @@ permissions:
       vibecore.menu.open.others: true
       vibecore.menu.close.others: true
       vibecore.menu.list: true
+      vibecore.shop.open: true
+      vibecore.shop.open.others: true
+      vibecore.shop.list: true
+      vibecore.shop.export: true
       vibecore.pack.status: true
       vibecore.pack.build: true
       vibecore.pack.send: true
