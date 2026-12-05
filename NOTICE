@@ -23,7 +23,11 @@ Third-party components keep their own licenses:
 - VaultAPI (LGPL-3.0) is used only to build the optional economy bridge; the Vault plugin provides it at
   runtime and it is not bundled.
 - PlaceholderAPI is optional and only looked up at run time when installed; it is neither a build
-  dependency nor bundled.
+  dependency of the plugin nor bundled.
+- The optional PlaceholderAPI expansion in extensions/placeholderapi is a separate work licensed under
+  GPL-3.0-or-later (see extensions/placeholderapi/LICENSE), because it extends PlaceholderAPI (GPL-3.0).
+  It is built and distributed as its own JAR, is not part of the plugin JAR and does not link against
+  VibeCore code.
 - JUnit Jupiter (EPL-2.0) and Apache Maven plugins (Apache-2.0) are used only to build and test.
 
 See docs/DEPENDENCIES.md for details.

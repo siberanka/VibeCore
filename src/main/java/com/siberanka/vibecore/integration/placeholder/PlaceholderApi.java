@@ -16,7 +16,7 @@ import org.bukkit.plugin.Plugin;
  */
 public final class PlaceholderApi {
 
-    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9_.:-]{1,64}");
+    private static final Pattern IDENTIFIER = Pattern.compile("[A-Za-z0-9_.:/-]{1,64}");
     private static final int MAX_RESULT = 256;
 
     private final Server server;

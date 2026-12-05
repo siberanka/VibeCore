@@ -8,6 +8,7 @@
 
 # Java build output and local tooling
 /target/
+**/target/
 /build/
 /.gradle/
 /.idea/

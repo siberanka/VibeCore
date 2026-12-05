@@ -20,6 +20,7 @@ import com.siberanka.vibecore.cursor.CursorModule;
 import com.siberanka.vibecore.hologram.HologramModule;
 import com.siberanka.vibecore.hud.HudModule;
 import com.siberanka.vibecore.integration.placeholder.PlaceholderApi;
+import com.siberanka.vibecore.integration.placeholder.PlaceholderValues;
 import com.siberanka.vibecore.menu.MenuModule;
 import com.siberanka.vibecore.pack.GlyphIndex;
 import com.siberanka.vibecore.pack.PackModule;
@@ -34,6 +35,7 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.logging.Level;
+import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.PluginCommand;
 import org.bukkit.entity.Player;
@@ -51,6 +53,7 @@ public final class VibeCorePlugin extends JavaPlugin {
     private TaskTracker tasks;
     private BoundedWorkers workers;
     private Diagnostics diagnostics;
+    private volatile PlaceholderValues placeholderValues;
     private Messages messages;
     private VariableService variables;
 
@@ -97,6 +100,9 @@ public final class VibeCorePlugin extends JavaPlugin {
         modules.register(new PackModule(this, tasks, workers, glyphs, messages,
                 () -> state.get().settings().packDelivery()));
         modules.apply(state.get().settings().enabledModules());
+        placeholderValues = new PlaceholderValues(
+                variables::store, glyphs,
+                () -> modules.running(ModuleId.BADGE, BadgeModule.class).map(BadgeModule::catalog));
         diagnostics = new Diagnostics(getPluginMeta().getVersion(), getServer(), state, modules, workers, tasks);
 
         PluginCommand command = Objects.requireNonNull(getCommand("vibecore"), "vibecore command missing");
@@ -107,6 +113,7 @@ public final class VibeCorePlugin extends JavaPlugin {
 
     @Override
     public void onDisable() {
+        placeholderValues = null;
         if (modules != null) {
             modules.stopAll();
         }
@@ -119,6 +126,23 @@ public final class VibeCorePlugin extends JavaPlugin {
         if (workers != null) {
             workers.close();
         }
+    }
+
+    /**
+     * Stable lookup used by the separately distributed PlaceholderAPI
+     * expansion (and any other plugin) to read {@code %vibecore_<params>%}
+     * values without linking against VibeCore. Safe to call from any thread.
+     *
+     * @param player the player to resolve for, or null for server-wide values only
+     * @param params the text after {@code vibecore_}, such as {@code var_example/clicks}
+     * @return the value, or null when the placeholder is unknown or VibeCore is not running
+     */
+    public String placeholder(OfflinePlayer player, String params) {
+        PlaceholderValues values = placeholderValues;
+        if (values == null) {
+            return null;
+        }
+        return values.resolve(player == null ? null : player.getUniqueId(), params).orElse(null);
     }
 
     /**
