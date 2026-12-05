@@ -21,6 +21,8 @@ public final class MenuSession implements InventoryHolder {
     private final Inventory inventory;
     private final Map<Integer, MenuItem> items;
     private final MenuArguments arguments;
+    private int page;
+    private int quantity = 1;
     private long lastClickNanos = Long.MIN_VALUE;
     private boolean busy;
     private boolean closed;
@@ -49,9 +51,50 @@ public final class MenuSession implements InventoryHolder {
         return menu;
     }
 
-    /** The item shown in a slot of this menu, if any. */
+    /** The item shown in a slot of this menu on the current page, if any. */
     MenuItem item(int slot) {
-        return items.get(slot);
+        MenuItem fixed = items.get(slot);
+        if (fixed != null || menu.pages() == null) {
+            return fixed;
+        }
+        return menu.pages().entryAt(page, slot);
+    }
+
+    /** Current page, 0-based. */
+    public int page() {
+        return page;
+    }
+
+    public int pageCount() {
+        return menu.pageCount();
+    }
+
+    public boolean hasNext() {
+        return page < pageCount() - 1;
+    }
+
+    public boolean hasPrevious() {
+        return page > 0;
+    }
+
+    /** Moves to a page by a navigation step; returns whether the page changed. */
+    boolean turn(String to) {
+        int target = MenuPages.target(page, pageCount(), to);
+        boolean changed = target != page;
+        page = target;
+        return changed;
+    }
+
+    /** Amount selector value, from 1 to the menu's {@code max-quantity}. */
+    public int quantity() {
+        return quantity;
+    }
+
+    boolean setQuantity(int value) {
+        int bounded = Math.max(1, Math.min(value, menu.maxQuantity()));
+        boolean changed = bounded != quantity;
+        quantity = bounded;
+        return changed;
     }
 
     @Override

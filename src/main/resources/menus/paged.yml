@@ -1,0 +1,62 @@
+# Example paginated menu: /vibecore menu open paged
+# "pages" declares a region of slots; "entries" flow into it in order, so one file
+# shows as many pages as it needs. Static "items" appear on every page and may not
+# use region slots. {page} and {pages} work in the title, names and lore.
+# Page effect:     emit: {type: page, to: next}      (next, previous, first or last)
+# Page condition:  when: {not: {page: has-next}}     (has-next or has-previous)
+schema-version: 1
+title: "<dark_gray>Paged example <gray>({page}/{pages})"
+rows: 4
+
+items:
+  previous:
+    slot: 27
+    material: arrow
+    name: "<yellow>Previous page"
+    states:
+      - when: {not: {page: has-previous}}
+        material: gray_dye
+        name: "<dark_gray>Previous page"
+    actions:
+      left:
+        - emit: {type: page, to: previous}
+      shift-left:
+        - emit: {type: page, to: first}
+  counter:
+    slot: 31
+    material: paper
+    name: "<gray>Page <white>{page}</white> of <white>{pages}</white>"
+  next:
+    slot: 35
+    material: arrow
+    name: "<yellow>Next page"
+    states:
+      - when: {not: {page: has-next}}
+        material: gray_dye
+        name: "<dark_gray>Next page"
+    actions:
+      left:
+        - emit: {type: page, to: next}
+      shift-left:
+        - emit: {type: page, to: last}
+
+pages:
+  slots: "10-16,19-25"
+  entries:
+    stone: {material: stone, name: "<white>Stone", actions: {left: [{emit: {type: message, text: "<gray>You picked stone."}}]}}
+    dirt: {material: dirt, name: "<white>Dirt", actions: {left: [{emit: {type: message, text: "<gray>You picked dirt."}}]}}
+    sand: {material: sand, name: "<white>Sand", actions: {left: [{emit: {type: message, text: "<gray>You picked sand."}}]}}
+    gravel: {material: gravel, name: "<white>Gravel", actions: {left: [{emit: {type: message, text: "<gray>You picked gravel."}}]}}
+    clay: {material: clay, name: "<white>Clay", actions: {left: [{emit: {type: message, text: "<gray>You picked clay."}}]}}
+    oak_log: {material: oak_log, name: "<white>Oak log", actions: {left: [{emit: {type: message, text: "<gray>You picked oak."}}]}}
+    birch_log: {material: birch_log, name: "<white>Birch log", actions: {left: [{emit: {type: message, text: "<gray>You picked birch."}}]}}
+    spruce_log: {material: spruce_log, name: "<white>Spruce log", actions: {left: [{emit: {type: message, text: "<gray>You picked spruce."}}]}}
+    coal: {material: coal, name: "<white>Coal", actions: {left: [{emit: {type: message, text: "<gray>You picked coal."}}]}}
+    iron_ingot: {material: iron_ingot, name: "<white>Iron", actions: {left: [{emit: {type: message, text: "<gray>You picked iron."}}]}}
+    gold_ingot: {material: gold_ingot, name: "<white>Gold", actions: {left: [{emit: {type: message, text: "<gray>You picked gold."}}]}}
+    copper_ingot: {material: copper_ingot, name: "<white>Copper", actions: {left: [{emit: {type: message, text: "<gray>You picked copper."}}]}}
+    lapis_lazuli: {material: lapis_lazuli, name: "<white>Lapis", actions: {left: [{emit: {type: message, text: "<gray>You picked lapis."}}]}}
+    redstone: {material: redstone, name: "<white>Redstone", actions: {left: [{emit: {type: message, text: "<gray>You picked redstone."}}]}}
+    quartz: {material: quartz, name: "<white>Quartz", actions: {left: [{emit: {type: message, text: "<gray>You picked quartz."}}]}}
+    emerald: {material: emerald, name: "<white>Emerald", actions: {left: [{emit: {type: message, text: "<gray>You picked emerald."}}]}}
+    diamond: {material: diamond, name: "<white>Diamond", actions: {left: [{emit: {type: message, text: "<gray>You picked diamond."}}]}}

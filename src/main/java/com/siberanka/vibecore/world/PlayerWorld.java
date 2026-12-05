@@ -144,26 +144,36 @@ public final class PlayerWorld implements Facts, SideEffects {
 
     @Override
     public Result<Undo> perform(List<Action.Emit> effects) {
-        TransactionPlan plan = TransactionPlan.of(effects);
-        if (plan.empty()) {
+        TransactionPlan requested = TransactionPlan.of(effects);
+        if (requested.empty()) {
             return Result.accepted(() -> {
             });
         }
         EconomyProvider provider = null;
-        if (plan.touchesMoney()) {
+        if (requested.touchesMoney()) {
             provider = economy().orElse(null);
             if (provider == null) {
                 logger.warning("A menu action needs money but no economy provider is active");
                 return unmet("menu.economy-missing", "", "");
             }
             BigDecimal balance = provider.balance(player);
-            if (balance.compareTo(plan.moneyTake()) < 0) {
+            if (balance.compareTo(requested.moneyTake()) < 0) {
                 return unmet("menu.not-enough-money",
-                        plan.moneyTake().subtract(balance).stripTrailingZeros().toPlainString(), "");
+                        requested.moneyTake().subtract(balance).stripTrailingZeros().toPlainString(), "");
             }
         }
         ItemStack[] before = storage();
         InventoryModel model = snapshot(before);
+        TransactionPlan plan;
+        if (requested.sales().isEmpty()) {
+            plan = requested;
+        } else {
+            Result<TransactionPlan> resolved = requested.resolveSales(model);
+            if (!resolved.isAccepted()) {
+                return unmet("menu.nothing-to-sell", "", resolved.problems().getFirst().detail());
+            }
+            plan = resolved.orThrow();
+        }
         Optional<TransactionPlan.Shortfall> shortfall = plan.applyTo(model);
         if (shortfall.isPresent()) {
             String material = shortfall.get().material();

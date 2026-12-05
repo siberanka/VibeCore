@@ -44,6 +44,11 @@ import java.util.regex.Pattern;
  *         material: barrier
  *     actions:
  *       left: [...]                    # left, right, shift-left, shift-right, middle
+ * pages:                               # optional paginated region
+ *   slots: "10-16,19-25"               # ranges and numbers, in flow order
+ *   entries:                           # items without a slot; page n shows entries [n*k, (n+1)*k)
+ *     stone: {material: stone}
+ * max-quantity: 64                     # optional bound of the session quantity (amount selectors)
  * </pre>
  */
 public final class MenuParser {
@@ -56,8 +61,11 @@ public final class MenuParser {
     private static final Pattern MATERIAL = Pattern.compile("[a-z0-9_]{1,64}");
     private static final Pattern PERMISSION = Pattern.compile("[a-z0-9_.-]{1,128}");
     private static final Set<String> ROOT_KEYS = Set.of(MigrationChain.VERSION_KEY, "title", "rows", "permission",
-            "open-condition", "on-open", "on-close", "items", "open-command");
+            "open-condition", "on-open", "on-close", "items", "open-command", "pages", "max-quantity");
+    private static final Set<String> PAGES_KEYS = Set.of("slots", "entries");
     private static final Set<String> ITEM_KEYS = Set.of("slot", "slots", "material", "amount", "name", "lore", "glow",
+            "model", "custom-model-data", "head", "visible", "states", "actions");
+    private static final Set<String> ENTRY_KEYS = Set.of("material", "amount", "name", "lore", "glow",
             "model", "custom-model-data", "head", "visible", "states", "actions");
     private static final Set<String> STATE_KEYS = Set.of("when", "material", "amount", "name", "lore", "glow",
             "model", "custom-model-data", "head");
@@ -92,6 +100,7 @@ public final class MenuParser {
         root.rejectUnknownKeys(ROOT_KEYS);
         String title = root.text("title", "", MAX_TEXT);
         int rows = root.integer("rows", 3, 1, 6);
+        int maxQuantity = root.integer("max-quantity", MenuDefinition.MAX_QUANTITY, 1, MenuDefinition.MAX_QUANTITY);
         String permission = root.text("permission", MAX_TEXT).orElse(null);
         if (permission != null && !PERMISSION.matcher(permission).matches()) {
             root.report("permission", "format", "permission must match [a-z0-9_.-]{1,128}");
@@ -102,7 +111,64 @@ public final class MenuParser {
         List<Action> onOpen = chain("on-open", document.get("on-open"));
         List<Action> onClose = chain("on-close", document.get("on-close"));
         List<MenuItem> items = items(document.get("items"), rows * 9);
-        return new MenuDefinition(id, title, rows, permission, openCondition, onOpen, onClose, items, openCommands);
+        MenuPages pages = pages(document.get("pages"), rows * 9, items);
+        return new MenuDefinition(id, title, rows, permission, openCondition, onOpen, onClose, items, openCommands,
+                pages, maxQuantity);
+    }
+
+    /**
+     * Reads the paginated region. Entries are items without a slot; they flow
+     * into the region slots in file order. The region may not overlap static items.
+     */
+    private MenuPages pages(Object raw, int size, List<MenuItem> staticItems) {
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof Map<?, ?> rawSection)) {
+            problems.add(new Problem("pages", "type", "expected a section with slots and entries"));
+            return null;
+        }
+        Map<String, Object> section = copy(rawSection);
+        MapReader reader = MapReader.root(section);
+        reader.rejectUnknownKeys(PAGES_KEYS);
+        prefix("pages", reader.problems());
+        List<Integer> slots = section.get("slots") == null ? List.of()
+                : SlotRanges.parse("pages.slots", section.get("slots"), size, problems);
+        if (section.get("slots") == null) {
+            problems.add(new Problem("pages.slots", "missing", "pages need the slots entries flow into"));
+        }
+        for (MenuItem item : staticItems) {
+            for (int slot : item.slots()) {
+                if (slots.contains(slot)) {
+                    problems.add(new Problem("items." + item.key(), "slot-conflict",
+                            "slot " + slot + " is part of the pages region"));
+                }
+            }
+        }
+        List<MenuItem> entries = new ArrayList<>();
+        Object rawEntries = section.get("entries");
+        if (rawEntries == null) {
+            rawEntries = Map.of();
+        }
+        if (!(rawEntries instanceof Map<?, ?> entrySection)) {
+            problems.add(new Problem("pages.entries", "type", "expected a section of entries"));
+        } else if (entrySection.size() > MenuPages.MAX_ENTRIES) {
+            problems.add(new Problem("pages.entries", "size-limit", "more than " + MenuPages.MAX_ENTRIES + " entries"));
+        } else {
+            for (Map.Entry<?, ?> entry : entrySection.entrySet()) {
+                String key = String.valueOf(entry.getKey());
+                String path = "pages.entries." + key;
+                if (!key.matches("[a-z0-9_-]{1,32}")) {
+                    problems.add(new Problem(path, "format", "entry keys must match [a-z0-9_-]{1,32}"));
+                    continue;
+                }
+                MenuItem item = item(key, path, entry.getValue(), size, false);
+                if (item != null) {
+                    entries.add(item);
+                }
+            }
+        }
+        return slots.isEmpty() ? null : new MenuPages(slots, entries);
     }
 
     /** Reads {@code open-command} as one name or a list of names. */
@@ -168,7 +234,7 @@ public final class MenuParser {
                 problems.add(new Problem(path, "format", "item keys must match [a-z0-9_-]{1,32}"));
                 continue;
             }
-            MenuItem item = item(key, path, entry.getValue(), size);
+            MenuItem item = item(key, path, entry.getValue(), size, true);
             if (item == null) {
                 continue;
             }
@@ -183,21 +249,21 @@ public final class MenuParser {
         return items;
     }
 
-    private MenuItem item(String key, String path, Object raw, int size) {
+    private MenuItem item(String key, String path, Object raw, int size, boolean slotted) {
         if (!(raw instanceof Map<?, ?> rawSection)) {
             problems.add(new Problem(path, "type", "expected an item section"));
             return null;
         }
         Map<String, Object> section = copy(rawSection);
         MapReader reader = MapReader.root(section);
-        reader.rejectUnknownKeys(ITEM_KEYS);
+        reader.rejectUnknownKeys(slotted ? ITEM_KEYS : ENTRY_KEYS);
         prefix(path, reader.problems());
-        List<Integer> slots = slots(path, section, size);
+        List<Integer> slots = slotted ? slots(path, section, size) : List.of();
         ItemLook base = look(path, section, true);
         Condition visible = optionalCondition(path + ".visible", section.get("visible"));
         List<MenuItem.State> states = states(path + ".states", section.get("states"));
         Map<ClickChannel, List<Action>> actions = actions(path + ".actions", section.get("actions"));
-        if (slots.isEmpty() || base == null) {
+        if ((slotted && slots.isEmpty()) || base == null) {
             return null;
         }
         return new MenuItem(key, slots, base, visible, states, actions);

@@ -373,6 +373,13 @@ public final class LogicParser {
                 Map<String, String> item = item(at, body);
                 return item != null ? new Condition.Fact("item", item) : null;
             }
+            case "page" -> {
+                if (!(body instanceof String kind) || !(kind.equals("has-next") || kind.equals("has-previous"))) {
+                    problems.add(new Problem(at, "format", "expected has-next or has-previous"));
+                    return null;
+                }
+                return new Condition.Fact("page", Map.of("is", kind));
+            }
             case "has-permission" -> {
                 if (!(body instanceof String node) || !node.matches("[a-z0-9_.-]{1,128}")) {
                     problems.add(new Problem(at, "format", "expected a permission node"));

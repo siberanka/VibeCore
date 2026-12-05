@@ -22,6 +22,10 @@ import java.util.Set;
  * emit: {type: money-give, amount: 10}
  * emit: {type: item-take, material: diamond, amount: 3}   # plain items only
  * emit: {type: item-give, material: diamond, amount: 3}
+ * emit: {type: page, to: next}                 # next, previous, first or last
+ * emit: {type: quantity, add: 16}              # or set: 1; bounded by the menu's max-quantity
+ * emit: {type: money-take, amount: 10, times: quantity}   # amount times the session quantity
+ * emit: {type: sell-all, material: wheat, amount: 16, price: 8, max: 2304}   # sells every plain item up to max
  * emit: {type: command, as: console, run: "give <player> diamond 1"}   # see CommandTemplate
  * emit: {type: input, var: nick, prompt: "<yellow>Type a name", timeout: 30}   # chat input, then reopen
  * </pre>
@@ -34,15 +38,23 @@ public final class MenuEffect {
             Map.entry("open", Set.of("menu")),
             Map.entry("close", Set.of()),
             Map.entry("refresh", Set.of()),
-            Map.entry("money-take", Set.of("amount")),
-            Map.entry("money-give", Set.of("amount")),
-            Map.entry("item-take", Set.of("material", "amount")),
-            Map.entry("item-give", Set.of("material", "amount")),
+            Map.entry("money-take", Set.of("amount", "times")),
+            Map.entry("money-give", Set.of("amount", "times")),
+            Map.entry("item-take", Set.of("material", "amount", "times")),
+            Map.entry("item-give", Set.of("material", "amount", "times")),
+            Map.entry("sell-all", Set.of("material", "amount", "price", "max")),
+            Map.entry("page", Set.of("to")),
+            Map.entry("quantity", Set.of("add", "set")),
             Map.entry("command", Set.of("as", "run")),
             Map.entry("input", Set.of("var", "prompt", "timeout")));
 
     /** Effects performed together with the variable changes, all or none. */
-    public static final Set<String> TRANSACTIONAL = Set.of("money-take", "money-give", "item-take", "item-give");
+    public static final Set<String> TRANSACTIONAL = Set.of("money-take", "money-give", "item-take", "item-give",
+            "sell-all");
+
+    /** Largest amount of one material a single effect or sale may move. */
+    public static final int MAX_ITEMS = 2304;
+    public static final Set<String> PAGE_TARGETS = Set.of("next", "previous", "first", "last");
 
     private MenuEffect() {
     }
@@ -85,7 +97,7 @@ public final class MenuEffect {
         Set<String> allowed = ARGUMENTS.get(emit.type());
         if (allowed == null) {
             problems.add(new Problem(path + ".type", "unknown-effect", "use message, sound, open, close, refresh,"
-                    + " money-take, money-give, item-take, item-give, command or input"));
+                    + " page, quantity, money-take, money-give, item-take, item-give, sell-all, command or input"));
             return;
         }
         for (String name : emit.arguments().keySet()) {
@@ -123,13 +135,58 @@ public final class MenuEffect {
                 }
                 problems.addAll(CommandTemplate.parse(path + ".run", arguments.get("run")).problems());
             }
+            case "page" -> {
+                if (!PAGE_TARGETS.contains(arguments.getOrDefault("to", ""))) {
+                    problems.add(new Problem(path + ".to", "format", "use next, previous, first or last"));
+                }
+            }
+            case "quantity" -> {
+                boolean add = arguments.containsKey("add");
+                boolean set = arguments.containsKey("set");
+                if (add == set) {
+                    problems.add(new Problem(path, "quantity", "set exactly one of add or set"));
+                } else {
+                    String value = arguments.get(add ? "add" : "set");
+                    if (!value.matches("-?[0-9]{1,3}")) {
+                        problems.add(new Problem(path + (add ? ".add" : ".set"), "type", "expected a whole number"));
+                    } else {
+                        range(path + (add ? ".add" : ".set"), value, add ? -64 : 1, 64, problems);
+                    }
+                }
+            }
+            case "sell-all" -> {
+                if (!arguments.getOrDefault("material", "").matches("[a-z0-9_]{1,64}")) {
+                    problems.add(new Problem(path + ".material", "format", "expected a lower-case material key"));
+                }
+                if (!arguments.getOrDefault("amount", "").matches("[0-9]{1,2}")) {
+                    problems.add(new Problem(path + ".amount", "type", "expected the bundle size, a whole number"));
+                } else {
+                    range(path + ".amount", arguments.get("amount"), 1, 64, problems);
+                }
+                if (LogicParser.parseMoney(arguments.get("price")) == null) {
+                    problems.add(new Problem(path + ".price", "range",
+                            "expected a positive price with at most two decimals"));
+                }
+                String max = arguments.getOrDefault("max", Integer.toString(MAX_ITEMS));
+                if (!max.matches("[0-9]{1,4}")) {
+                    problems.add(new Problem(path + ".max", "type", "expected a whole number"));
+                } else {
+                    range(path + ".max", max, 1, MAX_ITEMS, problems);
+                }
+            }
             case "money-take", "money-give" -> {
+                if (arguments.containsKey("times") && !arguments.get("times").equals("quantity")) {
+                    problems.add(new Problem(path + ".times", "format", "only 'quantity' is allowed"));
+                }
                 if (LogicParser.parseMoney(arguments.get("amount")) == null) {
                     problems.add(new Problem(path + ".amount", "range",
                             "expected a positive amount with at most two decimals"));
                 }
             }
             case "item-take", "item-give" -> {
+                if (arguments.containsKey("times") && !arguments.get("times").equals("quantity")) {
+                    problems.add(new Problem(path + ".times", "format", "only 'quantity' is allowed"));
+                }
                 if (!arguments.getOrDefault("material", "").matches("[a-z0-9_]{1,64}")) {
                     problems.add(new Problem(path + ".material", "format", "expected a lower-case material key"));
                 }
