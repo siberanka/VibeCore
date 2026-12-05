@@ -50,11 +50,14 @@ public final class PlayerWorld implements Facts, SideEffects {
     private final Logger logger;
     private final Path ledger;
 
-    public PlayerWorld(Player player, Messages messages, Logger logger, Path ledger) {
+    private final Facts adminFacts;
+
+    public PlayerWorld(Player player, Messages messages, Logger logger, Path ledger, Facts adminFacts) {
         this.player = player;
         this.messages = messages;
         this.logger = logger;
         this.ledger = ledger;
+        this.adminFacts = adminFacts;
     }
 
     private Optional<EconomyProvider> economy() {
@@ -71,7 +74,7 @@ public final class PlayerWorld implements Facts, SideEffects {
             case "item" -> Result.accepted(snapshot(storage()).count(fact.arguments().get("material"))
                     >= Integer.parseInt(fact.arguments().get("amount")));
             case "permission" -> Result.accepted(player.hasPermission(fact.arguments().get("node")));
-            default -> Facts.NONE.test(fact);
+            default -> adminFacts.test(fact);
         };
     }
 

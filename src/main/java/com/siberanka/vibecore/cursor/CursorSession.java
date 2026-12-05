@@ -54,6 +54,7 @@ final class CursorSession {
     private final PlayerWorld world;
     private final VariableContext variables;
     private final VariableStore store;
+    private final List<Entry> panelEntries;
     private final List<TextDisplay> entities = new ArrayList<>();
     private final Map<String, Label> labels = new HashMap<>();
     private final Map<String, Label> tracks = new HashMap<>();
@@ -77,6 +78,16 @@ final class CursorSession {
         world = context.world(viewer);
         variables = VariableContext.session(viewer.getUniqueId(), id);
         store = context.variables().store();
+        panelEntries = screen.elements().stream().anyMatch(CursorSession::usesPanelCatalog)
+                ? context.panel().catalog(viewer) : List.of();
+    }
+
+    private static boolean usesPanelCatalog(Element element) {
+        return switch (element.widget()) {
+            case ScrollList list -> list.panelCatalog();
+            case Modal modal -> modal.elements().stream().anyMatch(CursorSession::usesPanelCatalog);
+            default -> false;
+        };
     }
 
     Player viewer() {
@@ -273,11 +284,14 @@ final class CursorSession {
         }
     }
 
-    private static List<Entry> visibleEntries(ScrollList list, Predicate<Condition> test) {
-        return list.entries().stream().filter(entry -> test.test(entry.visible())).toList();
+    private List<Entry> visibleEntries(ScrollList list, Predicate<Condition> test) {
+        var entries = list.panelCatalog() && viewer.hasPermission("vibecore.admin.panel")
+                ? java.util.stream.Stream.concat(list.entries().stream(), panelEntries.stream())
+                : list.entries().stream();
+        return entries.filter(entry -> test.test(entry.visible())).toList();
     }
 
-    private static List<Entry> viewport(ScrollList list, ListView view, Predicate<Condition> test) {
+    private List<Entry> viewport(ScrollList list, ListView view, Predicate<Condition> test) {
         return WidgetMath.viewport(visibleEntries(list, test), view.offset, list.rowsVisible());
     }
 
@@ -330,7 +344,8 @@ final class CursorSession {
         return switch (widget) {
             case Button button -> render(focused ? button.hoverText() : button.text());
             case Toggle toggle -> {
-                boolean on = value(new Operand.Variable(toggle.variable()))
+                boolean on = toggle.state() != null ? world.test(toggle.state()).orThrow()
+                        : value(new Operand.Variable(toggle.variable()))
                         .filter(VariableValue.BooleanValue.class::isInstance)
                         .map(VariableValue.BooleanValue.class::cast).map(VariableValue.BooleanValue::value).orElse(false);
                 yield render(on ? (focused ? toggle.hoverOn() : toggle.textOn())

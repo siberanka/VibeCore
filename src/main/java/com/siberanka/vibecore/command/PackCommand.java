@@ -14,7 +14,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
 /** {@code /vibecore pack build} and {@code status}. */
-final class PackCommand {
+public final class PackCommand {
 
     static final String STATUS = "vibecore.pack.status";
     static final String BUILD = "vibecore.pack.build";
@@ -25,12 +25,12 @@ final class PackCommand {
     private final VibeCorePlugin plugin;
     private final Messages messages;
 
-    PackCommand(VibeCorePlugin plugin, Messages messages) {
+    public PackCommand(VibeCorePlugin plugin, Messages messages) {
         this.plugin = plugin;
         this.messages = messages;
     }
 
-    void execute(CommandSender sender, String[] args) {
+    public void execute(CommandSender sender, String[] args) {
         Optional<PackModule> module = plugin.modules().running(ModuleId.PACK, PackModule.class);
         if (module.isEmpty()) {
             messages.send(sender, "pack.disabled");

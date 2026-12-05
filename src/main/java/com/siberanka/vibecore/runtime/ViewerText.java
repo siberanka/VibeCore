@@ -1,5 +1,7 @@
 package com.siberanka.vibecore.runtime;
 
+import com.siberanka.vibecore.admin.PanelTags;
+import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.integration.placeholder.PlaceholderApi;
 import com.siberanka.vibecore.pack.GlyphIndex;
@@ -29,11 +31,13 @@ public final class ViewerText {
     private final VariableService variables;
     private final GlyphIndex glyphs;
     private final PlaceholderApi placeholders;
+    private final AdminPanel panel;
 
-    public ViewerText(VariableService variables, GlyphIndex glyphs, PlaceholderApi placeholders) {
+    public ViewerText(VariableService variables, GlyphIndex glyphs, PlaceholderApi placeholders, AdminPanel panel) {
         this.variables = variables;
         this.glyphs = glyphs;
         this.placeholders = placeholders;
+        this.panel = panel;
     }
 
     private static String joined(ArgumentQueue arguments) {
@@ -72,6 +76,7 @@ public final class ViewerText {
         TagResolver glyph = TagResolver.resolver("glyph", (arguments, ignored) -> Tag.selfClosingInserting(
                 glyphs.component(joined(arguments)).orElse(Component.empty())));
         return miniMessage.deserialize(template, variable, data, papi, glyph,
-                Placeholder.unparsed("player", viewer.getName()), extra);
+                Placeholder.unparsed("player", viewer.getName()),
+                PanelTags.render(panel, viewer), extra);
     }
 }

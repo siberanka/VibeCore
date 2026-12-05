@@ -545,7 +545,7 @@ public final class MenuModule implements VibeModule, Listener {
                 PlayerWorld world = context.world(viewer);
                 outcome = engine().run(onClose, variables, LogicEngine.Limits.DEFAULT, world, world);
             } else {
-                outcome = engine().run(onClose, variables, LogicEngine.Limits.DEFAULT, Facts.NONE, effects ->
+                outcome = engine().run(onClose, variables, LogicEngine.Limits.DEFAULT, context.panel()::fact, effects ->
                         TransactionPlan.of(effects).empty() ? SideEffects.NONE.perform(effects)
                                 : Result.rejected("on-close", "viewer-offline", "money and items need the viewer"));
             }
@@ -574,6 +574,7 @@ public final class MenuModule implements VibeModule, Listener {
         for (Action.Emit effect : effects) {
             Map<String, String> arguments = effect.arguments();
             switch (effect.type()) {
+                case "admin" -> context.panel().effect(viewer, arguments);
                 case "message" -> viewer.sendMessage(render(arguments.get("text"), viewer, session));
                 case "sound" -> viewer.playSound(viewer.getLocation(), arguments.get("sound"),
                         MenuEffect.number(arguments.get("volume"), 1f), MenuEffect.number(arguments.get("pitch"), 1f));
@@ -639,6 +640,9 @@ public final class MenuModule implements VibeModule, Listener {
             return;
         }
         if ("console".equals(arguments.get("as"))) {
+            if (context.panel().runAsViewer(template.root(), viewer, line.orThrow())) {
+                return;
+            }
             plugin.getLogger().info("Menu " + menu.id() + " runs console command for " + viewer.getName() + ": "
                     + line.orThrow());
             plugin.getServer().dispatchCommand(plugin.getServer().getConsoleSender(), line.orThrow());

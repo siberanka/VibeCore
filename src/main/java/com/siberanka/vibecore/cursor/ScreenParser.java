@@ -1,5 +1,6 @@
 package com.siberanka.vibecore.cursor;
 
+import com.siberanka.vibecore.admin.PanelTags;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
@@ -37,14 +38,15 @@ public final class ScreenParser {
     private static final int MAX_CONTENT_DISPLAYS = 126;
     private static final int MAX_ENTRIES = 200;
     private static final int MAX_ROWS = 10;
-    private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command");
+    private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command", "admin");
     private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height");
     private static final Map<String, Set<String>> FIELDS = Map.of(
             "button", Set.of("text", "hover-text", "click"),
-            "toggle", Set.of("var", "text-on", "text-off", "hover-text-on", "hover-text-off", "on-change"),
+            "toggle", Set.of("var", "module", "setting", "text-on", "text-off",
+                    "hover-text-on", "hover-text-off", "on-change"),
             "slider", Set.of("var", "min", "max", "step", "text", "hover-text", "on-change"),
             "progress", Set.of("value", "min", "max", "text"),
-            "list", Set.of("rows-visible", "row-height", "entries"),
+            "list", Set.of("rows-visible", "row-height", "entries", "source"),
             "modal", Set.of("dismiss-outside", "elements"));
 
     record References(Map<Identifier, VariableDefinition> variables, Set<Identifier> menus,
@@ -97,6 +99,9 @@ public final class ScreenParser {
             }
         }
         String hint = reader.text("sneak-hint", null, 512);
+        if (hint != null) {
+            PanelTags.validate(reader.path("sneak-hint"), hint, problems);
+        }
         var elements = elements("elements", document.get("elements"), null);
         if (elementCount > MAX_ELEMENTS) {
             reader.report("elements", "size-limit", "at most " + MAX_ELEMENTS + " elements including modal children");
@@ -148,6 +153,7 @@ public final class ScreenParser {
             }
         }
         reader.rejectUnknownKeys(allowed);
+        validateTags(path, fields);
         String key = key(reader, fields);
         types.putIfAbsent(key, type);
         double x = number(reader, fields, "x", 0, 1);
@@ -161,11 +167,13 @@ public final class ScreenParser {
         Bounds bounds = parent == null ? local : local.within(parent);
         Widget widget = switch (type) {
             case "toggle" -> {
-                Identifier var = variable(reader, fields, VariableType.BOOLEAN);
+                Condition.Fact state = toggleState(reader, fields);
+                Identifier var = fields.containsKey("module") || fields.containsKey("setting")
+                        ? null : variable(reader, fields, VariableType.BOOLEAN);
                 String on = text(reader, fields, "text-on");
                 String off = text(reader, fields, "text-off");
                 yield new Toggle(var, on, off, reader.text("hover-text-on", on, 512),
-                        reader.text("hover-text-off", off, 512), actions(reader, fields, "on-change"));
+                        reader.text("hover-text-off", off, 512), actions(reader, fields, "on-change"), state);
             }
             case "slider" -> {
                 Identifier var = variable(reader, fields, VariableType.NUMBER);
@@ -214,7 +222,13 @@ public final class ScreenParser {
         }
         displays += rows;
         String path = reader.path("entries");
-        List<?> sections = sections(path, fields.get("entries"));
+        String source = reader.text("source", "", 32);
+        boolean panelCatalog = source.equals("panel-catalog");
+        if (fields.containsKey("source") && !panelCatalog) {
+            reader.report("source", "unknown-value", "expected panel-catalog");
+        }
+        List<?> sections = panelCatalog && !fields.containsKey("entries")
+                ? List.of() : sections(path, fields.get("entries"));
         if (sections.size() > MAX_ENTRIES) {
             reader.report("entries", "size-limit", "at most " + MAX_ENTRIES + " entries are allowed");
         }
@@ -223,6 +237,7 @@ public final class ScreenParser {
             String at = path + "[" + i + "]";
             if (sections.get(i) instanceof Map<?, ?> entry) {
                 MapReader child = section(at, entry);
+                validateTags(at, entry);
                 child.rejectUnknownKeys(Set.of("key", "text", "hover-text", "visible", "enabled", "click"));
                 entries.add(new Entry(key(child, entry), button(child, entry),
                         condition(child.path("visible"), entry.get("visible")),
@@ -232,7 +247,29 @@ public final class ScreenParser {
                 problems.add(new Problem(at, "type", "expected a list entry section"));
             }
         }
-        return new ScrollList(rows, Math.min(rowHeight / local.height(), 1.0 / rows) * bounds.height(), entries);
+        double fittedRowHeight = Math.min(rowHeight / local.height(), 1.0 / rows) * bounds.height();
+        return new ScrollList(rows, fittedRowHeight, entries, panelCatalog);
+    }
+
+    private Condition.Fact toggleState(MapReader reader, Map<?, ?> fields) {
+        String name = fields.containsKey("module") ? "module" : "setting";
+        if (!fields.containsKey(name)) {
+            return null;
+        }
+        if (fields.containsKey("var") || fields.containsKey("module") && fields.containsKey("setting")) {
+            reader.report(name, "exclusive", "use one of var, module or setting");
+        }
+        Condition state = condition(reader.path(name), Map.of(name, reader.text(name, "", 64)));
+        return state instanceof Condition.Fact fact ? fact : null;
+    }
+
+    private void validateTags(String path, Map<?, ?> fields) {
+        fields.forEach((key, value) -> {
+            if (key instanceof String name && (name.startsWith("text") || name.startsWith("hover-text"))
+                    && value instanceof String text) {
+                PanelTags.validate(path + "." + name, text, problems);
+            }
+        });
     }
 
     private List<?> sections(String path, Object raw) {

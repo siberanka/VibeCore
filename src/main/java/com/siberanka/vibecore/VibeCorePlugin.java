@@ -1,5 +1,6 @@
 package com.siberanka.vibecore;
 
+import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.badge.BadgeModule;
 import com.siberanka.vibecore.command.VibeCoreCommand;
 import com.siberanka.vibecore.core.config.ActiveState;
@@ -34,6 +35,8 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.command.CommandSender;
@@ -56,13 +59,15 @@ public final class VibeCorePlugin extends JavaPlugin {
     private volatile PlaceholderValues placeholderValues;
     private Messages messages;
     private VariableService variables;
+    private AdminPanel panel;
 
     @Override
     public void onEnable() {
         saveDefaultConfig();
         for (String resource : List.of("variables.yml", "menus/example.yml", "menus/paged.yml",
                 "shops/example.yml", "shops/hub.yml", "huds/example.yml", "popups/example.yml",
-                "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml", "screens/example.yml")) {
+                "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml", "screens/example.yml",
+                "screens/admin.yml")) {
             if (!new File(getDataFolder(), resource).exists()) {
                 saveResource(resource, false);
             }
@@ -90,8 +95,9 @@ public final class VibeCorePlugin extends JavaPlugin {
         variables = new VariableService(this, tasks, workers);
         startVariables();
         GlyphIndex glyphs = new GlyphIndex();
-        ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()));
-        ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs);
+        panel = new AdminPanel(this, messages, loader);
+        ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel);
+        ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel);
         modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands()));
         modules.register(new CursorModule(context, () -> state.get().settings().allowedCommands(),
                 () -> modules.running(ModuleId.MENU, MenuModule.class)));
@@ -146,34 +152,50 @@ public final class VibeCorePlugin extends JavaPlugin {
         return values.resolve(player == null ? null : player.getUniqueId(), params).orElse(null);
     }
 
+    public boolean reloading() {
+        return reloading.get();
+    }
+
+    public AdminPanel panel() {
+        return panel;
+    }
+
+    public void reload(CommandSender sender) {
+        reload(sender, loader::load, target -> { });
+    }
+
     /**
      * Validates configuration and messages on a worker, then activates the
      * candidate on the main thread only if the whole candidate was accepted.
      */
-    public void reload(CommandSender sender) {
+    public void reload(CommandSender sender, Supplier<Result<CoreState>> load,
+                       Consumer<CommandSender> applied) {
         if (!reloading.compareAndSet(false, true)) {
             messages.send(sender, "reload.in-progress");
             return;
         }
         UUID requester = sender instanceof Player player ? player.getUniqueId() : null;
         messages.send(sender, "reload.started");
-        var submitted = workers.trySubmit(loader::load);
+        var submitted = workers.trySubmit(load::get);
         if (submitted.isEmpty()) {
             reloading.set(false);
             messages.send(sender, "command.busy");
             return;
         }
         submitted.get().whenComplete((candidate, failure) -> tasks.runOnMain(() -> {
+            CommandSender target = requester == null ? sender : getServer().getPlayer(requester);
+            Result<CoreState> result = failure == null ? candidate
+                    : Result.rejected("reload", "failure", "unexpected " + failure.getClass().getSimpleName());
             try {
-                CommandSender target = requester == null ? sender : getServer().getPlayer(requester);
-                Result<CoreState> result = failure == null ? candidate
-                        : Result.rejected("reload", "failure", "unexpected " + failure.getClass().getSimpleName());
                 if (failure != null) {
                     getLogger().log(Level.SEVERE, "Reload failed unexpectedly", failure);
                 }
                 applyReload(result, target);
             } finally {
                 reloading.set(false);
+            }
+            if (result.isAccepted() && target != null) {
+                applied.accept(target);
             }
         }));
     }

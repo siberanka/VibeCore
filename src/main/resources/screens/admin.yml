@@ -1,0 +1,268 @@
+# /vibecore panel
+schema-version: 1
+permission: vibecore.admin.panel
+width: 4.6
+height: 3.0
+distance: 3.3
+background: "#F0111A2C"
+elements:
+  - key: heading
+    x: 0.045
+    y: 0.025
+    width: 0.91
+    height: 0.105
+    text: "<bold><panel-label:title></bold>"
+  - key: module-heading
+    x: 0.045
+    y: 0.146
+    width: 0.45
+    height: 0.062
+    text: "<panel-label:modules>"
+  - key: catalog-heading
+    x: 0.53
+    y: 0.146
+    width: 0.42
+    height: 0.062
+    text: "<panel-label:catalog>"
+  - key: menu
+    x: 0.045
+    y: 0.228
+    width: 0.218
+    height: 0.085
+    type: toggle
+    module: menu
+    text-on: "Menu  <module:menu>"
+    text-off: "Menu  <module:menu>"
+    hover-text-on: "Menu  <module-reason:menu>"
+    hover-text-off: "Menu  <module-reason:menu>"
+    on-change:
+      - emit: {type: admin, action: module-toggle, module: menu}
+  - key: cursor
+    x: 0.277
+    y: 0.228
+    width: 0.218
+    height: 0.085
+    type: toggle
+    module: cursor
+    text-on: "Cursor  <module:cursor>"
+    text-off: "Cursor  <module:cursor>"
+    hover-text-on: "Cursor  <module-reason:cursor>"
+    hover-text-off: "Cursor  <module-reason:cursor>"
+    on-change:
+      - emit: {type: admin, action: module-toggle, module: cursor}
+  - key: hud
+    x: 0.045
+    y: 0.332
+    width: 0.218
+    height: 0.085
+    type: toggle
+    module: hud
+    text-on: "Hud  <module:hud>"
+    text-off: "Hud  <module:hud>"
+    hover-text-on: "Hud  <module-reason:hud>"
+    hover-text-off: "Hud  <module-reason:hud>"
+    on-change:
+      - emit: {type: admin, action: module-toggle, module: hud}
+  - key: hologram
+    x: 0.277
+    y: 0.332
+    width: 0.218
+    height: 0.085
+    type: toggle
+    module: hologram
+    text-on: "Hologram  <module:hologram>"
+    text-off: "Hologram  <module:hologram>"
+    hover-text-on: "Hologram  <module-reason:hologram>"
+    hover-text-off: "Hologram  <module-reason:hologram>"
+    on-change:
+      - emit: {type: admin, action: module-toggle, module: hologram}
+  - key: badge
+    x: 0.045
+    y: 0.436
+    width: 0.218
+    height: 0.085
+    type: toggle
+    module: badge
+    text-on: "Badge  <module:badge>"
+    text-off: "Badge  <module:badge>"
+    hover-text-on: "Badge  <module-reason:badge>"
+    hover-text-off: "Badge  <module-reason:badge>"
+    on-change:
+      - emit: {type: admin, action: module-toggle, module: badge}
+  - key: pack
+    x: 0.277
+    y: 0.436
+    width: 0.218
+    height: 0.085
+    type: toggle
+    module: pack
+    text-on: "Pack  <module:pack>"
+    text-off: "Pack  <module:pack>"
+    hover-text-on: "Pack  <module-reason:pack>"
+    hover-text-off: "Pack  <module-reason:pack>"
+    on-change:
+      - emit: {type: admin, action: module-toggle, module: pack}
+  - key: editor
+    x: 0.045
+    y: 0.54
+    width: 0.218
+    height: 0.085
+    text: "Editor  <module:editor>"
+  - key: bedrock
+    x: 0.277
+    y: 0.54
+    width: 0.218
+    height: 0.085
+    text: "Bedrock  <module:bedrock>"
+  - key: projects
+    x: 0.53
+    y: 0.225
+    width: 0.42
+    height: 0.396
+    type: list
+    source: panel-catalog
+    rows-visible: 4
+    row-height: 0.099
+  - key: pack-heading
+    x: 0.045
+    y: 0.66
+    width: 0.45
+    height: 0.06
+    text: "<panel-label:pack-settings>"
+  - key: join
+    x: 0.045
+    y: 0.733
+    width: 0.218
+    height: 0.082
+    type: toggle
+    setting: pack.send-on-join
+    text-on: "<panel-label:join>  <setting:pack.send-on-join>"
+    text-off: "<panel-label:join>  <setting:pack.send-on-join>"
+    enabled: {has-permission: vibecore.admin.settings}
+    on-change:
+      - emit: {type: admin, action: setting-toggle, setting: pack.send-on-join}
+  - key: required
+    x: 0.277
+    y: 0.733
+    width: 0.218
+    height: 0.082
+    type: toggle
+    setting: pack.required
+    text-on: "<panel-label:required>  <setting:pack.required>"
+    text-off: "<panel-label:required>  <setting:pack.required>"
+    enabled: {has-permission: vibecore.admin.settings}
+    on-change:
+      - emit: {type: admin, action: setting-toggle, setting: pack.required}
+  - key: host
+    x: 0.509
+    y: 0.733
+    width: 0.218
+    height: 0.082
+    type: toggle
+    setting: pack.host.enabled
+    text-on: "<panel-label:host>  <setting:pack.host.enabled>"
+    text-off: "<panel-label:host>  <setting:pack.host.enabled>"
+    enabled: {has-permission: vibecore.admin.settings}
+    on-change:
+      - emit: {type: admin, action: setting-toggle, setting: pack.host.enabled}
+  - key: reload
+    x: 0.045
+    y: 0.84
+    width: 0.218
+    height: 0.065
+    text: "<panel-label:reload>"
+    hover-text: "<white>[ <panel-label:reload> <white>]"
+    enabled: {has-permission: vibecore.admin.reload}
+    click:
+      - emit: {type: admin, action: reload}
+  - key: pack-build
+    x: 0.277
+    y: 0.84
+    width: 0.218
+    height: 0.065
+    text: "<panel-label:pack-build>"
+    hover-text: "<white>[ <panel-label:pack-build> <white>]"
+    enabled: {has-permission: vibecore.pack.build}
+    click:
+      - emit: {type: admin, action: pack-build}
+  - key: pack-send-all
+    x: 0.509
+    y: 0.84
+    width: 0.218
+    height: 0.065
+    text: "<panel-label:pack-send-all>"
+    hover-text: "<white>[ <panel-label:pack-send-all> <white>]"
+    enabled:
+      all:
+        - {has-permission: vibecore.pack.send}
+        - {has-permission: vibecore.pack.send.all}
+    click:
+      - emit: {type: admin, action: pack-send-all}
+  - key: diagnostics
+    x: 0.741
+    y: 0.84
+    width: 0.218
+    height: 0.065
+    text: "<panel-label:diagnostics>"
+    hover-text: "<white>[ <panel-label:diagnostics> <white>]"
+    enabled: {has-permission: vibecore.admin.diagnostics}
+    click:
+      - emit: {type: admin, action: diagnostics}
+      - emit: {type: modal, open: summary}
+  - key: english
+    x: 0.045
+    y: 0.92
+    width: 0.1
+    height: 0.058
+    text: "<panel-label:en>"
+    hover-text: "<white>[ <panel-label:en> <white>]"
+    enabled: {has-permission: vibecore.admin.settings}
+    click:
+      - emit: {type: admin, action: locale, value: en}
+  - key: turkish
+    x: 0.155
+    y: 0.92
+    width: 0.1
+    height: 0.058
+    text: "<panel-label:tr>"
+    hover-text: "<white>[ <panel-label:tr> <white>]"
+    enabled: {has-permission: vibecore.admin.settings}
+    click:
+      - emit: {type: admin, action: locale, value: tr}
+  - key: close
+    x: 0.741
+    y: 0.92
+    width: 0.218
+    height: 0.058
+    text: "<panel-label:close>"
+    hover-text: "<white>[ <panel-label:close> <white>]"
+    click:
+      - emit: {type: close}
+  - key: summary
+    x: 0.14
+    y: 0.22
+    width: 0.72
+    height: 0.55
+    type: modal
+    dismiss-outside: true
+    elements:
+      - key: summary-heading
+        x: 0.06
+        y: 0.08
+        width: 0.88
+        height: 0.16
+        text: "<bold><panel-label:diagnostics></bold>"
+      - key: summary-text
+        x: 0.06
+        y: 0.27
+        width: 0.88
+        height: 0.40
+        text: "<panel-diagnostics>"
+      - key: summary-close
+        x: 0.32
+        y: 0.75
+        width: 0.36
+        height: 0.16
+        text: "<panel-label:close>"
+        click:
+          - emit: {type: modal, close: true}

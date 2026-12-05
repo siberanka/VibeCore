@@ -1,5 +1,6 @@
 package com.siberanka.vibecore.logic;
 
+import com.siberanka.vibecore.admin.PanelTags;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.project.Identifier;
@@ -379,6 +380,13 @@ public final class LogicParser {
                     return null;
                 }
                 return new Condition.Fact("page", Map.of("is", kind));
+            }
+            case "module", "setting" -> {
+                if (!(body instanceof String name) || !PanelTags.known(entry.getKey(), name)) {
+                    problems.add(new Problem(at, "unknown-value", "expected a known module or panel setting"));
+                    return null;
+                }
+                return new Condition.Fact(entry.getKey(), Map.of("name", name));
             }
             case "has-permission" -> {
                 if (!(body instanceof String node) || !node.matches("[a-z0-9_.-]{1,128}")) {

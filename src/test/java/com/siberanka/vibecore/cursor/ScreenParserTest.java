@@ -19,6 +19,15 @@ class ScreenParserTest {
     private static final Identifier ID = new Identifier("vibecore", "test");
 
     @Test
+    void validatesBundledAdminScreen() {
+        var resource = ScreenParserTest.class.getResourceAsStream("/screens/admin.yml");
+        var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(
+                new java.io.InputStreamReader(resource, java.nio.charset.StandardCharsets.UTF_8));
+        var parsed = ScreenParser.parse(ID, com.siberanka.vibecore.core.config.CoreStateLoader.toMap(yaml));
+        assertTrue(parsed.isAccepted(), () -> parsed.problems().toString());
+    }
+
+    @Test
     void allowsOverlapAndSelectsTheLastEligibleElement() {
         var screen = ScreenParser.parse(ID, screen(List.of(element("back"), element("middle"), element("front"))))
                 .orThrow();

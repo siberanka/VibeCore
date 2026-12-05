@@ -142,6 +142,11 @@ public final class CursorModule implements VibeModule, Listener {
         return Optional.ofNullable(catalog.screens().get(id));
     }
 
+    public boolean isOpen(Player viewer, Identifier id) {
+        CursorSession session = sessions.get(viewer.getUniqueId());
+        return session != null && session.screen().id().equals(id);
+    }
+
     public boolean mayOpen(Player viewer, ScreenDefinition screen) {
         return screen.permission() == null || viewer.hasPermission(screen.permission());
     }
@@ -247,8 +252,13 @@ public final class CursorModule implements VibeModule, Listener {
                     var hit = session.rowTarget(element, point, condition -> test(session, condition), true);
                     switch (element.widget()) {
                         case Button button -> run(session, button.click());
-                        case Toggle toggle -> change(session, new Action.ToggleVariable(toggle.variable()),
-                                toggle.onChange());
+                        case Toggle toggle -> {
+                            if (toggle.state() != null) {
+                                run(session, toggle.onChange());
+                            } else {
+                                change(session, new Action.ToggleVariable(toggle.variable()), toggle.onChange());
+                            }
+                        }
                         case Slider slider -> {
                             var bounds = element.bounds();
                             setSlider(session, slider, (point.u() - bounds.x()) / bounds.width(), 0);
@@ -320,6 +330,19 @@ public final class CursorModule implements VibeModule, Listener {
         Player viewer = session.viewer();
         Map<String, String> args = effect.arguments();
         switch (effect.type()) {
+            case "admin" -> context.panel().effect(viewer, args);
+            case "panel-open-menu" -> context.tasks().runLater(() -> {
+                if (viewer.hasPermission("vibecore.admin.panel") && viewer.hasPermission("vibecore.menu.open")) {
+                    openMenu(session, args);
+                }
+            }, 1);
+            case "open-screen" -> context.tasks().runLater(() -> {
+                if (current(session) && viewer.hasPermission("vibecore.admin.panel")
+                        && viewer.hasPermission("vibecore.screen.open")) {
+                    screen(Identifier.parse("screen", args.get("screen")).orThrow())
+                            .ifPresent(target -> open(viewer, target));
+                }
+            }, 1);
             case "message" -> viewer.sendMessage(session.render(args.get("text")));
             case "sound" -> viewer.playSound(viewer.getLocation(), args.get("sound"),
                     MenuEffect.number(args.get("volume"), 1f), MenuEffect.number(args.get("pitch"), 1f));
@@ -423,6 +446,9 @@ public final class CursorModule implements VibeModule, Listener {
             return;
         }
         if ("console".equals(args.get("as"))) {
+            if (context.panel().runAsViewer(command.root(), viewer, line.orThrow())) {
+                return;
+            }
             var server = context.plugin().getServer();
             context.plugin().getLogger().info(label + " runs console command for " + viewer.getName() + ": "
                     + line.orThrow());

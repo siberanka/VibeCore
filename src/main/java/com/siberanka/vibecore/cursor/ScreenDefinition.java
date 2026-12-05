@@ -36,7 +36,12 @@ public record ScreenDefinition(Identifier id, double width, double height, doubl
     }
 
     public record Toggle(Identifier variable, String textOn, String textOff, String hoverOn, String hoverOff,
-                         List<Action> onChange) implements Widget {
+                         List<Action> onChange, Condition.Fact state) implements Widget {
+        public Toggle(Identifier variable, String textOn, String textOff, String hoverOn, String hoverOff,
+                      List<Action> onChange) {
+            this(variable, textOn, textOff, hoverOn, hoverOff, onChange, null);
+        }
+
         public Toggle {
             onChange = List.copyOf(onChange);
         }
@@ -56,7 +61,11 @@ public record ScreenDefinition(Identifier id, double width, double height, doubl
     public record Progress(Operand value, WidgetMath.Range range, String text) implements Widget {
     }
 
-    public record ScrollList(int rowsVisible, double rowHeight, List<Entry> entries) implements Widget {
+    public record ScrollList(int rowsVisible, double rowHeight, List<Entry> entries, boolean panelCatalog) implements Widget {
+        public ScrollList(int rowsVisible, double rowHeight, List<Entry> entries) {
+            this(rowsVisible, rowHeight, entries, false);
+        }
+
         public ScrollList {
             entries = List.copyOf(entries);
         }

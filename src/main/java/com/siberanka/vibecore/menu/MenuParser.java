@@ -1,5 +1,6 @@
 package com.siberanka.vibecore.menu;
 
+import com.siberanka.vibecore.admin.PanelTags;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
@@ -99,6 +100,7 @@ public final class MenuParser {
         MapReader root = MapReader.root(document);
         root.rejectUnknownKeys(ROOT_KEYS);
         String title = root.text("title", "", MAX_TEXT);
+        PanelTags.validate("title", title, problems);
         int rows = root.integer("rows", 3, 1, 6);
         int maxQuantity = root.integer("max-quantity", MenuDefinition.MAX_QUANTITY, 1, MenuDefinition.MAX_QUANTITY);
         String permission = root.text("permission", MAX_TEXT).orElse(null);
@@ -381,6 +383,7 @@ public final class MenuParser {
             problems.add(new Problem(path, "type", "expected text of at most " + MAX_TEXT + " characters"));
             return null;
         }
+        PanelTags.validate(path, text, problems);
         return text;
     }
 

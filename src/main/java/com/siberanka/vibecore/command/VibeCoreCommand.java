@@ -22,6 +22,7 @@ import org.bukkit.command.TabExecutor;
 public final class VibeCoreCommand implements TabExecutor {
 
     private enum Subcommand {
+        PANEL("panel", "vibecore.admin.panel"),
         HELP("help", "vibecore.command.help"),
         STATUS("status", "vibecore.admin.status"),
         DIAGNOSTICS("diagnostics", "vibecore.admin.diagnostics"),
@@ -92,6 +93,7 @@ public final class VibeCoreCommand implements TabExecutor {
             return true;
         }
         switch (subcommand) {
+            case PANEL -> plugin.panel().command(sender, Arrays.copyOfRange(args, 1, args.length));
             case HELP -> help(sender);
             case STATUS -> status(sender);
             case DIAGNOSTICS -> diagnostics(sender);

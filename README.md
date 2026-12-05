@@ -85,6 +85,34 @@ The plugin JAR is written to `target/`.
 
 `/vibecore reload` validates `config.yml` and the message files as a whole on a background worker. If any problem is found, the previous configuration stays active and the problems are reported.
 
+## Admin panel
+
+`/vibecore panel` (alias `/vc panel`) opens the bundled `screens/admin.yml` when Cursor is running. You can restyle that file in the plugin data folder. The panel falls back to clickable chat if the screen cannot open. `/vibecore panel chat` opens chat directly. Console and RCON print the state and can run the same actions. Every panel command and admin effect requires `vibecore.admin.panel` (operator by default).
+
+| Command | Additional permission |
+| --- | --- |
+| `/vibecore panel`, `/vibecore panel chat` | ? |
+| `/vibecore panel module <id> on\|off\|toggle` | `vibecore.admin.modules` |
+| `/vibecore panel setting <key> on\|off\|toggle` | `vibecore.admin.settings` |
+| `/vibecore panel locale <en\|tr>` | `vibecore.admin.settings` |
+| `/vibecore panel reload` | `vibecore.admin.reload` |
+| `/vibecore panel pack-build` | `vibecore.pack.build` |
+| `/vibecore panel pack-send-all` | `vibecore.pack.send`, `vibecore.pack.send.all` |
+| `/vibecore panel diagnostics` | `vibecore.admin.diagnostics` |
+
+The manageable module IDs are `menu`, `cursor`, `hud`, `hologram`, `badge`, and `pack`. The setting keys are `pack.send-on-join`, `pack.required`, and `pack.host.enabled`. Config edits replace a single plain scalar in `config.yml` and retain indentation, comments, and line endings. Enabling the pack host requires a valid `pack.host.public-url`. The locale command sets the panel language and the server's default message locale.
+
+Cursor screens and menus can use the following effects. The player must have the required permissions at the time the action runs.
+
+```yaml
+- emit: {type: admin, action: module-toggle, module: cursor}
+- emit: {type: admin, action: setting-toggle, setting: pack.required}
+- emit: {type: admin, action: locale, value: tr}
+- emit: {type: admin, action: diagnostics}
+```
+
+`module-enable` and `module-disable` use the same `module` argument. `reload`, `pack-build`, and `pack-send-all` take no arguments. Use `<module:menu>` and `<setting:pack.required>` in text, or `{module: menu}` and `{setting: pack.required}` as conditions. The module condition checks whether it is running. A cursor toggle can use `module` or `setting` as its state source and run the matching admin effect in `on-change`. A cursor list with `source: panel-catalog` shows the menus and screens available to the viewer.
+
 ## Menus
 
 Enable the module with `modules.menu: true` in `config.yml`. Menus are YAML files in `plugins/VibeCore/menus/`; `menus/shop/main.yml` becomes the menu `shop/main`. Variables are declared in `variables.yml`, and persistent values are saved to `data/variables.txt`. The bundled `menus/example.yml` shows states, visibility, sounds, messages and a reset with a fail gate; open it with `/vibecore menu open example`.
@@ -319,6 +347,25 @@ Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi ge
 ### Komutlar
 
 `/vibecore help` herkese açıktır. `status`, `diagnostics` ve `reload` varsayılan olarak yalnız operatörlere açıktır (`vibecore.admin.*`). `/vibecore reload` bütün yapılandırmayı doğrular; tek bir hata bile varsa önceki yapılandırma etkin kalır. Menüler için `/vibecore menu open <menü> [oyuncu]`, `close [oyuncu]` ve `list` kullanılır; başka oyuncu adına işlem `.others` yetkisi ister ve menünün kendi yetkisi her zaman görüntüleyen oyuncuya göre denetlenir.
+
+### Yönetim paneli
+
+`/vibecore panel` (kısaca `/vc panel`), imleç modülü çalışıyorsa eklentinin veri klasöründeki düzenlenebilir `screens/admin.yml` ekranını açar. Ekran açılamazsa tıklanabilir sohbet paneli görüntülenir. `/vibecore panel chat` doğrudan sohbet panelini açar. Konsol ve RCON durumu listeler ve aynı işlemleri çalıştırabilir. Her panel komutu ve yönetim efekti varsayılan olarak operatörlere verilen `vibecore.admin.panel` iznini gerektirir.
+
+| Komut | Ek izin |
+| --- | --- |
+| `/vibecore panel`, `/vibecore panel chat` | ? |
+| `/vibecore panel module <id> on\|off\|toggle` | `vibecore.admin.modules` |
+| `/vibecore panel setting <key> on\|off\|toggle` | `vibecore.admin.settings` |
+| `/vibecore panel locale <en\|tr>` | `vibecore.admin.settings` |
+| `/vibecore panel reload` | `vibecore.admin.reload` |
+| `/vibecore panel pack-build` | `vibecore.pack.build` |
+| `/vibecore panel pack-send-all` | `vibecore.pack.send`, `vibecore.pack.send.all` |
+| `/vibecore panel diagnostics` | `vibecore.admin.diagnostics` |
+
+Yönetilebilir modüller `menu`, `cursor`, `hud`, `hologram`, `badge` ve `pack` modülleridir. Ayarlar `pack.send-on-join`, `pack.required` ve `pack.host.enabled` ile sınırlıdır. Değişiklikler `config.yml` dosyasındaki tek bir yalın değeri değiştirir, girintiyi, yorumları ve satır sonlarını korur. Dahili paket sunucusunu açmak için geçerli bir `pack.host.public-url` gerekir. Dil komutu panel dilini ve sunucunun varsayılan mesaj dilini ayarlar.
+
+Menüler ve imleç ekranları `emit: {type: admin, action: module-toggle, module: cursor}` gibi yönetim efektlerini kullanabilir. Oyuncunun izinleri işlem sırasında yeniden denetlenir. Metinde `<module:menu>` ve `<setting:pack.required>`, koşullarda `{module: menu}` ve `{setting: pack.required}` kullanılabilir.
 
 ### Menüler
 

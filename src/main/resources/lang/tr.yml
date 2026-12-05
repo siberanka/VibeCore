@@ -8,6 +8,7 @@ command:
   busy: "<yellow>Arka plan işçileri meşgul. Birazdan tekrar dene.</yellow>"
 
 help:
+  panel: "Yönetim panelini aç"
   header: "<gradient:#8b5cf6:#22d3ee>VibeCore</gradient> <gray>komutları</gray>"
   entry: " <white>/vibecore <command></white> <dark_gray>-</dark_gray> <gray><description></gray>"
   help: "Bu listeyi gösterir"
@@ -211,3 +212,22 @@ shopcmd:
   list-entry: " <white><shop></white> <dark_gray>(<entries> ürün, <hub>)</dark_gray>"
   exported: "<green><white><count></white> menü dosyası dışa aktarıldı, ilki <white><file></white>.</green> <gray>Kopyayı kullanmak için mağaza dosyasını kaldır veya yeniden adlandır ve yeniden yükle.</gray>"
   export-failed: "<red>Hiçbir şey dışa aktarılmadı: <reason>.</red>"
+
+panel:
+  title: "<#67e8f9>VibeCore Yönetim Paneli</#67e8f9>"
+  modules: "<#a5b4fc>Modüller</#a5b4fc>"
+  catalog: "<#a5b4fc>Yüklü menüler ve ekranlar</#a5b4fc>"
+  pack-settings: "<#a5b4fc>Paket dağıtımı</#a5b4fc>"
+  join: "<white>Girişte gönder</white>"
+  required: "<white>Zorunlu</white>"
+  host: "<white>Dahili sunucu</white>"
+  reload: "<#fde68a>Yeniden yükle</#fde68a>"
+  pack-build: "<#a5f3fc>Paketi oluştur</#a5f3fc>"
+  pack-send-all: "<#a5f3fc>Paketi herkese gönder</#a5f3fc>"
+  diagnostics: "<#c4b5fd>Tanılama</#c4b5fd>"
+  close: "<gray>Kapat</gray>"
+  en: "<white>[EN]</white>"
+  tr: "<white>[TR]</white>"
+  current-locale: "<gray>Varsayılan dil</gray> <white><value></white>"
+  summary: "<gray>Sürüm numarası</gray> <white><revision></white>\n<gray>Modüller</gray> <white><modules></white>\n<gray>Zamanlanan görevler</gray> <white><tasks></white>"
+  usage: "<gray>/vibecore panel [chat | module ID on/off/toggle | setting KEY on/off/toggle | locale en/tr | reload | pack-build | pack-send-all | diagnostics]</gray>"

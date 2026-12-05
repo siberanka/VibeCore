@@ -1,5 +1,7 @@
 package com.siberanka.vibecore.menu;
 
+import com.siberanka.vibecore.admin.AdminAction;
+import com.siberanka.vibecore.admin.PanelTags;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.logic.Action;
 import com.siberanka.vibecore.logic.LogicParser;
@@ -33,6 +35,7 @@ import java.util.Set;
 public final class MenuEffect {
 
     private static final Map<String, Set<String>> ARGUMENTS = Map.ofEntries(
+            Map.entry("admin", Set.of("action", "module", "setting", "value")),
             Map.entry("message", Set.of("text")),
             Map.entry("sound", Set.of("sound", "volume", "pitch")),
             Map.entry("open", Set.of("menu")),
@@ -97,7 +100,7 @@ public final class MenuEffect {
         Set<String> allowed = ARGUMENTS.get(emit.type());
         if (allowed == null) {
             problems.add(new Problem(path + ".type", "unknown-effect", "use message, sound, open, close, refresh,"
-                    + " page, quantity, money-take, money-give, item-take, item-give, sell-all, command or input"));
+                    + " page, quantity, money-take, money-give, item-take, item-give, sell-all, command, input or admin"));
             return;
         }
         for (String name : emit.arguments().keySet()) {
@@ -107,7 +110,10 @@ public final class MenuEffect {
         }
         Map<String, String> arguments = emit.arguments();
         switch (emit.type()) {
+            case "admin" -> problems.addAll(AdminAction.parse(path, arguments).problems());
             case "message" -> {
+                PanelTags.validate(path + ".text",
+                        arguments.getOrDefault("text", ""), problems);
                 if (arguments.getOrDefault("text", "").isEmpty()) {
                     problems.add(new Problem(path + ".text", "missing", "a message needs text"));
                 }

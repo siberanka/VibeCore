@@ -39,8 +39,19 @@ public final class CoreStateLoader {
     }
 
     public Result<CoreState> load() {
+        return load(null);
+    }
+
+    /** Validates an in-memory config edit with the same message overrides as a regular reload. */
+    public Result<CoreState> load(String editedConfig) {
         List<Problem> problems = new ArrayList<>();
-        Map<String, Object> config = readYaml(dataFolder.resolve("config.yml"), "config.yml", problems);
+        Map<String, Object> config;
+        try {
+            config = editedConfig == null ? readYaml(dataFolder.resolve("config.yml"), "config.yml", problems)
+                    : parse(new java.io.StringReader(editedConfig), "config.yml", problems);
+        } catch (IOException failure) {
+            return Result.rejected("config.yml", "unreadable", "configuration could not be read");
+        }
         Result<CoreSettings> settings = config == null
                 ? Result.rejected("config.yml", "unreadable", "configuration could not be read")
                 : SettingsParser.parse(config);

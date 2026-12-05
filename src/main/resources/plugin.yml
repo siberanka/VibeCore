@@ -17,6 +17,15 @@ permissions:
   vibecore.command.help:
     description: Shows the VibeCore commands the sender may use.
     default: true
+  vibecore.admin.panel:
+    description: Opens the VibeCore admin panel.
+    default: op
+  vibecore.admin.modules:
+    description: Changes VibeCore module configuration through the admin panel.
+    default: op
+  vibecore.admin.settings:
+    description: Changes whitelisted settings and the default locale through the admin panel.
+    default: op
   vibecore.admin.status:
     description: Shows the state of every VibeCore module.
     default: op
@@ -100,6 +109,9 @@ permissions:
     default: op
     children:
       vibecore.command.help: true
+      vibecore.admin.panel: true
+      vibecore.admin.modules: true
+      vibecore.admin.settings: true
       vibecore.admin.status: true
       vibecore.admin.diagnostics: true
       vibecore.admin.reload: true
