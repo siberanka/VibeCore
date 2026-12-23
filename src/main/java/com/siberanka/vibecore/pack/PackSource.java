@@ -33,10 +33,14 @@ import java.util.regex.Pattern;
  *   shop: {rows: 6, theme: dark}         # drawn by VibeCore
  *   vault: {image: vault.png}            # or your own picture
  * default-font: false           # true: also add the characters to minecraft:default
+ * slot-highlight: none          # or "#ffffff80", or {back: a.png, front: b.png} (24x24)
+ * merge:                        # other Java packs in assets/packs/, merged into the built pack
+ *   - {file: other.zip, license: "CC BY 4.0, by Someone"}
+ * merge-conflicts: reject       # or keep-first
  * </pre>
  */
 public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
-                         boolean defaultFont) {
+                         boolean defaultFont, List<Merge> merges, boolean keepFirst, SlotHighlight slotHighlight) {
 
     public static final MigrationChain SCHEMA = MigrationChain.of(1, List.of());
     public static final int MAX_ENTRIES = 512;
@@ -48,7 +52,23 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
     /** Puts the left edge of a picture on the left edge of a chest screen. */
     public static final int DEFAULT_BACKGROUND_OFFSET = -8;
 
-    public record Glyph(String id, AssetImage image, int height, int ascent) {
+    /**
+     * @param codepoint the character the glyph must get, or null for the next free one
+     * @param source    author and licence of the picture, or empty
+     */
+    public record Glyph(String id, AssetImage image, int height, int ascent, Integer codepoint, String source) {
+        public Glyph(String id, AssetImage image, int height, int ascent) {
+            this(id, image, height, ascent, null, "");
+        }
+    }
+
+    /** Parses {@code U+E900}; null when it is not a private use code point of the BMP. */
+    public static Integer codepoint(String text) {
+        if (!text.matches("[Uu]\\+[EeFf][0-9A-Fa-f]{3}")) {
+            return null;
+        }
+        int value = Integer.parseInt(text.substring(2), 16);
+        return value >= 0xE000 && value <= 0xF8FF ? value : null;
     }
 
     public record Item(String id, AssetImage texture) {
@@ -58,10 +78,27 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
     public record Background(String id, AssetImage image, int height, int ascent, int offsetX) {
     }
 
+    /** Another pack to merge; {@code licence} is recorded in the pack's mapping file. */
+    public record Merge(String file, String licence) {
+    }
+
+    /** Replaces the client's hover highlight of inventory slots. */
+    public record SlotHighlight(AssetImage back, AssetImage front) {
+    }
+
+    private static final int MAX_MERGES = 8;
+    private static final int HIGHLIGHT_SIZE = 24;
+
     public PackSource {
+        merges = List.copyOf(merges);
         glyphs = Map.copyOf(new TreeMap<>(glyphs));
         items = Map.copyOf(new TreeMap<>(items));
         backgrounds = Map.copyOf(new TreeMap<>(backgrounds));
+    }
+
+    public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
+                      boolean defaultFont) {
+        this(glyphs, items, backgrounds, defaultFont, List.of(), false, null);
     }
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items) {
@@ -93,7 +130,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         }
         MapReader root = MapReader.root(migrated.orThrow());
         root.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "glyphs", "items", "backgrounds",
-                "default-font"));
+                "default-font", "slot-highlight", "merge", "merge-conflicts"));
         Path images = assets.resolve("images");
         Map<String, Glyph> glyphs = new TreeMap<>();
         Map<String, Item> items = new TreeMap<>();
@@ -108,7 +145,13 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         for (String id : glyphSection.keys()) {
             String path = "assets/pack.yml: glyphs." + id;
             MapReader entry = glyphSection.section(id);
-            entry.rejectUnknownKeys(Set.of("image", "height", "ascent"));
+            entry.rejectUnknownKeys(Set.of("image", "height", "ascent", "codepoint", "source"));
+            String pinned = entry.text("codepoint", "", 8);
+            Integer codepoint = codepoint(pinned);
+            if (!pinned.isEmpty() && codepoint == null) {
+                entry.report("codepoint", "format", "expected a code point from U+E000 to U+F8FF");
+            }
+            String source = entry.text("source", "", 256);
             String image = entry.text("image", "", 128);
             int height = entry.integer("height", 8, 1, 256);
             int ascent = entry.integer("ascent", 7, -256, 256);
@@ -121,7 +164,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             Result<AssetImage> read = readImage(images, image, path + ".image", 256, 256);
             problems.addAll(read.problems());
             if (read.isAccepted() && ID.matcher(id).matches()) {
-                glyphs.put(id, new Glyph(id, read.orThrow(), height, ascent));
+                glyphs.put(id, new Glyph(id, read.orThrow(), height, ascent, codepoint, source));
             }
         }
         for (String id : itemSection.keys()) {
@@ -151,17 +194,91 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             background(images, id, backgroundSection.section(id), problems)
                     .ifPresent(value -> backgrounds.put(id, value));
         }
+        List<Merge> merges = merges(migrated.orThrow().get("merge"), problems);
+        String onConflict = root.text("merge-conflicts", "reject", 16);
+        if (!onConflict.equals("reject") && !onConflict.equals("keep-first")) {
+            root.report("merge-conflicts", "format", "use reject or keep-first");
+        }
+        SlotHighlight highlight = slotHighlight(images, migrated.orThrow().get("slot-highlight"), problems);
         problems.addAll(prefix(root.problems()));
         if (!problems.isEmpty()) {
             return Result.rejected(problems);
         }
-        return Result.accepted(new PackSource(glyphs, items, backgrounds, defaultFont));
+        return Result.accepted(new PackSource(glyphs, items, backgrounds, defaultFont, merges,
+                onConflict.equals("keep-first"), highlight));
+    }
+
+    private static List<Merge> merges(Object raw, List<Problem> problems) {
+        List<Merge> merges = new ArrayList<>();
+        if (raw == null) {
+            return merges;
+        }
+        if (!(raw instanceof List<?> list) || list.size() > MAX_MERGES) {
+            problems.add(new Problem("assets/pack.yml: merge", "format",
+                    "expected a list of at most " + MAX_MERGES + " packs"));
+            return merges;
+        }
+        for (int index = 0; index < list.size(); index++) {
+            String path = "assets/pack.yml: merge." + index;
+            if (!(list.get(index) instanceof Map<?, ?> map) || !(map.get("file") instanceof String file)
+                    || !file.matches("[A-Za-z0-9_ .+-]{1,64}\\.zip")
+                    || !Set.of("file", "license").containsAll(map.keySet())) {
+                problems.add(new Problem(path, "format", "expected {file: name.zip, license: \"...\"}"));
+                continue;
+            }
+            Object licence = map.get("license");
+            if (licence != null && !(licence instanceof String text && text.length() <= 256)) {
+                problems.add(new Problem(path + ".license", "format", "expected up to 256 characters"));
+                continue;
+            }
+            merges.add(new Merge(file, licence == null ? "" : (String) licence));
+        }
+        return merges;
+    }
+
+    private static SlotHighlight slotHighlight(Path images, Object raw, List<Problem> problems) {
+        String path = "assets/pack.yml: slot-highlight";
+        if (raw == null || "vanilla".equals(raw)) {
+            return null;
+        }
+        if (raw instanceof String text) {
+            var color = "none".equals(text) ? java.util.OptionalInt.of(0) : PixelColor.parse(text);
+            if (color.isEmpty()) {
+                problems.add(new Problem(path, "format", "use vanilla, none, a colour or {back: .., front: ..}"));
+                return null;
+            }
+            // the sprite is nine-sliced with a 4 pixel border around the 16x16 slot
+            var back = new java.awt.image.BufferedImage(HIGHLIGHT_SIZE, HIGHLIGHT_SIZE,
+                    java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            for (int y = 4; y < 20; y++) {
+                for (int x = 4; x < 20; x++) {
+                    back.setRGB(x, y, color.getAsInt());
+                }
+            }
+            var front = new java.awt.image.BufferedImage(HIGHLIGHT_SIZE, HIGHLIGHT_SIZE,
+                    java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            Result<AssetImage> drawnBack = AssetImage.of(path, back);
+            Result<AssetImage> drawnFront = AssetImage.of(path, front);
+            return new SlotHighlight(drawnBack.orThrow(), drawnFront.orThrow());
+        }
+        if (raw instanceof Map<?, ?> map && map.keySet().equals(Set.of("back", "front"))
+                && map.get("back") instanceof String back && map.get("front") instanceof String front) {
+            Result<AssetImage> readBack = readImage(images, back, path + ".back", HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
+            Result<AssetImage> readFront = readImage(images, front, path + ".front", HIGHLIGHT_SIZE, HIGHLIGHT_SIZE);
+            problems.addAll(readBack.problems());
+            problems.addAll(readFront.problems());
+            return readBack.isAccepted() && readFront.isAccepted()
+                    ? new SlotHighlight(readBack.orThrow(), readFront.orThrow()) : null;
+        }
+        problems.add(new Problem(path, "format", "use vanilla, none, a colour or {back: .., front: ..}"));
+        return null;
     }
 
     private static Map<String, Glyph> badgeGlyphs(Map<String, BadgeArt.Picture> pictures) {
         Map<String, Glyph> glyphs = new TreeMap<>();
         pictures.forEach((id, picture) ->
-                glyphs.put(id, new Glyph(id, picture.image(), picture.height(), picture.ascent())));
+                glyphs.put(id, new Glyph(id, picture.image(), picture.height(), picture.ascent(),
+                        picture.codepoint(), picture.source())));
         return glyphs;
     }
 

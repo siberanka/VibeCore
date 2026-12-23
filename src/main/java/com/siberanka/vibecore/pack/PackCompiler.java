@@ -4,6 +4,7 @@ import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.pack.registry.StableIdRegistry;
 import com.siberanka.vibecore.project.Identifier;
@@ -13,8 +14,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.TreeMap;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -48,8 +52,9 @@ public final class PackCompiler {
 
     /** A built pack and the code points it assigned; {@code spaces} maps a shift in pixels to its character. */
     public record Output(byte[] zip, String sha1, Map<String, Integer> glyphs, Map<Integer, Integer> spaces,
-                         Map<String, Backdrop> backgrounds) {
+                         Map<String, Backdrop> backgrounds, List<String> conflicts) {
         public Output {
+            conflicts = List.copyOf(conflicts);
             zip = zip.clone();
             glyphs = Map.copyOf(glyphs);
             spaces = Map.copyOf(spaces);
@@ -67,6 +72,35 @@ public final class PackCompiler {
 
     /** Builds the pack; glyph code points are allocated in {@code registry}, which keeps them stable. */
     public static Result<Output> compile(PackSource source, StableIdRegistry registry) {
+        return compile(source, registry, List.of());
+    }
+
+    /** Builds the pack and merges {@code imports} below VibeCore's own files. */
+    public static Result<Output> compile(PackSource source, StableIdRegistry registry,
+                                         List<PackImports.Imported> imports) {
+        List<Problem> problems = new ArrayList<>();
+        Set<Integer> foreign = PackMerge.foreignCodes(imports, problems);
+        if (!problems.isEmpty()) {
+            return Result.rejected(problems);
+        }
+        // keeps new glyphs away from characters another pack already uses; a clash with ours is reported below
+        foreign.stream().filter(code -> registry.owner(code).isEmpty()).forEach(registry::reserve);
+        // fixed characters are claimed first, so no other glyph takes them
+        for (PackSource.Glyph glyph : source.glyphs().values()) {
+            if (glyph.codepoint() == null) {
+                continue;
+            }
+            Identifier id = new Identifier(NAMESPACE, "glyph/" + glyph.id());
+            if (registry.lookup(id).filter(glyph.codepoint()::equals).isPresent()) {
+                continue;
+            }
+            registry.release(id);
+            Result<Integer> claimed = registry.claim(id, glyph.codepoint());
+            if (!claimed.isAccepted()) {
+                return Result.rejected("glyph." + glyph.id() + ".codepoint", "conflict",
+                        String.format("U+%04X is taken: %s", glyph.codepoint(), claimed.problems().getFirst().detail()));
+            }
+        }
         Map<String, Integer> codes = new TreeMap<>();
         for (PackSource.Glyph glyph : source.glyphs().values()) {
             Result<Integer> code = registry.allocate(new Identifier(NAMESPACE, "glyph/" + glyph.id()));
@@ -165,9 +199,42 @@ public final class PackCompiler {
             files.put("assets/" + NAMESPACE + "/textures/item/" + item.id() + ".png", item.texture().bytes());
         }
 
-        files.put("vibecore-mapping.txt", mapping(source, codes));
+        if (source.slotHighlight() != null) {
+            sprite(files, "slot_highlight_back", source.slotHighlight().back());
+            sprite(files, "slot_highlight_front", source.slotHighlight().front());
+        }
+        List<String> conflicts = new ArrayList<>(PackMerge.merge(files, imports, problems));
+        java.util.stream.Stream.concat(codes.values().stream(),
+                        java.util.stream.Stream.concat(spaces.values().stream(),
+                                backdrops.values().stream().map(Backdrop::codePoint)))
+                .filter(foreign::contains).sorted().forEach(code -> conflicts.add(
+                        String.format("U+%04X is used by VibeCore and by an imported pack", code)));
+        if (!source.keepFirst()) {
+            conflicts.stream().limit(20).forEach(conflict ->
+                    problems.add(new Problem("assets/pack.yml: merge", "conflict", conflict)));
+        }
+        if (!problems.isEmpty()) {
+            return Result.rejected(problems);
+        }
+        files.put("vibecore-mapping.txt", mapping(source, codes, imports, conflicts));
         byte[] zip = zip(files);
-        return Result.accepted(new Output(zip, sha1(zip), codes, spaces, backdrops));
+        return Result.accepted(new Output(zip, sha1(zip), codes, spaces, backdrops, conflicts));
+    }
+
+    /** An inventory sprite with the vanilla nine-slice scaling. */
+    private static void sprite(Map<String, byte[]> files, String name, AssetImage image) {
+        String path = "assets/minecraft/textures/gui/sprites/container/" + name + ".png";
+        files.put(path, image.bytes());
+        JsonObject scaling = new JsonObject();
+        scaling.addProperty("type", "nine_slice");
+        scaling.addProperty("width", 24);
+        scaling.addProperty("height", 24);
+        scaling.addProperty("border", 4);
+        JsonObject gui = new JsonObject();
+        gui.add("scaling", scaling);
+        JsonObject meta = new JsonObject();
+        meta.add("gui", gui);
+        files.put(path + ".mcmeta", json(meta));
     }
 
     private static JsonObject bitmap(String file, int ascent, int height, int code) {
@@ -183,7 +250,8 @@ public final class PackCompiler {
     }
 
     /** Human-readable list of every glyph and item in the pack. */
-    private static byte[] mapping(PackSource source, Map<String, Integer> codes) {
+    private static byte[] mapping(PackSource source, Map<String, Integer> codes,
+                                  List<PackImports.Imported> imports, List<String> conflicts) {
         StringBuilder text = new StringBuilder("VibeCore pack mapping\n\nGlyphs (font ").append(FONT).append(")\n");
         codes.forEach((id, code) -> text.append(String.format("  %-32s U+%04X  <glyph:%s>%n", id, code, id)));
         text.append("\nItem models\n");
@@ -192,6 +260,20 @@ public final class PackCompiler {
         if (!source.backgrounds().isEmpty()) {
             text.append("\nBackgrounds (menu and shop files: background: <id>)\n");
             source.backgrounds().keySet().forEach(id -> text.append("  ").append(id).append('\n'));
+        }
+        if (source.glyphs().values().stream().anyMatch(glyph -> !glyph.source().isEmpty())) {
+            text.append("\nArtwork sources\n");
+            new TreeMap<>(source.glyphs()).values().stream().filter(glyph -> !glyph.source().isEmpty()).forEach(glyph ->
+                    text.append(String.format("  %-32s %s%n", glyph.id(), glyph.source().replaceAll("\\R", " "))));
+        }
+        if (!imports.isEmpty()) {
+            text.append("\nMerged packs, in priority order after VibeCore\n");
+            for (PackImports.Imported pack : imports) {
+                text.append("  ").append(pack.name()).append("  sha1 ").append(pack.sha1()).append("  licence: ")
+                        .append(pack.licence().isEmpty() ? "not stated" : pack.licence().replaceAll("\\R", " "))
+                        .append('\n');
+            }
+            conflicts.forEach(conflict -> text.append("  conflict, earlier file kept: ").append(conflict).append('\n'));
         }
         return text.toString().getBytes(StandardCharsets.UTF_8);
     }

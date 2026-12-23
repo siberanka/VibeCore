@@ -367,7 +367,12 @@ public final class PackModule implements VibeModule, Listener {
         if (!source.isAccepted()) {
             return new Compiled(Result.rejected(source.problems()), null);
         }
-        Result<PackCompiler.Output> output = PackCompiler.compile(source.orThrow(), working);
+        Result<List<PackImports.Imported>> imports = PackImports.read(plugin.getDataFolder().toPath(),
+                source.orThrow().merges());
+        if (!imports.isAccepted()) {
+            return new Compiled(Result.rejected(imports.problems()), null);
+        }
+        Result<PackCompiler.Output> output = PackCompiler.compile(source.orThrow(), working, imports.orThrow());
         if (!output.isAccepted()) {
             return new Compiled(Result.rejected(output.problems()), null);
         }
@@ -375,6 +380,8 @@ public final class PackModule implements VibeModule, Listener {
         AtomicFiles.writeString(registryFile, working.serialize());
         AtomicFiles.write(packFile, pack.zip());
         writePreviews(source.orThrow());
+        pack.conflicts().stream().limit(20).forEach(conflict ->
+                plugin.getLogger().warning("Pack merge conflict, earlier file kept: " + conflict));
         AtomicFiles.writeString(packFile.resolveSibling("vibecore-java.sha1"), pack.sha1() + "\n");
         Build build = new Build(pack.sha1(), pack.zip().length, pack.glyphs().size(),
                 source.orThrow().items().size(), Instant.now());

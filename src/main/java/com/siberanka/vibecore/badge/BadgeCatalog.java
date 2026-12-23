@@ -29,6 +29,9 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
  * description: "&lt;gray&gt;Supporters of the server"
  * </pre>
  *
+ * <p>{@code source} optionally records the author and licence of the artwork in
+ * the pack's mapping file.
+ *
  * <p>Instead of {@code glyph}, a {@code style} section draws the picture; see {@link BadgeArt}.
  */
 public record BadgeCatalog(Map<Identifier, Badge> badges) {
@@ -75,7 +78,9 @@ public record BadgeCatalog(Map<Identifier, Badge> badges) {
             found.addAll(migrated.problems());
             if (migrated.isAccepted()) {
                 MapReader reader = MapReader.root(migrated.orThrow());
-                reader.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "glyph", "style", "name", "description"));
+                reader.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "glyph", "style", "name", "description",
+                        "source"));
+                reader.text("source", "", MAX_TEXT);
                 boolean drawn = reader.has("style");
                 if (drawn && reader.has("glyph")) {
                     reader.report("glyph", "source", "set either glyph or style");
