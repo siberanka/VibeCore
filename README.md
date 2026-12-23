@@ -84,6 +84,7 @@ The plugin JAR is written to `target/`.
 | `/vibecore pack status` | `vibecore.pack.status` | operators |
 | `/vibecore pack build` | `vibecore.pack.build` | operators |
 | `/vibecore pack send [player]`, `send *` | `vibecore.pack.send`, `vibecore.pack.send.all` | operators |
+| `/vibecore pack history`, `undo`, `redo`, `revert <number>` | `vibecore.pack.history` | operators |
 
 `/vc` is a short alias of `/vibecore`. `vibecore.admin` grants exactly the administration permissions listed above. Help and tab completion show only the commands the sender may use.
 
@@ -125,6 +126,7 @@ Enable the module with `modules.menu: true` in `config.yml`. Menus are YAML file
 - The menu permission is checked again on every click, and each action chain re-checks its own conditions. Variable changes of a chain are saved all or none.
 - Clicks are debounced per session, and a click is ignored while the previous one is still running.
 - Close actions run exactly once and cannot reopen a menu.
+- `emit: {type: connect, server: lobby}` sends the player to another server of a BungeeCord or Velocity proxy (nothing happens without one). `emit: {type: link, url: "https://store.example.com", text: "<green>Open the store"}` puts a clickable link in chat; only fixed `https://` addresses are accepted, so payment stays entirely with the store. VibeCore has no payment, webhook or fulfilment handling.
 - Items accept `model: namespace:key` (item_model component), `custom-model-data: number` and, for `player_head`, `head: viewer`, a player UUID or a skin texture value that points to textures.minecraft.net.
 - `emit: {type: input, var: nickname, prompt: "...", timeout: 30}` closes the menu and waits for one chat message. The message is not broadcast; `cancel` stops, the value is validated against the variable (online-player or persistent-player only), and the menu reopens.
 - Text accepts `<data:name>` for built-in player data and `<papi:identifier>` for PlaceholderAPI when it is installed; conditions can compare `{data: name}`. Built-in data: name, uuid, world, biome, gamemode, health, max-health, food, saturation, armor, air, level, exp, x, y, z, ping, online, time, flying, sneaking, balance, group, prefix and suffix.
@@ -334,6 +336,33 @@ style:
 
 A style may override `background` and `text-color` (one `"#RRGGBB"`/`"#RRGGBBAA"` colour, two for a gradient, or `none`), `gradient` (`vertical` row by row, or `horizontal`), `border` and `shadow` (a colour or `none`), `highlight`, `rounded`, `icon` (a PNG of at most 16x9 from `assets/images/`), `padding` (1 to 6), `spacing` (0 to 3), `height` and `ascent`. Pictures are 11 pixels high; keep `height: 11` for sharp pixels. The pack build adds the glyph `badge_<file name>` (used by `<glyph:badge_vip>`) and writes an enlarged copy to `packs/badges/`. `/vibecore badge list [search]` finds badges by id or name (Turkish dotted and dotless i match either way) and `/vibecore badge preview <badge>` shows the badge with click-to-copy forms: the character, its `XXXX` escape, its code point and the `<glyph:id>` tag for chat, tab or name-tag plugins. `%vibecore_badge_vip%` (with the PlaceholderAPI expansion) gives the character for prefixes; other plugins' text shows it only with `default-font: true` in `assets/pack.yml` (see Resource pack). A badge is only a picture: it never grants a permission or a group.
 
+### Layers and painting
+
+Besides the keys above a style takes `width` (least width, content centred), `left-spacing` (empty pixels before the picture), `hue` (-180 to 180) and `codepoint` (`"U+E900"`, the fixed character of the glyph). `ascent` is the baseline: how many pixels of the picture stand above the text line.
+
+With `layers`, you decide what is drawn and in which order, on a canvas of `width` by `rows` pixels (4 to 32, default 11):
+
+```yaml
+style:
+  text: VIP
+  preset: gold
+  width: 30
+  layers:
+    - {type: frame}
+    - {type: highlight}
+    - {type: shadow}
+    - {type: text}
+    - type: painting
+      opacity: 0.8
+      ops:
+        - {mirror: horizontal}
+        - {pencil: [[2, 2], [3, 3]], color: "#ffffff"}
+```
+
+Layer types are `frame`, `highlight`, `shadow`, `text`, `icon`, `image` (a PNG up to 256x32) and `painting`; each takes `visible`, `opacity`, `x` and `y`, and uses the style's colours unless it sets its own (at most 16 layers). Reorder or copy list entries to reorder or duplicate layers.
+
+A painting layer runs its `ops` in order (at most 256). Tools: `pencil` (points joined by lines; `brush` 1 to 8, `pixel-perfect`), `erase`, `line: [x1, y1, x2, y2]`, `rect` and `ellipse: [x, y, width, height]` (`filled`), `fill: [x, y]`, `shade` (points or `selection`, `amount` -1 to 1), `select` (`{rect: [...]}`, `{polygon: [...]}` as a lasso, `{wand: [x, y]}` as a magic wand, or `none`), `move: [dx, dy]` and `mirror` (`horizontal`, `vertical`, `both`, `none`). `color` is a colour, `none` (erase) or `"at:x,y"`, which picks a colour already drawn. A selection limits what later operations change. These are file-based forms of pixel-editor tools; there is no graphical editor.
+
 ## Resource pack
 
 Enable the module with `modules.pack: true`. Declare content in `plugins/VibeCore/assets/pack.yml` and put PNG files in `assets/images/`:
@@ -351,6 +380,32 @@ items:
 ### Default font (opt-in)
 
 Set `default-font: true` in `assets/pack.yml` and rebuild to also append the pack characters to `minecraft:default`. Badges and glyphs then show in text that other plugins write (chat, tab list, name tags), for example through `%vibecore_badge_vip%`. It is off by default because it has a cost: the pack hash changes, so clients download the pack again, and `minecraft:default` is merged with the providers of every other pack, where the same code point in two packs shows only one of the pictures.
+
+### Fixed characters and artwork sources
+
+A glyph takes `codepoint: "U+E900"` (private use, U+E000 to U+F8FF) when other configuration expects that exact character, and `source: "author, licence, address"` to record where artwork came from; sources are listed in `vibecore-mapping.txt` inside the pack. Badge files take the same `source` key.
+
+### Merging other packs
+
+Put other Java resource packs in `assets/packs/` and list them to get one combined pack:
+
+```yaml
+merge:
+  - {file: other.zip, license: "CC BY 4.0, by Someone"}
+merge-conflicts: reject     # or keep-first
+```
+
+Font files are combined by appending providers (VibeCore's first, then the list order), so no font is replaced, and new glyphs avoid private use characters the imported packs already use. Any other path with different content, or a character defined twice in a font, is a conflict: by default the build is rejected and names them; `keep-first` keeps the earlier file and records each conflict in the console and in `vibecore-mapping.txt`, together with every imported pack's hash and stated licence. Licence files are copied to `licenses/<pack>/`. `item` overrides are not combined, packs with `overlays` or `filter` sections are refused, and only packs you are allowed to redistribute may be merged. Limits: 8 packs, 32 MiB each, 128 MiB unpacked.
+
+Other pack plugins can instead take `packs/vibecore-java.zip` and deliver it themselves; leave `pack.send-on-join` off then. Chat, tab list and name tag plugins use the `%vibecore_badge_<id>%` and `%vibecore_glyph_<id>%` placeholders (with `default-font: true`).
+
+### Slot highlight
+
+`slot-highlight: none` hides the client's hover highlight, a colour such as `"#ffd70080"` tints it, and `{back: a.png, front: b.png}` (24x24) replaces it. It is a client texture, so it applies to **every** inventory screen while the pack is loaded, not to single menus or slots: the server is never told which slot the mouse is over. Without the key the vanilla highlight and the pack stay unchanged.
+
+### Design history
+
+Every successful build that changed badge files, `assets/pack.yml` or `assets/images/` is kept in `data/history/` (up to 50 revisions, 64 MiB). `/vibecore pack undo`, `redo` and `revert <number>` restore those files and reload; edits that were not built yet are stored first, so they are not lost. Merged packs are not part of it.
 
 ### Screen backgrounds and icons
 

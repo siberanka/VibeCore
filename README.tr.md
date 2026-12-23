@@ -70,6 +70,7 @@ Menüler ve imleç ekranları `emit: {type: admin, action: module-toggle, module
 - Menü yetkisi her tıklamada yeniden denetlenir; her eylem zinciri kendi koşullarını yeniden kontrol eder ve değişken değişikliklerini ya hep ya hiç kaydeder.
 - Tıklamalar oturum başına sınırlanır; önceki tıklama sürerken yenisi yok sayılır. Kapanış eylemleri tam bir kez çalışır ve menüyü yeniden açamaz.
 - Öğeler `model: namespace:anahtar` (item_model bileşeni), `custom-model-data: sayı` ve `player_head` için `head: viewer`, oyuncu UUID'si ya da textures.minecraft.net adresine işaret eden bir skin texture değeri alır.
+- `emit: {type: connect, server: lobby}` oyuncuyu BungeeCord veya Velocity proxy'sinin başka bir sunucusuna gönderir (proxy yoksa bir şey olmaz). `emit: {type: link, url: "https://magaza.example.com", text: "<green>Mağazayı aç"}` sohbete tıklanabilir bağlantı yazar; yalnız sabit `https://` adresleri kabul edilir, ödeme tamamen mağazada kalır. VibeCore'da ödeme, webhook veya teslimat işleme yoktur.
 - `emit: {type: input, var: nickname, prompt: "...", timeout: 30}` menüyü kapatıp tek bir sohbet mesajı bekler. Mesaj herkese yayınlanmaz; `iptal` veya `cancel` vazgeçer, değer değişkene göre doğrulanır (yalnız online-player veya persistent-player) ve menü yeniden açılır.
 - Metinler yerleşik oyuncu verisi için `<data:ad>`, kuruluysa PlaceholderAPI için `<papi:tanım>` kabul eder; koşullar `{data: ad}` karşılaştırabilir. Yerleşik veriler: name, uuid, world, biome, gamemode, health, max-health, food, saturation, armor, air, level, exp, x, y, z, ping, online, time, flying, sneaking, balance, group, prefix ve suffix.
 - `balance` sunucu ekonomisidir (Vault). `group`, `prefix` ve `suffix`, Vault'a kayıtlı izin veya sohbet eklentisinden gelir ve yoksa boştur; `<prefix>` ve `<suffix>` renkleriyle, `<data:prefix>` renksiz gösterir. VibeCore bunları yalnız okur, hiçbir yetki vermez. Örnek: `visible: {compare: {left: {data: group}, op: "==", right: vip}}`.
@@ -254,6 +255,33 @@ style:
 
 Bir style şunları değiştirebilir: `background` ve `text-color` (tek `"#RRGGBB"`/`"#RRGGBBAA"` renk, gradyan için iki renk veya `none`), `gradient` (`vertical` satır satır veya `horizontal`), `border` ve `shadow` (renk veya `none`), `highlight`, `rounded`, `icon` (`assets/images/` içinden en fazla 16x9 PNG), `padding` (1-6), `spacing` (0-3), `height` ve `ascent`. Resimler 11 piksel yüksekliğindedir; pikseller keskin kalsın diye `height: 11` bırakın. Paket derlemesi `badge_<dosya adı>` glyph'ini ekler (`<glyph:badge_vip>`) ve büyütülmüş bir kopyayı `packs/badges/` klasörüne yazar. `/vibecore badge list [arama]` rozetleri kimlik veya ada göre bulur (Türkçe noktalı ve noktasız i iki yönde de eşleşir); `/vibecore badge preview <rozet>` karakteri, `XXXX` kaçışını, kod noktasını ve `<glyph:id>` etiketini tıklayıp kopyalanabilir biçimde gösterir. `%vibecore_badge_vip%` (PlaceholderAPI genişlemesiyle) karakteri ön ek olarak verir; başka eklentilerin metinlerinde yalnız `assets/pack.yml` içinde `default-font: true` ile görünür (bkz. Kaynak paketi). Rozet yalnız bir resimdir; hiçbir yetki veya grup vermez.
 
+#### Katmanlar ve çizim
+
+Yukarıdakilere ek olarak bir style `width` (en az genişlik, içerik ortalanır), `left-spacing` (resmin önündeki boş piksel), `hue` (-180 ile 180) ve `codepoint` (`"U+E900"`, glyph'in sabit karakteri) alır. `ascent` taban çizgisidir: resmin kaç pikseli yazı satırının üstünde kalır.
+
+`layers` verilirse neyin hangi sırayla, `width` x `rows` piksellik tuvale (rows 4-32, varsayılan 11) çizileceğini siz belirlersiniz:
+
+```yaml
+style:
+  text: VIP
+  preset: gold
+  width: 30
+  layers:
+    - {type: frame}
+    - {type: highlight}
+    - {type: shadow}
+    - {type: text}
+    - type: painting
+      opacity: 0.8
+      ops:
+        - {mirror: horizontal}
+        - {pencil: [[2, 2], [3, 3]], color: "#ffffff"}
+```
+
+Katman türleri `frame`, `highlight`, `shadow`, `text`, `icon`, `image` (en fazla 256x32 PNG) ve `painting`; hepsi `visible`, `opacity`, `x`, `y` alır ve kendi rengi yoksa style renklerini kullanır (en fazla 16 katman). Listedeki sırayı değiştirmek veya girdiyi kopyalamak katmanı taşır veya çoğaltır.
+
+Çizim katmanı `ops` işlemlerini sırayla uygular (en fazla 256): `pencil` (noktalar çizgiyle birleşir; `brush` 1-8, `pixel-perfect`), `erase`, `line: [x1, y1, x2, y2]`, `rect` ve `ellipse: [x, y, genişlik, yükseklik]` (`filled`), `fill: [x, y]`, `shade` (noktalar veya `selection`, `amount` -1..1), `select` (`{rect: [...]}`, kement için `{polygon: [...]}`, sihirli değnek için `{wand: [x, y]}`, `none`), `move: [dx, dy]`, `mirror` (`horizontal`, `vertical`, `both`, `none`). `color` bir renk, `none` (siler) veya çizilmiş bir pikselden renk alan `"at:x,y"` olur. Seçim, sonraki işlemlerin değiştirebileceği alanı sınırlar. Bunlar piksel editörü araçlarının dosya biçimindeki karşılıklarıdır; grafik editör yoktur.
+
 ### Kaynak paketi
 
 `modules.pack: true` ile açılır. İçerik `plugins/VibeCore/assets/pack.yml` dosyasında tanımlanır, PNG dosyaları `assets/images/` klasörüne konur. `/vibecore pack build` bütün dosyaları doğrular ve Java Edition 1.21.4 için (paket biçimi 46) `packs/vibecore-java.zip` dosyasını SHA-1 değeriyle yazar. Glyph'ler kendi `vibecore:glyphs` fontunu oluşturur; menüler bunları `<glyph:coin>` ile gösterir. VibeCore'un kendi menü ve metinleri için başka bir şey gerekmez. Item'lar `model: vibecore:ruby` (veya kısaca `model: ruby`) olur. Aynı girdi her zaman aynı dosyayı üretir; bir glyph karakterini korur ve silinen glyph'in karakteri başka birine verilmez. Başarısız derleme önceki paketi yerinde bırakır.
@@ -261,6 +289,32 @@ Bir style şunları değiştirebilir: `background` ve `text-color` (tek `"#RRGGB
 #### Varsayılan font (isteğe bağlı)
 
 Pakete eklenen karakterleri `minecraft:default` fontuna da katmak için `assets/pack.yml` içinde `default-font: true` yapıp paketi yeniden derleyin. Rozetler ve glyph'ler o zaman başka eklentilerin yazdığı metinlerde de (sohbet, tab, isim etiketi), örneğin `%vibecore_badge_vip%` ile görünür. Varsayılan olarak kapalıdır, çünkü bir bedeli vardır: paket özeti değişir, istemciler paketi yeniden indirir ve `minecraft:default` diğer tüm paketlerin provider'larıyla birleşir; iki pakette aynı kod noktası varsa resimlerden yalnız biri görünür.
+
+#### Sabit karakterler ve çizim kaynakları
+
+Başka bir yapılandırma belirli bir karakter bekliyorsa glyph'e `codepoint: "U+E900"` (özel kullanım alanı U+E000-U+F8FF) verin; `source: "yazar, lisans, adres"` görselin nereden geldiğini kaydeder ve paketteki `vibecore-mapping.txt` içinde listelenir. Rozet dosyaları da aynı `source` anahtarını alır.
+
+#### Başka paketleri birleştirme
+
+Diğer Java kaynak paketlerini `assets/packs/` klasörüne koyup listeleyin:
+
+```yaml
+merge:
+  - {file: other.zip, license: "CC BY 4.0, by Someone"}
+merge-conflicts: reject     # veya keep-first
+```
+
+Font dosyaları provider listeleri eklenerek birleşir (önce VibeCore, sonra liste sırası), hiçbir font ezilmez; yeni glyph'ler içeri alınan paketlerin kullandığı özel kullanım karakterlerinden kaçınır. İçeriği farklı başka bir yol veya bir fontta iki kez tanımlanan karakter çakışmadır: varsayılan olarak derleme reddedilir ve çakışmalar adlarıyla bildirilir; `keep-first` önceki dosyayı tutar ve her çakışmayı konsola ve `vibecore-mapping.txt` dosyasına, her paketin özeti ve belirtilen lisansıyla birlikte yazar. Lisans dosyaları `licenses/<paket>/` altına kopyalanır. `item` override'ları birleştirilmez, `overlays` veya `filter` bölümlü paketler reddedilir; yalnız yeniden dağıtma hakkınız olan paketleri ekleyin. Sınırlar: 8 paket, her biri 32 MiB, açılmış 128 MiB.
+
+Başka bir paket eklentisi `packs/vibecore-java.zip` dosyasını kendisi de dağıtabilir; o durumda `pack.send-on-join` kapalı kalsın. Sohbet, tab ve isim etiketi eklentileri `%vibecore_badge_<kimlik>%` ve `%vibecore_glyph_<kimlik>%` placeholder'larını kullanır (`default-font: true` ile).
+
+#### Slot vurgusu
+
+`slot-highlight: none` istemcinin üzerine gelme vurgusunu gizler, `"#ffd70080"` gibi bir renk boyar, `{back: a.png, front: b.png}` (24x24) değiştirir. Bu bir istemci dokusudur; paket yüklüyken tek tek menü veya slotlara değil **bütün** envanter ekranlarına uygulanır: sunucuya farenin hangi slotta olduğu bildirilmez. Anahtar yazılmazsa vanilla vurgu ve paket değişmez.
+
+#### Tasarım geçmişi
+
+Rozet dosyalarını, `assets/pack.yml` dosyasını veya `assets/images/` klasörünü değiştiren her başarılı derleme `data/history/` altında saklanır (en fazla 50 sürüm, 64 MiB). `/vibecore pack undo`, `redo` ve `revert <numara>` bu dosyaları geri yükleyip yeniden yükleme yapar; henüz derlenmemiş düzenlemeler önce saklanır. `pack history` listeler (yetki `vibecore.pack.history`). Birleştirilen paketler geçmişe dahil değildir.
 
 #### Ekran arka planları ve ikonlar
 

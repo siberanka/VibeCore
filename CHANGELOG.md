@@ -4,6 +4,11 @@
 
 ### Added
 
+- Badge styles take `layers` (frame, highlight, shadow, text, icon, image and painting, with order, visibility and opacity), file-based pixel tools (pencil, eraser, line, rectangle, ellipse, fill, shade, eyedropper, brush, pixel-perfect, mirroring, rectangle, lasso and magic-wand selection, move), plus `width`, `left-spacing`, `hue` and a fixed `codepoint`; glyphs and badges can record their artwork `source`.
+- Other Java resource packs in `assets/packs/` can be merged into the built pack: font providers are appended, conflicts reject the build or are recorded with `keep-first`, and imported licences are listed.
+- `slot-highlight` in `assets/pack.yml` tints, hides or replaces the client's inventory hover highlight.
+- Design history with `/vibecore pack history`, `undo`, `redo` and `revert` (`vibecore.pack.history`).
+- Menu effects `connect` (send through a proxy) and `link` (clickable fixed `https://` link).
 - Menu, shop and hub screens take `background: <id>` from `assets/pack.yml`, either a picture drawn by VibeCore (dark or light chest panels, four declared on a first install) or your own PNG; titles stay in place through negative advances, also shown to `<space:pixels>` in any text.
 - `model:` accepts a bare pack item id on menu items, shop entries and shop categories and is checked against the pack; the built-in `invisible` model and `hide-tooltip` make click areas over a background.
 - Badges can be drawn from a `style` section (colour presets, gradients, border, shadow, highlight, icon, Turkish letters) instead of naming an image; `vip`, `mvp` and `staff` are written on a first install and enlarged previews are written to `packs/badges/`.
