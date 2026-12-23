@@ -118,9 +118,14 @@ public final class PackModule implements VibeModule, Listener {
                 loaded.problems().forEach(problem -> plugin.getLogger().warning("  " + problem));
                 throw new IllegalStateException("data/glyphs.txt is unreadable; refusing to reassign glyphs");
             }
+            if (loaded.orThrow().first() < GlyphMigration.FIRST_CODE_POINT) {
+                throw new IllegalStateException("data/glyphs.txt still uses characters below U+E200; "
+                        + "restart the server to move them");
+            }
             registry = loaded.orThrow();
         } else {
-            registry = StableIdRegistry.glyphs("glyph:vibecore", 0xE000, 0xF8FF);
+            registry = StableIdRegistry.glyphs("glyph:vibecore", GlyphMigration.FIRST_CODE_POINT,
+                    GlyphMigration.LAST_CODE_POINT);
         }
         plugin.getServer().getPluginManager().registerEvents(this, plugin);
         hostProblems = applyHost();

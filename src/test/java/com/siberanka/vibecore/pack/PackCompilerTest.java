@@ -48,7 +48,7 @@ class PackCompilerTest {
     }
 
     private static StableIdRegistry registry() {
-        return StableIdRegistry.glyphs("glyph:vibecore", 0xE000, 0xF8FF);
+        return StableIdRegistry.glyphs("glyph:vibecore", 0xE200, 0xF8FF);
     }
 
     private static List<String> entries(byte[] zip) throws IOException {
@@ -96,9 +96,9 @@ class PackCompilerTest {
                 "assets/vibecore/textures/item/ruby.png", "pack.mcmeta", "vibecore-mapping.txt"),
                 entries(first.zip()));
         assertTrue(entry(first.zip(), "pack.mcmeta").contains("\"pack_format\": 46"));
-        assertTrue(entry(first.zip(), "assets/vibecore/font/glyphs.json").contains("\"\""));
+        assertTrue(entry(first.zip(), "assets/vibecore/font/glyphs.json").contains("\"\""));
         assertTrue(entry(first.zip(), "assets/vibecore/items/ruby.json").contains("vibecore:item/ruby"));
-        assertEquals(0xE000, first.glyphs().get("coin"));
+        assertEquals(0xE200, first.glyphs().get("coin"));
     }
 
     @Test

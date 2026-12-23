@@ -8,6 +8,8 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.util.function.UnaryOperator;
 import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -48,7 +50,10 @@ public final class DesignHistory {
 
     /** The design files as they are now, as one deterministic archive. */
     public synchronized byte[] capture() throws IOException {
-        Map<String, byte[]> files = current();
+        return archive(current());
+    }
+
+    private static byte[] archive(Map<String, byte[]> files) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(buffer, StandardCharsets.UTF_8)) {
             for (Map.Entry<String, byte[]> file : files.entrySet()) {
@@ -147,6 +152,20 @@ public final class DesignHistory {
     }
 
     private OptionalInt restore(TreeMap<Integer, Path> stored, int number) throws IOException {
+        Map<String, byte[]> files = read(stored, number);
+        for (String name : current().keySet()) {
+            if (!files.containsKey(name)) {
+                Files.delete(AtomicFiles.resolveContained(data, name));
+            }
+        }
+        for (Map.Entry<String, byte[]> file : files.entrySet()) {
+            AtomicFiles.write(AtomicFiles.resolveContained(data, file.getKey()), file.getValue());
+        }
+        setCursor(number);
+        return OptionalInt.of(number);
+    }
+
+    private static Map<String, byte[]> read(TreeMap<Integer, Path> stored, int number) throws IOException {
         Map<String, byte[]> files = new TreeMap<>();
         try (ZipInputStream zip = new ZipInputStream(
                 new ByteArrayInputStream(Files.readAllBytes(stored.get(number))))) {
@@ -161,16 +180,42 @@ public final class DesignHistory {
                 files.put(entry.getName(), content);
             }
         }
-        for (String name : current().keySet()) {
-            if (!files.containsKey(name)) {
-                Files.delete(AtomicFiles.resolveContained(data, name));
+        return files;
+    }
+
+    /**
+     * Applies a change to the text files inside every kept revision, so that restoring one does not bring
+     * back what the change removed. A revision is copied to {@code backups} before it is replaced.
+     *
+     * @return the number of revisions that changed
+     */
+    synchronized int rewrite(UnaryOperator<String> change, Path backups, GlyphMigration.Writer writer)
+            throws IOException {
+        TreeMap<Integer, Path> stored = stored();
+        int changed = 0;
+        for (var revision : stored.entrySet()) {
+            Map<String, byte[]> files = read(stored, revision.getKey());
+            boolean differs = false;
+            for (var file : files.entrySet()) {
+                if (file.getKey().endsWith(".yml")) {
+                    String text = new String(file.getValue(), StandardCharsets.UTF_8);
+                    String next = change.apply(text);
+                    if (!next.equals(text)) {
+                        file.setValue(next.getBytes(StandardCharsets.UTF_8));
+                        differs = true;
+                    }
+                }
+            }
+            if (differs) {
+                Path path = revision.getValue();
+                FileTime time = Files.getLastModifiedTime(path);
+                GlyphMigration.keep(backups.resolve(path.getFileName().toString()), Files.readAllBytes(path), writer);
+                writer.write(path, archive(files));
+                Files.setLastModifiedTime(path, time);
+                changed++;
             }
         }
-        for (Map.Entry<String, byte[]> file : files.entrySet()) {
-            AtomicFiles.write(AtomicFiles.resolveContained(data, file.getKey()), file.getValue());
-        }
-        setCursor(number);
-        return OptionalInt.of(number);
+        return changed;
     }
 
     private static boolean managed(String name) {

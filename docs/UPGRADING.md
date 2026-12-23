@@ -24,6 +24,19 @@ Behaviour that became stricter in 0.1.0:
 - The built-in pack host closes requests that do not arrive within ten seconds.
 - Command templates refuse unusual player names and server control commands written with a namespace.
 
+### Glyph characters move to U+E200 and above
+
+Bedrock shows its own symbols at U+E000 to U+E1FF, so glyphs, backgrounds and badges now use U+E200 to U+F8FF. On the first start, an install that has characters below that range is converted automatically and one line in the log says how many characters and files changed:
+
+- Ids stay the same, released ids keep their reservation, and characters already at U+E200 or above do not change.
+- The characters are also replaced in VibeCore's YAML files (typed directly, as `\uE000`, or in a `codepoint` pin), in text variables and in the design history.
+- The old registry is kept as `data/glyphs.txt.before-e200`, changed files under `data/backup-e200/`, and `data/glyph-migration-e200.txt` lists every old and new character with its id.
+- The pack changes, so it is rebuilt; players need the new pack. Upload it again if you host it yourself.
+
+VibeCore cannot change what other plugins stored. If a character from `%vibecore_glyph_...%`, `%vibecore_badge_...%` or click-to-copy was pasted into a chat, tab, scoreboard or permission configuration, replace it using the mapping file, or better, use the placeholder. A `codepoint` pin below U+E200 in a file that was never built is now refused with a message.
+
+If the conversion fails, the log says why, the old registry stays and the pack module does not start; fix the cause and restart. To go back to a development build, restore the whole `plugins/VibeCore/` backup.
+
 Message files in `plugins/VibeCore/lang/` only override single messages, so new messages appear without any change. A file that contains a key VibeCore does not know is rejected.
 
 Delete `plugins/PlaceholderAPI/expansions/VibeCore-PlaceholderAPI-*-SNAPSHOT.jar` before adding the 0.1.0 expansion.

@@ -62,13 +62,16 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         }
     }
 
-    /** Parses {@code U+E900}; null when it is not a private use code point of the BMP. */
+    /**
+     * Parses {@code U+E900}; null when it is outside the private use area that glyphs may use, which starts at
+     * {@link GlyphMigration#FIRST_CODE_POINT}.
+     */
     public static Integer codepoint(String text) {
         if (!text.matches("[Uu]\\+[EeFf][0-9A-Fa-f]{3}")) {
             return null;
         }
         int value = Integer.parseInt(text.substring(2), 16);
-        return value >= 0xE000 && value <= 0xF8FF ? value : null;
+        return value >= GlyphMigration.FIRST_CODE_POINT && value <= GlyphMigration.LAST_CODE_POINT ? value : null;
     }
 
     public record Item(String id, AssetImage texture) {
@@ -149,7 +152,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             String pinned = entry.text("codepoint", "", 8);
             Integer codepoint = codepoint(pinned);
             if (!pinned.isEmpty() && codepoint == null) {
-                entry.report("codepoint", "format", "expected a code point from U+E000 to U+F8FF");
+                entry.report("codepoint", "format", "expected a code point from U+E200 to U+F8FF");
             }
             String source = entry.text("source", "", 256);
             String image = entry.text("image", "", 128);

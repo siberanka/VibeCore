@@ -385,7 +385,7 @@ Set `default-font: true` in `assets/pack.yml` and rebuild to also append the pac
 
 ### Fixed characters and artwork sources
 
-A glyph takes `codepoint: "U+E900"` (private use, U+E000 to U+F8FF) when other configuration expects that exact character, and `source: "author, licence, address"` to record where artwork came from; sources are listed in `vibecore-mapping.txt` inside the pack. Badge files take the same `source` key.
+A glyph takes `codepoint: "U+E900"` (private use, U+E200 to U+F8FF; Bedrock uses the characters below for its own symbols) when other configuration expects that exact character, and `source: "author, licence, address"` to record where artwork came from; sources are listed in `vibecore-mapping.txt` inside the pack. Badge files take the same `source` key.
 
 ### Merging other packs
 

@@ -8,6 +8,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.SortedMap;
 import java.util.TreeMap;
 import java.util.TreeSet;
 
@@ -62,6 +63,52 @@ public final class StableIdRegistry {
 
     public String name() {
         return name;
+    }
+
+    /** The lowest value this registry hands out. */
+    public int first() {
+        return min;
+    }
+
+    /**
+     * A registry over a new range.
+     *
+     * @param moved old value to new value, for every identifier or tombstone that was below the new range
+     */
+    public record Raised(StableIdRegistry registry, SortedMap<Integer, Integer> moved) {
+    }
+
+    /**
+     * The same identifiers over {@code first..last}: values inside it stay, values below it get the lowest
+     * free ones in their old order, and tombstones move in the same way. Reserved values below the range are
+     * dropped, as nothing is handed out there any more. This registry is not changed, and the same registry
+     * always gives the same result.
+     */
+    public Result<Raised> raised(int first, int last) {
+        StableIdRegistry next = new StableIdRegistry(name, first, last);
+        byValue.tailMap(first, true).headMap(last, true).forEach((value, id) -> next.bind(id, value));
+        next.tombstones.putAll(tombstones.tailMap(first, true).headMap(last, true));
+        next.reserved.addAll(reserved.tailSet(first, true).headSet(last, true));
+        TreeMap<Integer, Integer> moved = new TreeMap<>();
+        TreeMap<Integer, Identifier> below = new TreeMap<>(byValue.headMap(first, false));
+        below.putAll(tombstones.headMap(first, false));
+        int candidate = first;
+        for (Map.Entry<Integer, Identifier> entry : below.entrySet()) {
+            while (candidate <= last && !next.isFree(candidate)) {
+                candidate++;
+            }
+            if (candidate > last) {
+                return Result.rejected(name, "exhausted", "no free value left in " + first + ".." + last);
+            }
+            if (byValue.containsKey(entry.getKey())) {
+                next.bind(entry.getValue(), candidate);
+            } else {
+                next.tombstones.put(candidate, entry.getValue());
+            }
+            moved.put(entry.getKey(), candidate);
+        }
+        next.revision = 0;
+        return Result.accepted(new Raised(next, moved));
     }
 
     public long revision() {

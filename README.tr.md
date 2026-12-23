@@ -294,7 +294,7 @@ Pakete eklenen karakterleri `minecraft:default` fontuna da katmak için `assets/
 
 #### Sabit karakterler ve çizim kaynakları
 
-Başka bir yapılandırma belirli bir karakter bekliyorsa glyph'e `codepoint: "U+E900"` (özel kullanım alanı U+E000-U+F8FF) verin; `source: "yazar, lisans, adres"` görselin nereden geldiğini kaydeder ve paketteki `vibecore-mapping.txt` içinde listelenir. Rozet dosyaları da aynı `source` anahtarını alır.
+Başka bir yapılandırma belirli bir karakter bekliyorsa glyph'e `codepoint: "U+E900"` (özel kullanım alanı U+E200-U+F8FF; altındaki karakterleri Bedrock kendi sembolleri için kullanır) verin; `source: "yazar, lisans, adres"` görselin nereden geldiğini kaydeder ve paketteki `vibecore-mapping.txt` içinde listelenir. Rozet dosyaları da aynı `source` anahtarını alır.
 
 #### Başka paketleri birleştirme
 

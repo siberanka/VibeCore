@@ -27,6 +27,7 @@ import com.siberanka.vibecore.integration.placeholder.PlaceholderApi;
 import com.siberanka.vibecore.integration.placeholder.PlaceholderValues;
 import com.siberanka.vibecore.menu.MenuModule;
 import com.siberanka.vibecore.pack.GlyphIndex;
+import com.siberanka.vibecore.pack.GlyphMigration;
 import com.siberanka.vibecore.pack.PackModule;
 import com.siberanka.vibecore.runtime.ModuleContext;
 import com.siberanka.vibecore.runtime.VariableService;
@@ -82,6 +83,8 @@ public final class VibeCorePlugin extends JavaPlugin {
             List.of("assets/pack.yml", "badges/vip.yml", "badges/mvp.yml", "badges/staff.yml")
                     .forEach(this::saveIfMissing);
         }
+        // before anything reads the files that may contain glyph characters
+        moveGlyphs();
         loader = new CoreStateLoader(getDataFolder().toPath(), this::getResource);
 
         Result<CoreState> initial = loader.load();
@@ -132,6 +135,18 @@ public final class VibeCorePlugin extends JavaPlugin {
         VibeCoreCommand executor = new VibeCoreCommand(this, messages);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
+    }
+
+    private void moveGlyphs() {
+        try {
+            GlyphMigration.run(getDataFolder().toPath()).ifPresent(moved -> getLogger().info(
+                    "Moved " + moved.characters() + " glyph character(s) to U+E200 and above and updated "
+                            + moved.files() + " file(s); the pack is rebuilt. Old files are in data/, the old and new "
+                            + "characters in data/glyph-migration-e200.txt. Update other plugins that stored them."));
+        } catch (IOException | IllegalStateException failure) {
+            getLogger().log(java.util.logging.Level.SEVERE, "Glyph characters could not be moved; the old registry "
+                    + "is unchanged and the pack module will not start until a restart succeeds", failure);
+        }
     }
 
     private void saveIfMissing(String resource) {

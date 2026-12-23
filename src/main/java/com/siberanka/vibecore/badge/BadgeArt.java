@@ -154,7 +154,7 @@ public final class BadgeArt {
         String pinned = reader.text("codepoint", "", 8);
         var codepoint = com.siberanka.vibecore.pack.PackSource.codepoint(pinned);
         if (!pinned.isEmpty() && codepoint == null) {
-            reader.report("codepoint", "format", "expected a private use code point from U+E000 to U+F8FF");
+            reader.report("codepoint", "format", "expected a private use code point from U+E200 to U+F8FF");
         }
         int height = reader.integer("height", rows, 4, 64);
         int ascent = reader.integer("ascent", Math.min(height, height * 9 / HEIGHT), -64, 64);

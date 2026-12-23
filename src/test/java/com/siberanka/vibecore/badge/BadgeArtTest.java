@@ -74,7 +74,7 @@ class BadgeArtTest {
         badge("team/admin", "schema-version: 1\nname: Admin\nstyle: {text: ADMIN, preset: ruby}\n");
         PackSource source = PackSource.load(dataFolder).orThrow();
         assertEquals(Set.of("badge_team_admin"), source.glyphs().keySet());
-        var pack = PackCompiler.compile(source, StableIdRegistry.glyphs("glyph:vibecore", 0xE000, 0xF8FF)).orThrow();
+        var pack = PackCompiler.compile(source, StableIdRegistry.glyphs("glyph:vibecore", 0xE200, 0xF8FF)).orThrow();
         assertTrue(pack.glyphs().containsKey("badge_team_admin"));
         BadgeCatalog catalog = BadgeCatalog.load(dataFolder, source.glyphs().keySet()).orThrow();
         assertEquals("badge_team_admin",

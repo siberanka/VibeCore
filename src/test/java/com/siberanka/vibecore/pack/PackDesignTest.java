@@ -78,7 +78,7 @@ class PackDesignTest {
     }
 
     private static StableIdRegistry registry() {
-        return StableIdRegistry.glyphs("glyph:vibecore", 0xE000, 0xF8FF);
+        return StableIdRegistry.glyphs("glyph:vibecore", 0xE200, 0xF8FF);
     }
 
     private static Map<String, String> entries(byte[] zip) throws IOException {
@@ -95,26 +95,26 @@ class PackDesignTest {
     void aFixedCodepointIsHonouredAndReservedFromOthers() throws IOException {
         write("assets/images/coin.png", png(8));
         write("assets/pack.yml", "schema-version: 1\nglyphs:\n  aaa: {image: coin.png}\n"
-                + "  zzz: {image: coin.png, codepoint: \"U+E000\", source: \"Own work\"}\n");
+                + "  zzz: {image: coin.png, codepoint: \"U+E200\", source: \"Own work\"}\n");
         StableIdRegistry registry = registry();
         PackCompiler.Output pack = build(registry).orThrow();
-        assertEquals(0xE000, pack.glyphs().get("zzz"));
-        assertEquals(0xE001, pack.glyphs().get("aaa"));
+        assertEquals(0xE200, pack.glyphs().get("zzz"));
+        assertEquals(0xE201, pack.glyphs().get("aaa"));
         assertTrue(entries(pack.zip()).get("vibecore-mapping.txt").contains("Own work"));
         write("assets/pack.yml", "schema-version: 1\nglyphs:\n  aaa: {image: coin.png}\n"
-                + "  zzz: {image: coin.png, codepoint: \"U+E001\"}\n");
-        assertFalse(build(registry).isAccepted(), "aaa owns U+E001");
+                + "  zzz: {image: coin.png, codepoint: \"U+E201\"}\n");
+        assertFalse(build(registry).isAccepted(), "aaa owns U+E201");
     }
 
     @Test
     void importedFontsAreAppendedAndNewGlyphsAvoidTheirCharacters() throws IOException {
         source("default-font: true\nmerge:\n  - {file: other.zip, license: \"CC0\"}\n");
         pack("other.zip", Map.of("pack.mcmeta", "{\"pack\":{\"pack_format\":46,\"description\":\"x\"}}",
-                "assets/minecraft/font/default.json", font(0xE000), "assets/other/textures/font/a.png", "a",
+                "assets/minecraft/font/default.json", font(0xE200), "assets/other/textures/font/a.png", "a",
                 "LICENSE.txt", "licence text", "../escape", "no"));
         PackCompiler.Output pack = build(registry()).orThrow();
         Map<String, String> files = entries(pack.zip());
-        assertEquals(0xE001, pack.glyphs().get("coin"));
+        assertEquals(0xE201, pack.glyphs().get("coin"));
         String font = files.get("assets/minecraft/font/default.json");
         assertTrue(font.indexOf("vibecore:font/coin.png") < font.indexOf("other:a.png"), font);
         assertEquals("licence text", files.get("licenses/other/LICENSE.txt"));
@@ -141,7 +141,7 @@ class PackDesignTest {
         source("default-font: true\n");
         StableIdRegistry registry = registry();
         build(registry).orThrow();
-        pack("other.zip", Map.of("assets/minecraft/font/default.json", font(0xE000)));
+        pack("other.zip", Map.of("assets/minecraft/font/default.json", font(0xE200)));
         source("default-font: true\nmerge: [{file: other.zip}]\n");
         assertFalse(build(registry).isAccepted());
     }

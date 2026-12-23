@@ -23,6 +23,10 @@ First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is of
 
 - Deterministic Java pack with glyphs, item models, screen backgrounds, slot highlight and an opt-in default font, merging of other packs, design history with undo, redo and revert, delivery on join or by command, and an optional built-in host.
 
+### Glyph characters
+
+- Glyphs use U+E200 to U+F8FF, so none collides with Bedrock's own symbol pages and both editions share one mapping. Installs from development builds are converted on first start, with ids and tombstones kept and backups written; see [Upgrading](docs/UPGRADING.md).
+
 ### Administration and integrations
 
 - Admin panel (cursor screen, clickable chat or console) for modules and whitelisted settings.

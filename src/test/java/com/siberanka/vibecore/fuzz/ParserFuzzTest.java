@@ -177,7 +177,7 @@ class ParserFuzzTest {
         String player = UUID.randomUUID().toString();
         String variables = "vibecore-variables 1\nplayer " + player + " vibecore:a text aGVsbG8\n"
                 + "global - vibecore:b number 1.5\n";
-        String registry = StableIdRegistry.glyphs("glyph:vibecore", 0xE000, 0xF8FF).serialize();
+        String registry = StableIdRegistry.glyphs("glyph:vibecore", 0xE200, 0xF8FF).serialize();
         String trade = "2026-12-05T10:15:30Z shop-trade player=" + player
                 + " name=Steve shop=farm entry=wheat kind=buy material=wheat amount=16 price=24";
         repeat(3000, (mutator, round) -> {
