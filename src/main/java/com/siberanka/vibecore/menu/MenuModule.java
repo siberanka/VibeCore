@@ -381,8 +381,14 @@ public final class MenuModule implements VibeModule, Listener {
     private Component renderTitle(Player viewer, MenuArguments arguments, MenuSession session) {
         MenuPlaceholders.Context first = placeholders(viewer, session.page(), session.pageCount(), 1);
         String expanded = MenuPlaceholders.expand(session.menu().title(), first);
-        return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer, catalog.currencies()), null,
-                arguments.resolver());
+        return backed(session.menu(), viewer, context.text().render(MenuArguments.rewrite(expanded), viewer,
+                context.world(viewer, catalog.currencies()), null, arguments.resolver()));
+    }
+
+    /** Puts the menu's background, if it has one and the viewer can show it, in front of the title. */
+    private Component backed(MenuDefinition menu, Player viewer, Component title) {
+        return menu.background() == null ? title : context.glyphs().background(menu.background(), viewer.getUniqueId())
+                .map(background -> (Component) Component.textOfChildren(background, title)).orElse(title);
     }
 
     private MenuPlaceholders.Context placeholders(Player viewer, MenuSession session) {
@@ -485,15 +491,35 @@ public final class MenuModule implements VibeModule, Listener {
 
     /**
      * Re-renders the title of an open paginated menu, whose title may show the page number. Paper has
-     * no non-deprecated way to retitle an open inventory in 1.21.4.
+     * no non-deprecated way to retitle an open inventory in 1.21.4, and the legacy setter drops fonts, so a
+     * title with a background or glyphs is shown by reopening the same session with a new inventory.
      */
     // 1.21.4 offers no component-based retitling of an open view; only the legacy string setter exists
     @SuppressWarnings("deprecation")
     private void refreshTitle(MenuSession session, Player viewer) {
-        if (session.menu().pages() != null && !session.isClosed()
-                && viewer.getOpenInventory().getTopInventory().getHolder(false) == session) {
-            viewer.getOpenInventory().setTitle(TITLE_SERIALIZER.serialize(render(session.menu().title(), viewer, session)));
+        if (session.menu().pages() == null || session.isClosed()
+                || viewer.getOpenInventory().getTopInventory().getHolder(false) != session) {
+            return;
         }
+        if (!session.menu().fontTitle()) {
+            viewer.getOpenInventory().setTitle(TITLE_SERIALIZER.serialize(render(session.menu().title(), viewer, session)));
+        } else if (session.scheduleReopen()) {
+            // next tick: an inventory must not be opened from inside its own click event
+            tasks.runLater(() -> reopen(session, viewer), 1);
+        }
+    }
+
+    private void reopen(MenuSession session, Player viewer) {
+        session.reopened();
+        if (session.isClosed() || !viewer.isOnline()
+                || viewer.getOpenInventory().getTopInventory().getHolder(false) != session) {
+            return;
+        }
+        layout(session, viewer);
+        session.attach(backed(session.menu(), viewer, render(session.menu().title(), viewer, session)));
+        draw(session, viewer);
+        // closing the replaced inventory is ignored: it no longer belongs to the session
+        viewer.openInventory(session.getInventory());
     }
 
     private ItemStack build(ItemLook look, Player viewer, MenuSession session) {
@@ -517,6 +543,9 @@ public final class MenuModule implements VibeModule, Listener {
             }
             if (look.customModelData() != null) {
                 meta.setCustomModelData(look.customModelData());
+            }
+            if (Boolean.TRUE.equals(look.hideTooltip())) {
+                meta.setHideTooltip(true);
             }
             if (look.head() != null && meta instanceof SkullMeta skull) {
                 skull.setPlayerProfile(profile(look.head(), viewer));
@@ -672,7 +701,8 @@ public final class MenuModule implements VibeModule, Listener {
 
     @EventHandler(priority = EventPriority.MONITOR)
     public void onClose(InventoryCloseEvent event) {
-        if (event.getInventory().getHolder(false) instanceof MenuSession session) {
+        if (event.getInventory().getHolder(false) instanceof MenuSession session
+                && event.getInventory().equals(session.getInventory())) {
             finish(session, event.getPlayer() instanceof Player player ? player : null);
         }
     }

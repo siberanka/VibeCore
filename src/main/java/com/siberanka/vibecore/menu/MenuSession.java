@@ -38,6 +38,7 @@ public final class MenuSession implements InventoryHolder {
     private int quantity = 1;
     private long lastClickNanos = Long.MIN_VALUE;
     private boolean busy;
+    private boolean reopening;
     private boolean closed;
 
     /** Creates the session; the inventory is attached once the first title can be rendered. */
@@ -181,6 +182,19 @@ public final class MenuSession implements InventoryHolder {
         busy = true;
         lastClickNanos = nowNanos;
         return true;
+    }
+
+    /** Marks a pending reopen; returns false when one is already pending. */
+    boolean scheduleReopen() {
+        if (reopening) {
+            return false;
+        }
+        reopening = true;
+        return true;
+    }
+
+    void reopened() {
+        reopening = false;
     }
 
     void endClick() {

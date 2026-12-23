@@ -436,4 +436,41 @@ class ShopTest {
         Files.delete(folder.resolve("shops/example.yml"));
         assertTrue(load(folder).isAccepted(), "the exported copy loads once the shop file is gone");
     }
+
+    @Test
+    void backgroundsAndModelsReachTheGeneratedMenus() {
+        Map<String, Object> entries = new LinkedHashMap<>();
+        entries.put("ruby", entry("material", "emerald", "buy", 5, "model", "ruby", "confirm", true));
+        Map<String, Object> document = shop(entries);
+        document.put("background", "shop");
+        ShopDefinition shop = parse(document).orThrow();
+        assertNull(shop.filler(), "a background replaces the border");
+
+        var documents = ShopMenus.compile(shop, ShopMenus.Naming.live(null));
+        for (var generated : documents.entrySet()) {
+            MenuDefinition menu = asMenu(generated.getValue(), generated.getKey()).orThrow();
+            assertEquals("shop", menu.background());
+            assertEquals(Set.of("ruby"), menu.packItems());
+        }
+        document.put("filler", "black_stained_glass_pane");
+        assertEquals("black_stained_glass_pane", parse(document).orThrow().filler());
+    }
+
+    @Test
+    void unknownBackgroundsAndPackItemsRejectTheCatalog(@TempDir Path folder) throws IOException {
+        Files.createDirectories(folder.resolve("menus"));
+        Files.writeString(folder.resolve("menus/art.yml"), "schema-version: 1\ntitle: A\nbackground: nothing\n"
+                + "items:\n  a: {slot: 0, material: stone, model: ghost}\n  b: {slot: 1, material: stone, "
+                + "model: invisible, hide-tooltip: true}\n");
+        var result = MenuCatalog.load(folder, ShopTest::exists, Set.of(), Map.of());
+        List<String> codes = result.problems().stream().map(Problem::code).toList();
+        assertEquals(List.of("unknown-background", "unknown-pack-item"), codes, result.problems().toString());
+
+        Files.createDirectories(folder.resolve("assets"));
+        Files.writeString(folder.resolve("assets/pack.yml"),
+                "schema-version: 1\nbackgrounds:\n  nothing: {rows: 3}\n");
+        Files.writeString(folder.resolve("menus/art.yml"),
+                "schema-version: 1\ntitle: A\nbackground: nothing\n");
+        assertTrue(MenuCatalog.load(folder, ShopTest::exists, Set.of(), Map.of()).isAccepted());
+    }
 }

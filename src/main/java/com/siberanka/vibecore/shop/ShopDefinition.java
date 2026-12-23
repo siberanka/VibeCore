@@ -19,13 +19,13 @@ import java.util.Objects;
  */
 public record ShopDefinition(Identifier id, String title, int rows, String permission, List<String> openCommands,
                              Category category, boolean confirm, int shiftMultiplier, int sellAllMax, String filler,
-                             Feedback feedback, List<Entry> entries, String currency) {
+                             Feedback feedback, List<Entry> entries, String currency, String background) {
 
     public ShopDefinition(Identifier id, String title, int rows, String permission, List<String> openCommands,
                           Category category, boolean confirm, int shiftMultiplier, int sellAllMax, String filler,
                           Feedback feedback, List<Entry> entries) {
         this(id, title, rows, permission, openCommands, category, confirm, shiftMultiplier, sellAllMax, filler,
-                feedback, entries, ShopCurrency.DEFAULT_ID);
+                feedback, entries, ShopCurrency.DEFAULT_ID, null);
     }
 
     /** Largest price of one bundle. */
@@ -43,7 +43,7 @@ public record ShopDefinition(Identifier id, String title, int rows, String permi
     }
 
     /** Hub listing of a shop. {@code order} sorts the hub; lower comes first. */
-    public record Category(String name, String icon, int order, List<String> lore) {
+    public record Category(String name, String icon, int order, List<String> lore, String model) {
         public Category {
             lore = List.copyOf(lore);
         }
@@ -61,11 +61,11 @@ public record ShopDefinition(Identifier id, String title, int rows, String permi
      */
     public record Entry(String key, String material, int amount, BigDecimal buy, BigDecimal sell, String name,
                         List<String> lore, String permission, Boolean confirm, Limit limit, Stock stock,
-                        String currency) {
+                        String currency, String model) {
         public Entry(String key, String material, int amount, BigDecimal buy, BigDecimal sell, String name,
                      List<String> lore, String permission, Boolean confirm, Limit limit, Stock stock) {
             this(key, material, amount, buy, sell, name, lore, permission, confirm, limit, stock,
-                    ShopCurrency.DEFAULT_ID);
+                    ShopCurrency.DEFAULT_ID, null);
         }
         public Entry {
             Objects.requireNonNull(key, "key");
@@ -122,12 +122,12 @@ public record ShopDefinition(Identifier id, String title, int rows, String permi
     }
 
     /** The hub's own settings from the reserved file {@code shops/hub.yml}. */
-    public record Hub(String title, String permission, List<String> openCommands) {
+    public record Hub(String title, String permission, List<String> openCommands, String background) {
         public Hub {
             openCommands = List.copyOf(openCommands);
         }
 
-        public static final Hub DEFAULT = new Hub(null, null, List.of());
+        public static final Hub DEFAULT = new Hub(null, null, List.of(), null);
     }
 
     public boolean confirms(Entry entry) {

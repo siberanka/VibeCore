@@ -54,6 +54,8 @@ import java.util.regex.Pattern;
  */
 public final class MenuParser {
 
+    private static final String PACK_PREFIX = "vibecore:";
+
     public static final MigrationChain SCHEMA = MigrationChain.of(1, List.of());
     public static final int MAX_ITEMS = 54;
     public static final int MAX_LORE_LINES = 32;
@@ -62,18 +64,21 @@ public final class MenuParser {
     private static final Pattern MATERIAL = Pattern.compile("[a-z0-9_]{1,64}");
     private static final Pattern PERMISSION = Pattern.compile("[a-z0-9_.-]{1,128}");
     private static final Set<String> ROOT_KEYS = Set.of(MigrationChain.VERSION_KEY, "title", "rows", "permission",
-            "open-condition", "on-open", "on-close", "items", "open-command", "pages", "max-quantity");
+            "open-condition", "on-open", "on-close", "items", "open-command", "pages", "max-quantity", "background");
     private static final Set<String> PAGES_KEYS = Set.of("slots", "entries");
     private static final Set<String> ITEM_KEYS = Set.of("slot", "slots", "material", "amount", "name", "lore", "glow",
-            "model", "custom-model-data", "head", "visible", "states", "actions");
+            "model", "custom-model-data", "head", "hide-tooltip", "visible", "states", "actions");
     private static final Set<String> ENTRY_KEYS = Set.of("material", "amount", "name", "lore", "glow",
-            "model", "custom-model-data", "head", "visible", "states", "actions");
+            "model", "custom-model-data", "head", "hide-tooltip", "visible", "states", "actions");
     private static final Set<String> STATE_KEYS = Set.of("when", "material", "amount", "name", "lore", "glow",
-            "model", "custom-model-data", "head");
-    private static final Pattern MODEL = Pattern.compile("[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}");
+            "model", "custom-model-data", "head", "hide-tooltip");
+    private static final Pattern MODEL = Pattern.compile("[a-z0-9_.-]{1,64}:[a-z0-9_./-]{1,128}|[a-z0-9_]{1,32}");
+    private static final Pattern PACK_ID = Pattern.compile("[a-z0-9_]{1,32}");
 
     private final Predicate<String> materialExists;
     private final List<Problem> problems = new ArrayList<>();
+    /** Bare item ids used as models; the catalog checks that the pack declares them. */
+    private final Set<String> packItems = new java.util.LinkedHashSet<>();
 
     private MenuParser(Predicate<String> materialExists) {
         this.materialExists = materialExists;
@@ -93,7 +98,8 @@ public final class MenuParser {
         }
         MenuParser parser = new MenuParser(materialExists);
         MenuDefinition definition = parser.menu(id, migrated.orThrow());
-        return parser.problems.isEmpty() ? Result.accepted(definition) : Result.rejected(parser.problems);
+        return parser.problems.isEmpty()
+                ? Result.accepted(definition.withPackItems(parser.packItems)) : Result.rejected(parser.problems);
     }
 
     private MenuDefinition menu(Identifier id, Map<String, Object> document) {
@@ -114,8 +120,12 @@ public final class MenuParser {
         List<Action> onClose = chain("on-close", document.get("on-close"));
         List<MenuItem> items = items(document.get("items"), rows * 9);
         MenuPages pages = pages(document.get("pages"), rows * 9, items);
+        String background = root.text("background", MAX_TEXT).orElse(null);
+        if (background != null && !PACK_ID.matcher(background).matches()) {
+            problems.add(new Problem("background", "format", "expected a background id from assets/pack.yml"));
+        }
         return new MenuDefinition(id, title, rows, permission, openCondition, onOpen, onClose, items, openCommands,
-                pages, maxQuantity);
+                pages, maxQuantity, background);
     }
 
     /**
@@ -348,7 +358,11 @@ public final class MenuParser {
         String model = null;
         if (section.get("model") != null) {
             if (section.get("model") instanceof String key && MODEL.matcher(key).matches()) {
-                model = key;
+                // a bare id is an item of the VibeCore pack
+                model = key.indexOf(':') < 0 ? PACK_PREFIX + key : key;
+                if (key.indexOf(':') < 0) {
+                    packItems.add(key);
+                }
             } else {
                 problems.add(new Problem(path + ".model", "format", "expected an item model key such as vibecore:coin"));
             }
@@ -368,11 +382,20 @@ public final class MenuParser {
                 problems.add(new Problem(path + ".head", "material", "heads need material player_head"));
             }
         }
+        Boolean hideTooltip = null;
+        Object rawHide = section.get("hide-tooltip");
+        if (rawHide instanceof Boolean flag) {
+            hideTooltip = flag;
+        } else if (rawHide != null) {
+            problems.add(new Problem(path + ".hide-tooltip", "type", "expected true or false"));
+        } else if (base) {
+            hideTooltip = false;
+        }
         if (problems.size() != before) {
             return null;
         }
         return new ItemLook(material, amount, name, base && lore == null ? List.of() : lore, glow,
-                model, customModelData, head);
+                model, customModelData, head, hideTooltip);
     }
 
     private String text(String path, Object raw) {

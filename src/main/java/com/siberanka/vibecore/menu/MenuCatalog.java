@@ -5,6 +5,7 @@ import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.logic.Action;
 import com.siberanka.vibecore.logic.Condition;
 import com.siberanka.vibecore.logic.Operand;
+import com.siberanka.vibecore.pack.PackSource;
 import com.siberanka.vibecore.project.DefinitionFiles;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.shop.ShopCatalog;
@@ -12,6 +13,7 @@ import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.variable.VariableDefinition;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.EnumSet;
 import java.util.HashSet;
 import java.util.List;
@@ -105,6 +107,7 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
             checkReferences(label(menu.id(), shops), menu, variables, menus.keySet(), materialExists, allowedCommands,
                     quotaKeys, currencies, problems);
         }
+        checkPackReferences(dataFolder, menus.values(), shops, problems);
         Map<Identifier, List<String>> declared = new TreeMap<>();
         menus.values().forEach(menu -> declared.put(menu.id(), menu.openCommands()));
         problems.addAll(OpenCommandNames.conflicts(declared, commandTaken, id -> label(id, shops)));
@@ -112,6 +115,30 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
             return Result.rejected(problems);
         }
         return Result.accepted(new MenuCatalog(menus, shops, currencies));
+    }
+
+    /** Backgrounds and bare item ids must exist in {@code assets/pack.yml}, which is only read when used. */
+    private static void checkPackReferences(Path dataFolder, Collection<MenuDefinition> menus, ShopCatalog shops,
+                                            List<Problem> problems) {
+        if (menus.stream().allMatch(menu -> menu.background() == null && menu.packItems().isEmpty())) {
+            return;
+        }
+        Result<PackSource> loaded = PackSource.load(dataFolder);
+        if (!loaded.isAccepted()) {
+            problems.addAll(loaded.problems());
+            return;
+        }
+        PackSource pack = loaded.orThrow();
+        for (MenuDefinition menu : menus) {
+            if (menu.background() != null && !pack.backgrounds().containsKey(menu.background())) {
+                problems.add(new Problem(label(menu.id(), shops) + ": background", "unknown-background",
+                        "'" + menu.background() + "' is not a background in assets/pack.yml"));
+            }
+            menu.packItems().stream().sorted()
+                    .filter(item -> !item.equals(PackSource.INVISIBLE_ITEM) && !pack.items().containsKey(item))
+                    .forEach(item -> problems.add(new Problem(label(menu.id(), shops) + ": model", "unknown-pack-item",
+                            "'" + item + "' is not an item in assets/pack.yml")));
+        }
     }
 
     /** File a menu came from: a shop file for generated menus, a menu file otherwise. */

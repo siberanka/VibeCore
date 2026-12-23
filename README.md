@@ -323,7 +323,23 @@ items:
   ruby: {texture: ruby.png}
 ```
 
-`/vibecore pack build` validates every file and writes `packs/vibecore-java.zip` with its SHA-1 for Java Edition 1.21.4 (pack format 46). Glyphs form their own font `vibecore:glyphs`, so no existing font is replaced; menus show them with `<glyph:coin>`. Items become `model: vibecore:ruby`. The same input always produces the same file. A glyph keeps its character across builds, and a removed glyph's character is never handed to another one. A failed build keeps the previous pack. Images are limited to 1 MiB, and glyph images to 256×256.
+`/vibecore pack build` validates every file and writes `packs/vibecore-java.zip` with its SHA-1 for Java Edition 1.21.4 (pack format 46). Glyphs form their own font `vibecore:glyphs`; menus show them with `<glyph:coin>`. With `default-font: true` (the default) the same characters are also appended to `minecraft:default` without replacing anything, so text written by other plugins shows them too. Items become `model: vibecore:ruby` (or just `model: ruby`). The same input always produces the same file. A glyph keeps its character across builds, and a removed glyph's character is never handed to another one. A failed build keeps the previous pack. Images are limited to 1 MiB, and glyph images to 256×256.
+
+### Screen backgrounds and icons
+
+The bundled `assets/pack.yml` already declares four drawn chest panels: `panel3`, `panel6` (dark) and `light3`, `light6`. Add `background: panel6` to a menu, a shop or `shops/hub.yml`, run `/vibecore reload` and offer the built pack:
+
+```yaml
+backgrounds:
+  panel6: {rows: 6, theme: dark}                       # drawn; fill, border and slot take "#RRGGBB" or "#RRGGBBAA"
+  vault: {image: vault.png, ascent: 13, offset-x: -8}  # your own picture, at most 256x256; these are the defaults
+```
+
+- A background is drawn behind the title; the title itself stays in place. A shop with a background has no border unless `filler` is set.
+- `model: ruby` on a menu item, state, page entry, shop entry or shop category shows a pack item (checked against `assets/pack.yml`). `model: invisible` with `hide-tooltip: true` makes a click area with nothing in it, for buttons painted on a background.
+- `<space:-8>` moves the following text by that many pixels, in any VibeCore text.
+- Players whose client reports that it declined or could not load the pack get plain titles. Players who were never offered the pack by VibeCore are assumed to have it (you may ship it through `server.properties` or another plugin).
+- A paginated screen with a background or glyphs in its title is reopened on a page change, because the server can only retitle an open inventory in the default font.
 
 To deliver the pack, upload `packs/vibecore-java.zip` after every build to an HTTPS address you control and set `pack.url` in `config.yml`. Clients check the file against the build's SHA-1, so the uploaded file must be the built one. `pack.send-on-join` offers it when players join and `/vibecore pack send [player|*]` offers it on demand. `pack.on-decline` decides whether players who decline or cannot load it stay online (`keep`) or are disconnected (`kick`); a pack is never re-offered in a loop. `/vibecore pack status` shows the responses of online players.
 

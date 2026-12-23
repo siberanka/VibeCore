@@ -1,7 +1,9 @@
 package com.siberanka.vibecore.pack;
 
 import com.siberanka.vibecore.core.validation.Result;
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
@@ -66,6 +68,33 @@ public record AssetImage(byte[] bytes, int width, int height, String sha256) {
             }
         } catch (IOException | RuntimeException malformed) {
             return Result.rejected(path, "format", "the PNG image is damaged");
+        }
+    }
+
+    /** A picture generated in memory, encoded as PNG. */
+    public static Result<AssetImage> of(String path, BufferedImage image) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            ImageIO.write(image, "png", out);
+            return read(path, out.toByteArray(), MAX_DIMENSION, MAX_DIMENSION);
+        } catch (IOException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    /** Columns up to and including the rightmost one that has a visible pixel; 0 for a blank picture. */
+    public int visibleWidth() {
+        try {
+            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
+            for (int x = image.getWidth() - 1; x >= 0; x--) {
+                for (int y = 0; y < image.getHeight(); y++) {
+                    if (image.getRGB(x, y) >>> 24 != 0) {
+                        return x + 1;
+                    }
+                }
+            }
+            return 0;
+        } catch (IOException impossible) {
+            throw new IllegalStateException(impossible);
         }
     }
 

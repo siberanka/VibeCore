@@ -22,7 +22,7 @@ import org.bukkit.entity.Player;
 /**
  * Renders owner-written MiniMessage text for one viewer. Besides formatting
  * it resolves {@code <player>}, {@code <var:key>}, {@code <data:name>},
- * {@code <papi:identifier>} and {@code <glyph:id>}. Every inserted value is
+ * {@code <papi:identifier>}, {@code <glyph:id>} and {@code <space:pixels>}. Every inserted value is
  * plain text, so values can never add click, hover or other tags.
  */
 public final class ViewerText {
@@ -75,7 +75,12 @@ public final class ViewerText {
                         placeholders.expand(viewer, joined(arguments)).orElse(""))));
         TagResolver glyph = TagResolver.resolver("glyph", (arguments, ignored) -> Tag.selfClosingInserting(
                 glyphs.component(joined(arguments)).orElse(Component.empty())));
-        return miniMessage.deserialize(template, variable, data, papi, glyph,
+        TagResolver space = TagResolver.resolver("space", (arguments, ignored) -> {
+            String pixels = joined(arguments);
+            return Tag.selfClosingInserting(pixels.matches("-?[0-9]{1,4}")
+                    ? glyphs.space(Integer.parseInt(pixels)) : Component.empty());
+        });
+        return miniMessage.deserialize(template, variable, data, papi, glyph, space,
                 Placeholder.unparsed("player", viewer.getName()),
                 PanelTags.render(panel, viewer), extra);
     }

@@ -39,11 +39,21 @@ public final class PackCompiler {
     private static final LocalDateTime FIXED_TIME = LocalDateTime.of(1980, 1, 1, 0, 0);
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
-    /** A built pack and the glyph code points it assigned. */
-    public record Output(byte[] zip, String sha1, Map<String, Integer> glyphs) {
+    /** Widest horizontal shift one {@code <space:n>} character provides; larger shifts combine several. */
+    public static final int MAX_SPACE_STEP = 512;
+
+    /** A background's character, the pixels it advances the text and where it is drawn. */
+    public record Backdrop(int codePoint, int advance, int offsetX) {
+    }
+
+    /** A built pack and the code points it assigned; {@code spaces} maps a shift in pixels to its character. */
+    public record Output(byte[] zip, String sha1, Map<String, Integer> glyphs, Map<Integer, Integer> spaces,
+                         Map<String, Backdrop> backgrounds) {
         public Output {
             zip = zip.clone();
             glyphs = Map.copyOf(glyphs);
+            spaces = Map.copyOf(spaces);
+            backgrounds = Map.copyOf(backgrounds);
         }
 
         @Override
@@ -65,6 +75,31 @@ public final class PackCompiler {
             }
             codes.put(glyph.id(), code.orThrow());
         }
+        boolean content = !source.glyphs().isEmpty() || !source.items().isEmpty() || !source.backgrounds().isEmpty();
+        Map<String, Backdrop> backdrops = new TreeMap<>();
+        for (PackSource.Background background : source.backgrounds().values()) {
+            Result<Integer> code = registry.allocate(new Identifier(NAMESPACE, "background/" + background.id()));
+            if (!code.isAccepted()) {
+                return Result.rejected(code.problems());
+            }
+            // the client's bitmap font advance: visible width scaled to the display height, plus one pixel
+            float scale = (float) background.height() / background.image().height();
+            int advance = (int) (0.5 + background.image().visibleWidth() * scale) + 1;
+            backdrops.put(background.id(), new Backdrop(code.orThrow(), advance, background.offsetX()));
+        }
+        Map<Integer, Integer> spaces = new TreeMap<>();
+        if (content) {
+            for (int step = 1; step <= MAX_SPACE_STEP; step *= 2) {
+                for (int shift : new int[] {-step, step}) {
+                    Result<Integer> code = registry.allocate(new Identifier(NAMESPACE,
+                            "space/" + (shift < 0 ? "n" : "p") + step));
+                    if (!code.isAccepted()) {
+                        return Result.rejected(code.problems());
+                    }
+                    spaces.put(shift, code.orThrow());
+                }
+            }
+        }
 
         Map<String, byte[]> files = new TreeMap<>();
         JsonObject pack = new JsonObject();
@@ -74,23 +109,38 @@ public final class PackCompiler {
         pack.add("pack", meta);
         files.put("pack.mcmeta", json(pack));
 
-        if (!source.glyphs().isEmpty()) {
+        if (content) {
             JsonArray providers = new JsonArray();
             for (PackSource.Glyph glyph : source.glyphs().values()) {
-                JsonObject provider = new JsonObject();
-                provider.addProperty("type", "bitmap");
-                provider.addProperty("file", NAMESPACE + ":font/" + glyph.id() + ".png");
-                provider.addProperty("ascent", glyph.ascent());
-                provider.addProperty("height", glyph.height());
-                JsonArray chars = new JsonArray();
-                chars.add(new String(Character.toChars(codes.get(glyph.id()))));
-                provider.add("chars", chars);
-                providers.add(provider);
+                providers.add(bitmap("font/" + glyph.id() + ".png", glyph.ascent(), glyph.height(),
+                        codes.get(glyph.id())));
                 files.put("assets/" + NAMESPACE + "/textures/font/" + glyph.id() + ".png", glyph.image().bytes());
             }
+            for (PackSource.Background background : source.backgrounds().values()) {
+                String file = "font/background/" + background.id() + ".png";
+                providers.add(bitmap(file, background.ascent(), background.height(),
+                        backdrops.get(background.id()).codePoint()));
+                files.put("assets/" + NAMESPACE + "/textures/" + file, background.image().bytes());
+            }
+            JsonObject advances = new JsonObject();
+            spaces.forEach((shift, code) -> advances.addProperty(new String(Character.toChars(code)), shift));
+            JsonObject space = new JsonObject();
+            space.addProperty("type", "space");
+            space.add("advances", advances);
+            providers.add(space);
             JsonObject font = new JsonObject();
             font.add("providers", providers);
-            files.put("assets/" + NAMESPACE + "/font/glyphs.json", json(font));
+            byte[] definition = json(font);
+            files.put("assets/" + NAMESPACE + "/font/glyphs.json", definition);
+            if (source.defaultFont()) {
+                // packs append providers to the default font, so plain characters work in other plugins' text
+                files.put("assets/minecraft/font/default.json", definition);
+            }
+            JsonObject invisible = new JsonObject();
+            JsonObject empty = new JsonObject();
+            empty.addProperty("type", "minecraft:empty");
+            invisible.add("model", empty);
+            files.put("assets/" + NAMESPACE + "/items/" + PackSource.INVISIBLE_ITEM + ".json", json(invisible));
         }
 
         for (PackSource.Item item : source.items().values()) {
@@ -112,7 +162,19 @@ public final class PackCompiler {
 
         files.put("vibecore-mapping.txt", mapping(source, codes));
         byte[] zip = zip(files);
-        return Result.accepted(new Output(zip, sha1(zip), codes));
+        return Result.accepted(new Output(zip, sha1(zip), codes, spaces, backdrops));
+    }
+
+    private static JsonObject bitmap(String file, int ascent, int height, int code) {
+        JsonObject provider = new JsonObject();
+        provider.addProperty("type", "bitmap");
+        provider.addProperty("file", NAMESPACE + ":" + file);
+        provider.addProperty("ascent", ascent);
+        provider.addProperty("height", height);
+        JsonArray chars = new JsonArray();
+        chars.add(new String(Character.toChars(code)));
+        provider.add("chars", chars);
+        return provider;
     }
 
     /** Human-readable list of every glyph and item in the pack. */
@@ -122,6 +184,8 @@ public final class PackCompiler {
         text.append("\nItem models\n");
         source.items().keySet().forEach(id ->
                 text.append(String.format("  %-32s model: %s:%s%n", id, NAMESPACE, id)));
+        text.append("\nBackgrounds (menu and shop files: background: <id>)\n");
+        source.backgrounds().keySet().forEach(id -> text.append("  ").append(id).append('\n'));
         return text.toString().getBytes(StandardCharsets.UTF_8);
     }
 

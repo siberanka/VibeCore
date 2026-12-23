@@ -82,6 +82,9 @@ public final class ShopMenus {
         if (naming.openCommands() && !shop.openCommands().isEmpty()) {
             document.put("open-command", shop.openCommands());
         }
+        if (shop.background() != null) {
+            document.put("background", shop.background());
+        }
         document.put("items", items);
         document.put("pages", map("slots", region(shop.rows()), "entries", entries));
         Map<Identifier, Map<String, Object>> ordered = new LinkedHashMap<>();
@@ -107,6 +110,9 @@ public final class ShopMenus {
             if (shop.permission() != null) {
                 entry.put("visible", map("has-permission", shop.permission()));
             }
+            if (category.model() != null) {
+                entry.put("model", category.model());
+            }
             entry.put("actions", map("left", List.of(emit("type", "open", "menu",
                     "vibecore:shops/" + shop.id().path()))));
             entries.put(key, entry);
@@ -121,7 +127,10 @@ public final class ShopMenus {
         if (!hub.openCommands().isEmpty()) {
             document.put("open-command", hub.openCommands());
         }
-        document.put("items", frame(6, "gray_stained_glass_pane", null));
+        if (hub.background() != null) {
+            document.put("background", hub.background());
+        }
+        document.put("items", frame(6, hub.background() == null ? "gray_stained_glass_pane" : null, null));
         document.put("pages", map("slots", region(6), "entries", entries));
         return document;
     }
@@ -203,6 +212,9 @@ public final class ShopMenus {
         item.put("amount", entry.amount());
         if (entry.name() != null) {
             item.put("name", entry.name());
+        }
+        if (entry.model() != null) {
+            item.put("model", entry.model());
         }
         item.put("lore", lore(shop, entry, quotas, confirm, multiplier, Side.OK, Side.OK));
         if (entry.permission() != null) {
@@ -491,6 +503,9 @@ public final class ShopMenus {
         if (entry.name() != null) {
             display.put("name", entry.name());
         }
+        if (entry.model() != null) {
+            display.put("model", entry.model());
+        }
         items.put("item", display);
         int[] steps = {-64, -16, -1, 1, 16, 64};
         int[] slots = {19, 20, 21, 23, 24, 25};
@@ -560,6 +575,9 @@ public final class ShopMenus {
             document.put("permission", shop.permission());
         }
         document.put("max-quantity", Math.max(1, Math.min(64, MenuEffect.MAX_ITEMS / entry.amount())));
+        if (shop.background() != null) {
+            document.put("background", shop.background());
+        }
         document.put("items", items);
         return document;
     }

@@ -50,14 +50,15 @@ public final class ShopParser {
     private static final Pattern KEY = Pattern.compile("[a-z0-9_-]{1,32}");
     private static final Pattern SOUND = Pattern.compile("none|([a-z0-9_.-]+:)?[a-z0-9_./-]+");
     private static final Set<String> ROOT_KEYS = Set.of(MigrationChain.VERSION_KEY, "title", "rows", "permission",
-            "open-command", "category", "confirm", "shift-multiplier", "sell-all-max", "filler", "feedback", "entries", "currency");
+            "open-command", "category", "confirm", "shift-multiplier", "sell-all-max", "filler", "feedback", "entries", "currency",
+            "background");
     private static final Set<String> HUB_KEYS = Set.of(MigrationChain.VERSION_KEY, "title", "permission",
-            "open-command");
-    private static final Set<String> CATEGORY_KEYS = Set.of("name", "icon", "slot", "lore");
+            "open-command", "background");
+    private static final Set<String> CATEGORY_KEYS = Set.of("name", "icon", "slot", "lore", "model");
     private static final Set<String> FEEDBACK_KEYS = Set.of("buy-message", "sell-message", "sell-all-message",
             "buy-sound", "sell-sound");
     private static final Set<String> ENTRY_KEYS = Set.of("material", "amount", "buy", "sell", "name", "lore",
-            "permission", "confirm", "limit", "stock", "currency");
+            "permission", "confirm", "limit", "stock", "currency", "model");
     private static final Set<String> LIMIT_KEYS = Set.of("amount", "per", "scope", "sells");
     private static final Set<String> STOCK_KEYS = Set.of("amount", "restock");
 
@@ -105,9 +106,10 @@ public final class ShopParser {
         root.rejectUnknownKeys(HUB_KEYS);
         String title = root.text("title", MAX_TEXT).orElse(null);
         String permission = parser.permission(root);
+        String background = root.text("background", MAX_TEXT).orElse(null);
         parser.problems.addAll(root.problems());
         List<String> commands = parser.openCommands(migrated.orThrow().get("open-command"));
-        return parser.problems.isEmpty() ? Result.accepted(new ShopDefinition.Hub(title, permission, commands))
+        return parser.problems.isEmpty() ? Result.accepted(new ShopDefinition.Hub(title, permission, commands, background))
                 : Result.rejected(parser.problems);
     }
 
@@ -120,7 +122,9 @@ public final class ShopParser {
         boolean confirm = root.bool("confirm", false);
         int shift = root.integer("shift-multiplier", ShopDefinition.DEFAULT_SHIFT_MULTIPLIER, 1, 16);
         int sellAllMax = root.integer("sell-all-max", ShopDefinition.MAX_SELL_ALL, 1, ShopDefinition.MAX_SELL_ALL);
-        String filler = filler(root);
+        String background = root.text("background", MAX_TEXT).orElse(null);
+        // a background is meant to be seen, so there is no border unless one is asked for
+        String filler = background != null && !root.has("filler") ? null : filler(root);
         String currency = currency(root, ShopCurrency.DEFAULT_ID);
         problems.addAll(root.problems());
         List<String> commands = openCommands(document.get("open-command"));
@@ -134,7 +138,7 @@ public final class ShopParser {
             }
         }
         return new ShopDefinition(id, title, rows, permission, commands, category, confirm, shift, sellAllMax, filler,
-                feedback, entries, currency);
+                feedback, entries, currency, background);
     }
 
     private String permission(MapReader root) {
@@ -200,10 +204,11 @@ public final class ShopParser {
         }
         int order = reader.integer("slot", 0, 0, 999);
         List<String> lore = loreLines(reader, copy(section).get("lore"), 4);
+        String model = reader.text("model", 200).orElse(null);
         for (Problem problem : reader.problems()) {
             problems.add(new Problem("category." + problem.path(), problem.code(), problem.detail()));
         }
-        return name == null ? null : new ShopDefinition.Category(name, icon, order, lore);
+        return name == null ? null : new ShopDefinition.Category(name, icon, order, lore, model);
     }
 
     private ShopDefinition.Feedback feedback(Object raw) {
@@ -313,6 +318,7 @@ public final class ShopParser {
         Boolean confirm = section.get("confirm") == null ? null : reader.bool("confirm", false);
         ShopDefinition.Limit limit = limit(reader, section.get("limit"), buy, sell);
         ShopDefinition.Stock stock = stock(reader, section.get("stock"), buy);
+        String model = reader.text("model", 200).orElse(null);
         for (Problem problem : reader.problems()) {
             problems.add(new Problem(path + "." + problem.path(), problem.code(), problem.detail()));
         }
@@ -320,7 +326,7 @@ public final class ShopParser {
             return null;
         }
         return new ShopDefinition.Entry(key, material, amount, buy, sell, name, lore, permission, confirm, limit,
-                stock, currency);
+                stock, currency, model);
     }
 
     private ShopDefinition.Limit limit(MapReader entry, Object raw, BigDecimal buy, BigDecimal sell) {

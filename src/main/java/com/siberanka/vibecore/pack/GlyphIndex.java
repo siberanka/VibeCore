@@ -2,8 +2,12 @@ package com.siberanka.vibecore.pack;
 
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.NamedTextColor;
 
 /**
  * Glyphs of the most recently built pack, shared with modules that render
@@ -14,9 +18,28 @@ public final class GlyphIndex {
 
     private static final Key FONT = Key.key(PackCompiler.NAMESPACE, "glyphs");
     private volatile Map<String, Integer> glyphs = Map.of();
+    private volatile Map<Integer, Integer> spaces = Map.of();
+    private volatile Map<String, PackCompiler.Backdrop> backgrounds = Map.of();
+    private final Set<UUID> withoutPack = ConcurrentHashMap.newKeySet();
 
     public void update(Map<String, Integer> glyphs) {
+        update(glyphs, Map.of(), Map.of());
+    }
+
+    public void update(Map<String, Integer> glyphs, Map<Integer, Integer> spaces,
+                       Map<String, PackCompiler.Backdrop> backgrounds) {
         this.glyphs = Map.copyOf(glyphs);
+        this.spaces = Map.copyOf(spaces);
+        this.backgrounds = Map.copyOf(backgrounds);
+    }
+
+    /** Records whether a player's client is known to lack the pack, so backgrounds are not drawn for them. */
+    public void packMissing(UUID player, boolean missing) {
+        if (missing) {
+            withoutPack.add(player);
+        } else {
+            withoutPack.remove(player);
+        }
     }
 
     public int size() {
@@ -30,7 +53,50 @@ public final class GlyphIndex {
 
     public Optional<Component> component(String id) {
         Integer code = glyphs.get(id);
-        return code == null ? Optional.empty()
-                : Optional.of(Component.text(new String(Character.toChars(code))).font(FONT));
+        return code == null ? Optional.empty() : Optional.of(font(new String(Character.toChars(code))));
+    }
+
+    /** Text that moves what follows by {@code pixels}; empty when the pack has no space characters yet. */
+    public Component space(int pixels) {
+        String characters = spaceCharacters(pixels);
+        return characters.isEmpty() ? Component.empty() : font(characters);
+    }
+
+    /**
+     * A background to put in front of an inventory title. It is drawn and then the position moves back, so
+     * the title that follows stays where it was.
+     *
+     * @return empty when the pack has no such background or the viewer is known not to have the pack
+     */
+    public Optional<Component> background(String id, UUID viewer) {
+        PackCompiler.Backdrop backdrop = backgrounds.get(id);
+        if (backdrop == null || withoutPack.contains(viewer)) {
+            return Optional.empty();
+        }
+        String characters = spaceCharacters(backdrop.offsetX())
+                + new String(Character.toChars(backdrop.codePoint()))
+                + spaceCharacters(-(backdrop.offsetX() + backdrop.advance()));
+        // white, so the title colour of the screen does not tint the picture
+        return Optional.of(font(characters).color(NamedTextColor.WHITE));
+    }
+
+    private String spaceCharacters(int pixels) {
+        StringBuilder characters = new StringBuilder();
+        int left = Math.max(-4 * PackCompiler.MAX_SPACE_STEP, Math.min(4 * PackCompiler.MAX_SPACE_STEP, pixels));
+        for (int step = PackCompiler.MAX_SPACE_STEP; step > 0 && left != 0; step /= 2) {
+            while (Math.abs(left) >= step) {
+                Integer code = spaces.get(left < 0 ? -step : step);
+                if (code == null) {
+                    return "";
+                }
+                characters.appendCodePoint(code);
+                left += left < 0 ? step : -step;
+            }
+        }
+        return characters.toString();
+    }
+
+    private static Component font(String characters) {
+        return Component.text(characters).font(FONT);
     }
 }

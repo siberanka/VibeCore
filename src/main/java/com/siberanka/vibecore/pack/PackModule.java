@@ -179,6 +179,7 @@ public final class PackModule implements VibeModule, Listener {
         }
         Player player = event.getPlayer();
         statuses.put(player.getUniqueId(), event.getStatus());
+        glyphs.packMissing(player.getUniqueId(), NOT_LOADED.contains(event.getStatus()));
         if (NOT_LOADED.contains(event.getStatus())) {
             if (delivery.get().kickOnDecline()) {
                 player.kick(messages.render(messages.localeOf(player), "pack.kick"));
@@ -191,6 +192,7 @@ public final class PackModule implements VibeModule, Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         statuses.remove(event.getPlayer().getUniqueId());
+        glyphs.packMissing(event.getPlayer().getUniqueId(), false);
     }
 
     /** The address clients download from: an explicit pack.url, else the running host's, else empty. */
@@ -334,9 +336,9 @@ public final class PackModule implements VibeModule, Listener {
             if (result.isAccepted()) {
                 registry = working;
                 lastBuild = result.orThrow();
-                glyphs.update(outcome.glyphs());
+                glyphs.update(outcome.pack().glyphs(), outcome.pack().spaces(), outcome.pack().backgrounds());
                 if (host != null) {
-                    host.serve(lastBuild.sha1(), outcome.zip());
+                    host.serve(lastBuild.sha1(), outcome.pack().zip());
                 }
                 lastProblems = List.of();
             } else {
@@ -347,17 +349,17 @@ public final class PackModule implements VibeModule, Listener {
         return true;
     }
 
-    private record Compiled(Result<Build> result, Map<String, Integer> glyphs, byte[] zip) {
+    private record Compiled(Result<Build> result, PackCompiler.Output pack) {
     }
 
     private Compiled compileAndWrite(StableIdRegistry working) throws IOException {
         Result<PackSource> source = PackSource.load(plugin.getDataFolder().toPath());
         if (!source.isAccepted()) {
-            return new Compiled(Result.rejected(source.problems()), Map.of(), null);
+            return new Compiled(Result.rejected(source.problems()), null);
         }
         Result<PackCompiler.Output> output = PackCompiler.compile(source.orThrow(), working);
         if (!output.isAccepted()) {
-            return new Compiled(Result.rejected(output.problems()), Map.of(), null);
+            return new Compiled(Result.rejected(output.problems()), null);
         }
         PackCompiler.Output pack = output.orThrow();
         AtomicFiles.writeString(registryFile, working.serialize());
@@ -365,6 +367,6 @@ public final class PackModule implements VibeModule, Listener {
         AtomicFiles.writeString(packFile.resolveSibling("vibecore-java.sha1"), pack.sha1() + "\n");
         Build build = new Build(pack.sha1(), pack.zip().length, pack.glyphs().size(),
                 source.orThrow().items().size(), Instant.now());
-        return new Compiled(Result.accepted(build), pack.glyphs(), pack.zip());
+        return new Compiled(Result.accepted(build), pack);
     }
 }

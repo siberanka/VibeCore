@@ -243,7 +243,23 @@ Bunun yerine en çok 64 anahtar kare (mutlak pozlar, kesin artan zamanlar) veril
 
 ### Kaynak paketi
 
-`modules.pack: true` ile açılır. İçerik `plugins/VibeCore/assets/pack.yml` dosyasında tanımlanır, PNG dosyaları `assets/images/` klasörüne konur. `/vibecore pack build` bütün dosyaları doğrular ve Java Edition 1.21.4 için (paket biçimi 46) `packs/vibecore-java.zip` dosyasını SHA-1 değeriyle yazar. Glyph'ler kendi `vibecore:glyphs` fontunu oluşturur, mevcut hiçbir font ezilmez; menüler bunları `<glyph:coin>` ile gösterir. Item'lar `model: vibecore:ruby` olur. Aynı girdi her zaman aynı dosyayı üretir; bir glyph karakterini korur ve silinen glyph'in karakteri başka birine verilmez. Başarısız derleme önceki paketi yerinde bırakır.
+`modules.pack: true` ile açılır. İçerik `plugins/VibeCore/assets/pack.yml` dosyasında tanımlanır, PNG dosyaları `assets/images/` klasörüne konur. `/vibecore pack build` bütün dosyaları doğrular ve Java Edition 1.21.4 için (paket biçimi 46) `packs/vibecore-java.zip` dosyasını SHA-1 değeriyle yazar. Glyph'ler kendi `vibecore:glyphs` fontunu oluşturur; menüler bunları `<glyph:coin>` ile gösterir. `default-font: true` (varsayılan) iken aynı karakterler hiçbir şeyi ezmeden `minecraft:default` fontuna da eklenir; böylece başka eklentilerin yazdığı metinlerde de görünür. Item'lar `model: vibecore:ruby` (veya kısaca `model: ruby`) olur. Aynı girdi her zaman aynı dosyayı üretir; bir glyph karakterini korur ve silinen glyph'in karakteri başka birine verilmez. Başarısız derleme önceki paketi yerinde bırakır.
+
+#### Ekran arka planları ve ikonlar
+
+Paketle gelen `assets/pack.yml` dört çizilmiş sandık paneli tanımlar: `panel3`, `panel6` (koyu) ve `light3`, `light6`. Bir menüye, mağazaya veya `shops/hub.yml` dosyasına `background: panel6` ekleyin, `/vibecore reload` çalıştırın ve derlenen paketi sunun:
+
+```yaml
+backgrounds:
+  panel6: {rows: 6, theme: dark}                       # çizilir; fill, border ve slot "#RRGGBB" veya "#RRGGBBAA" alır
+  vault: {image: vault.png, ascent: 13, offset-x: -8}  # kendi resminiz, en fazla 256x256; bunlar varsayılanlardır
+```
+
+- Arka plan başlığın arkasına çizilir; başlık yerinde kalır. Arka planlı mağazada `filler` yazılmadıkça çerçeve olmaz.
+- Menü item'ı, state, sayfa girdisi, mağaza girdisi veya mağaza kategorisinde `model: ruby` paket item'ını gösterir (`assets/pack.yml` ile denetlenir). `model: invisible` ve `hide-tooltip: true`, arka plana çizilmiş düğmeler için boş görünen tıklama alanı yapar.
+- `<space:-8>` VibeCore metinlerinde sonraki yazıyı o kadar piksel kaydırır.
+- İstemcisi paketi reddettiğini veya yükleyemediğini bildiren oyuncular düz başlık görür. VibeCore'un paket sunmadığı oyuncuların pakete sahip olduğu varsayılır (`server.properties` veya başka bir eklentiyle dağıtabilirsiniz).
+- Başlığında arka plan veya glyph olan sayfalı ekran, sayfa değişince yeniden açılır; çünkü sunucu açık envanterin başlığını yalnız varsayılan fontla değiştirebilir.
 
 Paketi dağıtmak için her derlemeden sonra `packs/vibecore-java.zip` dosyasını kontrol ettiğin bir HTTPS adresine yükle ve `config.yml` içindeki `pack.url` değerini ayarla; istemci dosyayı derlemenin SHA-1 değeriyle doğrular. `pack.send-on-join` girişte, `/vibecore pack send [oyuncu|*]` istendiğinde sunar. `pack.on-decline` reddeden veya yükleyemeyen oyuncunun kalmasını (`keep`) ya da atılmasını (`kick`) belirler; paket döngü halinde tekrar sunulmaz.
 

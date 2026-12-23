@@ -1,0 +1,21 @@
+# Content of the VibeCore resource pack (modules.pack: true). PNG files go in
+# assets/images/. See the "Resource pack" section of the README.
+schema-version: 1
+
+# Also add the characters to the default font, so badges and glyphs written by
+# other plugins (chat, tab list, name tags) show up too.
+default-font: true
+
+# Pictures behind menu and shop screens; use one with "background: panel6".
+# These are drawn by VibeCore. Use {image: my.png} for your own art (at most
+# 256x256, top left corner of the screen; move it with ascent and offset-x).
+backgrounds:
+  panel3: {rows: 3, theme: dark}
+  panel6: {rows: 6, theme: dark}
+  light3: {rows: 3, theme: light}
+  light6: {rows: 6, theme: light}
+
+# glyphs:
+#   coin: {image: coin.png, height: 8, ascent: 7}     # <glyph:coin>
+# items:
+#   ruby: {texture: ruby.png}                         # model: ruby

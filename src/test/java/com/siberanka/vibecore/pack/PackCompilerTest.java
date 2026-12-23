@@ -90,7 +90,8 @@ class PackCompilerTest {
 
         assertArrayEquals(first.zip(), second.zip(), "same input must give the same bytes");
         assertEquals(first.sha1(), second.sha1());
-        assertEquals(List.of("assets/vibecore/font/glyphs.json", "assets/vibecore/items/ruby.json",
+        assertEquals(List.of("assets/minecraft/font/default.json", "assets/vibecore/font/glyphs.json",
+                "assets/vibecore/items/invisible.json", "assets/vibecore/items/ruby.json",
                 "assets/vibecore/models/item/ruby.json", "assets/vibecore/textures/font/coin.png",
                 "assets/vibecore/textures/item/ruby.png", "pack.mcmeta", "vibecore-mapping.txt"),
                 entries(first.zip()));
@@ -144,5 +145,60 @@ class PackCompilerTest {
         PackCompiler.Output output = PackCompiler.compile(PackSource.load(dataFolder).orThrow(), registry()).orThrow();
         assertTrue(output.glyphs().isEmpty());
         assertEquals(40, output.sha1().length());
+    }
+
+    @Test
+    void backgroundsGetACharacterAnAdvanceAndSpaces() throws IOException {
+        image("panel.png", png(100, 50));
+        packYml("""
+                schema-version: 1
+                default-font: false
+                backgrounds:
+                  drawn: {rows: 3, theme: light}
+                  own: {image: panel.png, height: 25, ascent: 13, offset-x: -20}
+                """);
+        PackSource source = PackSource.load(dataFolder).orThrow();
+        assertEquals(176, source.backgrounds().get("drawn").image().width());
+        assertEquals(168, source.backgrounds().get("drawn").image().height());
+
+        PackCompiler.Output pack = PackCompiler.compile(source, registry()).orThrow();
+
+        assertEquals(177, pack.backgrounds().get("drawn").advance());
+        // only the leftmost pixel of the own picture is visible: 1 * 25/50 rounds to 1, plus 1
+        assertEquals(2, pack.backgrounds().get("own").advance());
+        assertEquals(20, pack.spaces().size());
+        String font = entry(pack.zip(), "assets/vibecore/font/glyphs.json");
+        assertTrue(font.contains("\"space\"") && font.contains("-512") && font.contains("font/background/own.png"), font);
+        assertFalse(entries(pack.zip()).contains("assets/minecraft/font/default.json"));
+
+        GlyphIndex index = new GlyphIndex();
+        index.update(pack.glyphs(), pack.spaces(), pack.backgrounds());
+        java.util.UUID viewer = java.util.UUID.randomUUID();
+        net.kyori.adventure.text.TextComponent own = (net.kyori.adventure.text.TextComponent)
+                index.background("own", viewer).orElseThrow();
+        // back 20 (16 + 4), the picture, forward 18 (16 + 2) so the title does not move
+        assertEquals(new String(new int[] {pack.spaces().get(-16), pack.spaces().get(-4),
+                pack.backgrounds().get("own").codePoint(), pack.spaces().get(16), pack.spaces().get(2)}, 0, 5),
+                own.content());
+        index.packMissing(viewer, true);
+        assertTrue(index.background("own", viewer).isEmpty(), "no picture without the pack");
+        assertTrue(index.background("nothing", java.util.UUID.randomUUID()).isEmpty());
+    }
+
+    @Test
+    void backgroundMistakesAreNamed() throws IOException {
+        image("panel.png", png(8, 8));
+        packYml("""
+                schema-version: 1
+                backgrounds:
+                  both: {rows: 3, image: panel.png}
+                  neither: {}
+                  color: {rows: 3, fill: blue}
+                  tall: {rows: 9}
+                items:
+                  invisible: {texture: panel.png}
+                """);
+        List<String> codes = PackSource.load(dataFolder).problems().stream().map(Problem::code).toList();
+        assertTrue(codes.containsAll(List.of("source", "format", "range", "reserved")), codes.toString());
     }
 }
