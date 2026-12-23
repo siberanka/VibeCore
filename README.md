@@ -275,7 +275,7 @@ sidebar:
     - ""
     - {text: "<red>Low health!", when: {compare: {left: {data: health}, op: "<", right: 6}}}
 ```
-- `/vibecore hud show <hud>`, `hide`, `reset` and `who` change or explain a player's HUD until they leave; acting on others needs `vibecore.hud.others`. A HUD whose `when` checks a permission can be chosen by yourself only while its condition holds.
+- `/vibecore hud show <hud>`, `hide`, `reset` and `who` change or explain a player's HUD until they leave; acting on others needs `vibecore.hud.others`. A HUD with a `when` condition can be chosen by yourself only while that condition holds (permission, group or any other data).
 - `/vibecore popup <popup> <player|*>` queues a title or action-bar popup for 0.5 to 600 seconds. Each player has a queue of 8; an action-bar popup takes the action bar while it is shown.
 
 ## Holograms
