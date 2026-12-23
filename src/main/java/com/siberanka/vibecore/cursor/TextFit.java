@@ -29,6 +29,8 @@ public final class TextFit {
     public static final int BACKDROP_HEIGHT = LINE_HEIGHT + BACKGROUND_EXTRA;
     /** Smallest scale at which text is still comfortably readable. */
     public static final double MIN_SCALE = 0.4;
+    /** Default floor of scroll list rows: longer rows are shortened and shown in full on hover. */
+    public static final double LIST_MIN_SCALE = 0.6;
     public static final double MAX_SCALE = 1.0;
     /** Safety margin on estimated widths, in font pixels per line. */
     private static final int SLACK = 2;
@@ -106,6 +108,16 @@ public final class TextFit {
      * ellipsis. The returned line width is chosen so the client only breaks lines where the text has newlines.
      */
     public static Result fit(String text, boolean bold, double cellWidth, double cellHeight, double maxScale) {
+        return fit(text, bold, cellWidth, cellHeight, maxScale, MIN_SCALE);
+    }
+
+    /**
+     * As {@link #fit(String, boolean, double, double, double)} with a higher floor. The floor gives way to the cell
+     * height, so a low cell still shows one whole line.
+     */
+    public static Result fit(String text, boolean bold, double cellWidth, double cellHeight, double maxScale,
+                             double minScale) {
+        double floor = Math.max(MIN_SCALE, Math.min(minScale, cellHeight / (LINE_HEIGHT * PIXEL)));
         List<String> lines = new ArrayList<>(List.of(text.split("\n", -1)));
         if (lines.size() > 1 && lines.getLast().isEmpty()) {
             lines.removeLast();
@@ -114,7 +126,7 @@ public final class TextFit {
         double scale = Math.min(max, Math.min(cellWidth / (Math.max(1, widest(lines, bold)) * PIXEL),
                 cellHeight / (blockHeight(lines.size()) * PIXEL)));
         int breakSpace = -1;
-        if (lines.size() == 1 && scale < TWO_LINE_BELOW) {
+        if (lines.size() == 1 && scale < Math.max(TWO_LINE_BELOW, floor)) {
             String line = lines.getFirst();
             List<String> best = null;
             int bestWidth = Integer.MAX_VALUE;
@@ -143,9 +155,9 @@ public final class TextFit {
             }
         }
         boolean shortened = false;
-        if (scale < MIN_SCALE) {
-            scale = MIN_SCALE;
-            int rows = Math.max(1, (int) Math.floor(cellHeight / (LINE_HEIGHT * PIXEL * scale)));
+        if (scale < floor) {
+            scale = floor;
+            int rows = Math.max(1, (int) Math.floor((cellHeight / (PIXEL * scale) + 1) / (LINE_HEIGHT + 1) + 1e-9));
             if (lines.size() > rows) {
                 lines = new ArrayList<>(lines.subList(0, rows));
                 lines.set(rows - 1, lines.get(rows - 1) + ELLIPSIS);

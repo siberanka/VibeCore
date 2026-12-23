@@ -45,6 +45,7 @@ final class CursorSession {
     private static final double LAYER_DEPTH = 0.002;
     private static final Color TRANSPARENT = Color.fromARGB(0);
     private static final Color MODAL_BACKGROUND = Color.fromARGB(0xFF182431);
+    private static final Color TOOLTIP_BACKGROUND = Color.fromARGB(250, 8, 12, 20);
     static final int BAR_CELLS = 12;
     private final ModuleContext context;
     private final Player viewer;
@@ -67,6 +68,10 @@ final class CursorSession {
     private final List<Label> tabLabels = new ArrayList<>();
     private String activeTab;
     private String hoveredTab;
+    /** Full text of a shortened label while it is hovered; spawned on first use. */
+    private TextDisplay tooltip;
+    private Label tooltipOf;
+    private Component tooltipText;
     private TextDisplay marker;
     private double markerDepth;
     private ScreenGeometry.Point markerPoint;
@@ -173,6 +178,7 @@ final class CursorSession {
             lists.put(element.key(), view);
             for (int i = 0; i < list.rowsVisible(); i++) {
                 view.rows.add(spawnLabel(WidgetMath.rowBounds(bounds, list, i), depth, true));
+                view.rows.get(i).floor = element.minScale() > 0 ? element.minScale() : TextFit.LIST_MIN_SCALE;
                 share("list:" + element.key(), view.rows.get(i));
             }
             Bounds indicator = new Bounds(bounds.x() + bounds.width() * 0.83, bounds.y(),
@@ -197,6 +203,9 @@ final class CursorSession {
                 }
             } else {
                 Label label = spawnLabel(bounds, depth, false);
+                if (element.minScale() > 0) {
+                    label.floor = element.minScale();
+                }
                 labels.put(element.key(), label);
                 if (element.fitGroup() != null) {
                     share("group:" + element.fitGroup(), label);
@@ -234,7 +243,9 @@ final class CursorSession {
         int lineWidth = Math.max(1, (int) Math.ceil(width / (scale * TextFit.PIXEL)));
         var display = spawn(bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2, depth,
                 scale, scale, lineWidth, TRANSPARENT, Component.empty(), !fitted);
-        return new Label(display, Component.empty(), width, height);
+        var label = new Label(display, Component.empty(), width, height);
+        label.bounds = bounds;
+        return label;
     }
 
     private TextDisplay background(Bounds bounds, double depth, Color color) {
@@ -450,6 +461,54 @@ final class CursorSession {
             markerPoint = point;
         }
         shareScales();
+        showTooltip(hovered == null ? null : hoveredLabel(hovered));
+    }
+
+    private Label hoveredLabel(Hit hovered) {
+        Element element = hovered.element();
+        if (element.widget() instanceof ScrollList) {
+            ListView view = lists.get(element.key());
+            int row = view.drawn.indexOf(hovered.entry());
+            return row < 0 ? null : view.rows.get(row);
+        }
+        return labels.get(element.key());
+    }
+
+    /** Shows the whole text of a shortened label above it, or below when there is no room above. */
+    private void showTooltip(Label label) {
+        if (label == null || !label.shown || !label.truncated) {
+            if (tooltipOf != null) {
+                setVisible(tooltip, false);
+                tooltipOf = null;
+            }
+            return;
+        }
+        if (label == tooltipOf && label.text.equals(tooltipText)) {
+            return;
+        }
+        var fit = TextFit.fit(PlainTextComponentSerializer.plainText().serialize(label.text), bold(label.text),
+                screen.width() * 0.96, screen.height() * 0.4, TextFit.LIST_MIN_SCALE);
+        Component shown = fit.shortened() || fit.breakSpace() > 0
+                ? Component.text(fit.text()).color(color(label.text)) : label.text;
+        double halfWidth = TextFit.widest(fit.lines(), bold(label.text)) * TextFit.PIXEL * fit.scale()
+                / screen.width() / 2;
+        double height = TextFit.blockHeight(fit.lines().size()) * TextFit.PIXEL * fit.scale() / screen.height();
+        Bounds cell = label.bounds;
+        double u = Math.clamp(cell.x() + cell.width() / 2, Math.min(halfWidth, 0.5), Math.max(1 - halfWidth, 0.5));
+        double above = cell.y() - height / 2 - 0.01;
+        double v = above - height / 2 >= 0 ? above : cell.y() + cell.height() + height / 2 + 0.01;
+        double depth = markerDepth - LAYER_DEPTH / 2;
+        if (tooltip == null) {
+            tooltip = spawn(u, v, depth, 1, 1, fit.lineWidth(), TOOLTIP_BACKGROUND, shown, true);
+        } else {
+            tooltip.teleport(location(u, v, depth));
+            tooltip.text(shown);
+            tooltip.setLineWidth(fit.lineWidth());
+        }
+        scale(tooltip, (float) fit.scale(), (float) fit.scale(), fit.lines().size());
+        setVisible(tooltip, true);
+        tooltipOf = label;
+        tooltipText = label.text;
     }
 
     private void drawElement(Element element, boolean active, Hit hovered, Predicate<Condition> test) {
@@ -547,7 +606,7 @@ final class CursorSession {
     }
 
     private static Component row(String text, NamedTextColor color) {
-        String singleLine = text.codePoints().limit(64).collect(StringBuilder::new,
+        String singleLine = text.codePoints().limit(256).collect(StringBuilder::new,
                 (line, cp) -> line.appendCodePoint(cp != '\n' && (Character.isWhitespace(cp) || Character.isISOControl(cp))
                         ? ' ' : cp),
                 StringBuilder::append).toString();
@@ -576,6 +635,7 @@ final class CursorSession {
         }
         label.display.text(shown);
         label.display.setLineWidth(fit.lineWidth());
+        label.truncated = fit.shortened();
         label.lines = fit.lines().size();
         label.natural = (float) fit.scale();
         label.applied = 0;
@@ -595,7 +655,7 @@ final class CursorSession {
 
     private static TextFit.Result measure(Label label, Component text) {
         return TextFit.fit(PlainTextComponentSerializer.plainText().serialize(text), bold(text),
-                label.width, label.height, TextFit.MAX_SCALE);
+                label.width, label.height, TextFit.MAX_SCALE, label.floor);
     }
 
     private static void resize(Label label, float scale) {
@@ -648,6 +708,9 @@ final class CursorSession {
         private boolean shown;
         private boolean selected;
         private boolean grouped;
+        private boolean truncated;
+        private double floor = TextFit.MIN_SCALE;
+        private Bounds bounds;
         private int lines = 1;
         private float natural = (float) TextFit.MAX_SCALE;
         private float reserved = (float) TextFit.MAX_SCALE;

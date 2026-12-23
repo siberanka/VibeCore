@@ -97,4 +97,39 @@ class TextFitTest {
         assertEquals(java.util.List.of("Name", "state text"), r.lines());
         assertEquals(-1, r.breakSpace());
     }
+
+    @Test
+    void aHigherFloorShortensInsteadOfShrinking() {
+        String id = "vibecore:shops/example/diamonds";
+        var shrunk = TextFit.fit(id, false, 1.58, 0.3, TextFit.MAX_SCALE);
+        var floored = TextFit.fit(id, false, 1.58, 0.3, TextFit.MAX_SCALE, TextFit.LIST_MIN_SCALE);
+        assertTrue(shrunk.scale() < TextFit.LIST_MIN_SCALE);
+        assertEquals(TextFit.LIST_MIN_SCALE, floored.scale(), 1e-6);
+        assertTrue(floored.shortened());
+        assertTrue(floored.text().endsWith("..."), floored.text());
+        assertTrue(TextFit.width(floored.text(), false) * TextFit.PIXEL * floored.scale() <= 1.58);
+    }
+
+    @Test
+    void theFloorLeavesShortTextAlone() {
+        var fit = TextFit.fit("Menu", false, 1.58, 0.3, TextFit.MAX_SCALE, TextFit.LIST_MIN_SCALE);
+        assertEquals("Menu", fit.text());
+        assertTrue(fit.scale() >= TextFit.LIST_MIN_SCALE);
+    }
+
+    @Test
+    void theFloorKeepsBothLinesOfARowThatIsHighEnough() {
+        var fit = TextFit.fit("Menu\nvibecore:shops/example/diamonds", false, 1.58, 0.297, TextFit.MAX_SCALE,
+                TextFit.LIST_MIN_SCALE);
+        assertEquals(2, fit.lines().size());
+        assertEquals("Menu", fit.lines().getFirst());
+        assertTrue(fit.lines().get(1).endsWith("..."), fit.text());
+    }
+
+    @Test
+    void theFloorYieldsToALowCell() {
+        var fit = TextFit.fit("Menu", false, 2, 0.12, TextFit.MAX_SCALE, TextFit.LIST_MIN_SCALE);
+        assertEquals("Menu", fit.text());
+        assertTrue(fit.scale() < TextFit.LIST_MIN_SCALE);
+    }
 }

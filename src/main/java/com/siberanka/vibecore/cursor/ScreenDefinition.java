@@ -42,9 +42,9 @@ public record ScreenDefinition(Identifier id, double width, double height, doubl
     }
 
     public record Element(String key, Bounds bounds, Condition visible, Condition enabled, Widget widget, String tab,
-                          String fitGroup) {
+                          String fitGroup, double minScale) {
         public Element(String key, Bounds bounds, Condition visible, Condition enabled, Widget widget) {
-            this(key, bounds, visible, enabled, widget, null, null);
+            this(key, bounds, visible, enabled, widget, null, null, 0);
         }
     }
 

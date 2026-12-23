@@ -36,11 +36,11 @@ import java.util.function.Predicate;
 /** Reads the versioned cursor screen schema without server dependencies. */
 public final class ScreenParser {
     static final int MAX_ELEMENTS = 64;
-    private static final int MAX_CONTENT_DISPLAYS = 126;
+    private static final int MAX_CONTENT_DISPLAYS = 125;
     private static final int MAX_ENTRIES = 200;
     private static final int MAX_ROWS = 10;
     private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command", "admin");
-    private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height", "tab", "fit-group");
+    private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height", "tab", "fit-group", "min-scale");
     private static final Map<String, Set<String>> FIELDS = Map.of(
             "button", Set.of("text", "hover-text", "click"),
             "toggle", Set.of("var", "module", "setting", "text-on", "text-off",
@@ -296,8 +296,10 @@ public final class ScreenParser {
         if (fitGroup != null && !fitGroup.matches("[a-z0-9_.-]+")) {
             reader.report("fit-group", "format", "expected a lower-case group name");
         }
+        double minScale = fields.containsKey("min-scale")
+                ? number(reader, fields, "min-scale", TextFit.MIN_SCALE, TextFit.MAX_SCALE) : 0;
         problems.addAll(reader.problems());
-        return new Element(key, bounds, visible, enabled, widget, tab, fitGroup);
+        return new Element(key, bounds, visible, enabled, widget, tab, fitGroup, minScale);
     }
 
     private ScrollList scrollList(MapReader reader, Map<?, ?> fields, Bounds local, Bounds bounds) {
