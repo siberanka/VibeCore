@@ -10,4 +10,4 @@ Include the affected version, exact Paper build and Java version, the relevant c
 
 ## Operator guidance
 
-Administrative commands require the `vibecore.admin.*` permissions, which default to operators. Grant them only to trusted staff. The planned editor, pack hosting and remote media features must complete their authentication, authorization, file access and resource limit reviews before they are enabled.
+Administrative commands require the `vibecore.admin.*` permissions, which default to operators. Grant them only to trusted staff. The built-in pack host is off by default; when you enable it, prefer a TLS proxy in front of it and open only its port. Treat resource packs, menu files and other configuration you download from others as untrusted: read what they run (`emit: command`, `link`, `connect`) before enabling them. The planned editor and remote media features must complete their authentication, authorization, file access and resource limit reviews before they are enabled.

@@ -65,6 +65,16 @@
 - VibeCore License (PolyForm Noncommercial 1.0.0 with additional terms) and NOTICE, packaged in the JAR.
 - Unit tests for configuration, messages, modules, workers, files, project model, variables and identity registry.
 
+### Security
+
+- YAML files are refused when their aliases multiply into a huge document or refer to themselves, and when they hold serialised objects.
+- Imported resource packs are bounded in every entry, and in the size and nesting of their JSON files.
+- The built-in pack host closes requests that do not arrive in time and connections that find no free slot, and counts one IPv6 /64 as one client.
+- A HUD that checks a permission can no longer be picked by a player its condition excludes.
+- Shops need `vibecore.shop.open` through every command, including open-commands and `/vibecore menu open`.
+- Command templates refuse unusual player names and server control commands written with a namespace.
+- Hologram saves can no longer land out of order, and damaged files or a legacy colour sign are reported instead of raising an error.
+
 ### Documentation
 
 - Architecture, roadmap, compatibility and dependency documents describe the implemented foundation.
