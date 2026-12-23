@@ -87,6 +87,10 @@ final class MenuCommand {
             messages.send(sender, "menu.unknown", "menu", args[1]);
             return;
         }
+        if (!module.mayOpenByCommand(sender, menu.get())) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
         // page:N may stand anywhere after the menu; the first one is the page, the rest are menu arguments
         List<String> kept = new ArrayList<>(List.of(args).subList(0, 2));
         int page = 0;

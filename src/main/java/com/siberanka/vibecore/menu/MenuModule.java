@@ -37,6 +37,8 @@ import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
+import java.util.function.Predicate;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -74,6 +76,7 @@ public final class MenuModule implements VibeModule, Listener {
     /** The plugin message channel proxies listen on. */
     public static final String PROXY_CHANNEL = "BungeeCord";
 
+    private static final String SHOP_PERMISSION = "vibecore.shop.open";
     private static final net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer TITLE_SERIALIZER =
             net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.builder().character('\u00a7')
                     .hexColors().useUnusualXRepeatedCharacterHexFormat().build();
@@ -231,6 +234,10 @@ public final class MenuModule implements VibeModule, Listener {
             messages.send(sender, "menu.console-target");
             return;
         }
+        if (!mayOpenByCommand(sender, menu)) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
         Result<MenuArguments> arguments = MenuArguments.sanitize(words);
         if (!arguments.isAccepted()) {
             messages.send(sender, "menu.args-invalid", "reason", arguments.problems().getFirst().detail());
@@ -287,6 +294,21 @@ public final class MenuModule implements VibeModule, Listener {
 
     public Optional<ShopDefinition> shop(Identifier id) {
         return Optional.ofNullable(catalog.shopCatalog().shops().get(id));
+    }
+
+    /**
+     * Whether a command sender may open this menu by command. A shop's menu needs the shop permission as
+     * well, however the command that asks for it is written.
+     */
+    public boolean mayOpenByCommand(CommandSender sender, MenuDefinition menu) {
+        Set<Identifier> shopMenus = new HashSet<>();
+        hubMenu().ifPresent(hub -> shopMenus.add(hub.id()));
+        shops().forEach(shop -> shopMenu(shop).ifPresent(found -> shopMenus.add(found.id())));
+        return mayOpenByCommand(shopMenus, menu.id(), sender::hasPermission);
+    }
+
+    static boolean mayOpenByCommand(Set<Identifier> shopMenus, Identifier menu, Predicate<String> has) {
+        return !shopMenus.contains(menu) || has.test(SHOP_PERMISSION);
     }
 
     /** The generated menu of a shop. */
