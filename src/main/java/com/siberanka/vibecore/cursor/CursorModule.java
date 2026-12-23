@@ -274,7 +274,8 @@ public final class CursorModule implements VibeModule, Listener {
                         }
                         case Slider slider -> {
                             var bounds = element.bounds();
-                            setSlider(session, slider, (point.u() - bounds.x()) / bounds.width(), 0);
+                            setSlider(session, slider, WidgetMath.sliderFraction(
+                                    (point.u() - bounds.x()) / bounds.width(), CursorSession.BAR_CELLS), 0);
                         }
                         case ScrollList ignored -> {
                             if (hit.entry() != null) {

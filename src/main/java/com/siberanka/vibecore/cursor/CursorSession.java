@@ -45,7 +45,7 @@ final class CursorSession {
     private static final double LAYER_DEPTH = 0.002;
     private static final Color TRANSPARENT = Color.fromARGB(0);
     private static final Color MODAL_BACKGROUND = Color.fromARGB(0xFF182431);
-    private static final int BAR_CELLS = 12;
+    static final int BAR_CELLS = 12;
     private final ModuleContext context;
     private final Player viewer;
     private final ScreenDefinition screen;

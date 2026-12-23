@@ -37,6 +37,16 @@ public final class WidgetMath {
         }
     }
 
+    /**
+     * Turns a click position along a slider (0 to 1 of its width) into a fraction of its range. The track is drawn
+     * as {@code cells} equal cells with the knob on one of them; the whole first and last cell select the minimum
+     * and maximum, and a click on any cell leaves the knob on that cell.
+     */
+    static double sliderFraction(double position, int cells) {
+        double edge = 1.0 / cells;
+        return Math.clamp((position - edge) / (1 - 2 * edge), 0, 1);
+    }
+
     static int wheelDirection(int previous, int next) {
         return Integer.signum(Math.floorMod(next - previous + 4, 9) - 4);
     }

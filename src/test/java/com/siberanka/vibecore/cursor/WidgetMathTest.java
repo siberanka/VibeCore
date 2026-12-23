@@ -87,6 +87,24 @@ class WidgetMathTest {
         return result;
     }
 
+    @Test
+    void theWholeEndCellsOfASliderSelectItsEnds() {
+        var range = new WidgetMath.Range(0, 20);
+        for (double position : new double[] {11.0 / 12, 0.95, 0.975, 0.985, 1}) {
+            assertEquals(20, range.at(WidgetMath.sliderFraction(position, 12), 1), "position " + position);
+            assertEquals(0, range.at(WidgetMath.sliderFraction(1 - position, 12), 1), "position " + (1 - position));
+        }
+        assertEquals(10, range.at(WidgetMath.sliderFraction(0.5, 12), 1));
+        assertEquals(19, range.at(WidgetMath.sliderFraction(0.875, 12), 1));
+    }
+
+    @Test
+    void clickingASliderCellLeavesTheKnobOnThatCell() {
+        for (int cell = 0; cell < 12; cell++) {
+            assertEquals(cell, Math.round(WidgetMath.sliderFraction((cell + 0.5) / 12, 12) * 11), "cell " + cell);
+        }
+    }
+
     private static Entry entry(String key) {
         return new Entry(key, new Button(key, key, List.of()), null, null);
     }

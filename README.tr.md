@@ -183,7 +183,7 @@ Her öğe benzersiz bir `key` ve üst kapsayıcının sol üst köşesinden norm
 | --- | --- |
 | `button` (varsayılan) | `text`, isteğe bağlı `hover-text`, `click` |
 | `toggle` | Mantıksal `var`, `text-on`, `text-off`, isteğe bağlı `hover-text-on`, `hover-text-off`, `on-change` |
-| `slider` | Sayısal `var`, `min`, `max`, `step`, isteğe bağlı `text`, `hover-text`, `on-change`. Çubuğa tıklayın veya üzerindeyken tekerleği çevirin. |
+| `slider` | Sayısal `var`, `min`, `max`, `step`, isteğe bağlı `text`, `hover-text`, `on-change`. Çubuğa tıklayın (ilk ve son hücrenin tamamı `min` ve `max` değerini seçer) veya üzerindeyken tekerleği çevirin. |
 | `progress` | Sayısal `value` (sabit değer, `{var: key}` veya `{data: name}`), `min`, `max`, isteğe bağlı `{percent}` içeren `text`. Yalnızca gösterim içindir. |
 | `list` | `rows-visible` (1–10), normalleştirilmiş `row-height`, en çok 200 `entries` kaydı. Her kayıt `key`, `text` ve isteğe bağlı `hover-text`, `visible`, `enabled`, `click` alır. Gösterge ilk görünür satırı ve görünür kayıtların toplamını gösterir. Satır metni tek satıra sığdırılır. |
 | `modal` | Koordinatları modala göre belirlenen `elements` ve isteğe bağlı `dismiss-outside` (varsayılan false). Açılana kadar gizlidir. Oturumda bir modal etkin olabilir ve imleç girdisi modalın sınırları içinde değerlendirilir. |

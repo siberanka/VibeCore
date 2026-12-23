@@ -237,7 +237,7 @@ Each element has a unique `key` and normalized `x`, `y`, `width` and `height` fr
 | --- | --- |
 | `button` (default) | `text`, optional `hover-text`, `click` |
 | `toggle` | Boolean `var`, `text-on`, `text-off`, optional `hover-text-on`, `hover-text-off`, `on-change` |
-| `slider` | Number `var`, `min`, `max`, `step`, optional `text`, `hover-text`, `on-change`. Click along the track or scroll while hovering. |
+| `slider` | Number `var`, `min`, `max`, `step`, optional `text`, `hover-text`, `on-change`. Click along the track (the whole first and last cell select `min` and `max`) or scroll while hovering. |
 | `progress` | Numeric `value` operand (literal, `{var: key}` or `{data: name}`), `min`, `max`, optional `text` with `{percent}`. Display only. |
 | `list` | `rows-visible` (1–10), normalized `row-height`, up to 200 `entries` with `key`, `text` and optional `hover-text`, `visible`, `enabled`, `click`. The position indicator shows the first visible row and total visible entries. Row templates resolve to single-line text fitted inside each row. |
 | `modal` | `elements` with coordinates relative to the modal, optional `dismiss-outside` (default false). Hidden until opened. One modal can be active per session, and its rectangle confines hit testing. |
