@@ -74,7 +74,7 @@ public final class ShopMenus {
         Map<String, Object> items = frame(shop.rows(), shop.filler(), naming.hub());
         Map<String, Object> document = new LinkedHashMap<>();
         document.put("schema-version", 1);
-        document.put("title", shop.title());
+        document.put("title", currencyText(shop.title(), shop.currency()));
         document.put("rows", shop.rows());
         if (shop.permission() != null) {
             document.put("permission", shop.permission());
@@ -266,8 +266,14 @@ public final class ShopMenus {
 
     /** The condition of one buy side; with {@code times} the amounts scale with the selector quantity. */
     private static Object buyWhen(ShopDefinition.Entry entry, List<QuotaSpec> quotas, Side side, boolean times) {
-        Object afford = map("has-money", times ? map("amount", price(entry.buy()), "times", "quantity")
-                : price(entry.buy()));
+        Map<String, Object> payment = map("amount", price(entry.buy()));
+        if (times) {
+            payment.put("times", "quantity");
+        }
+        if (!ShopCurrency.DEFAULT_ID.equals(entry.currency())) {
+            payment.put("currency", entry.currency());
+        }
+        Object afford = map("has-money", payment);
         Object open = quotaOpen(quotas, false, times);
         return switch (side) {
             case OK -> all(java.util.Arrays.asList(afford, open));
@@ -311,7 +317,7 @@ public final class ShopMenus {
 
     private static List<String> lore(ShopDefinition shop, ShopDefinition.Entry entry, List<QuotaSpec> quotas,
                                      boolean confirm, int multiplier, Side buy, Side sell) {
-        List<String> lines = new ArrayList<>(entry.lore());
+        List<String> lines = new ArrayList<>(entry.lore().stream().map(line -> currencyText(line, entry.currency())).toList());
         if (!lines.isEmpty()) {
             lines.add("");
         }
@@ -322,7 +328,7 @@ public final class ShopMenus {
                 case SHORT -> "buy-short";
                 case BLOCKED -> "buy-blocked";
             };
-            lines.add("{lang:shop.lore." + key + "|" + amount + "|" + plain(entry.buy()) + "}");
+            lines.add("{lang:shop.lore." + key + "|" + amount + "|" + priceToken(entry.buy(), entry.currency()) + "}");
         }
         if (entry.sell() != null) {
             String key = switch (sell) {
@@ -330,7 +336,7 @@ public final class ShopMenus {
                 case SHORT -> "sell-none";
                 case BLOCKED -> "sell-blocked";
             };
-            lines.add("{lang:shop.lore." + key + "|" + amount + "|" + plain(entry.sell()) + "}");
+            lines.add("{lang:shop.lore." + key + "|" + amount + "|" + priceToken(entry.sell(), entry.currency()) + "}");
         }
         quotas.forEach(spec -> lines.add(quotaLine(spec)));
         lines.add("");
@@ -403,9 +409,9 @@ public final class ShopMenus {
         int items = entry.amount() * multiplier;
         List<Object> chain = new ArrayList<>();
         quotaEmits(chain, quotas, false, multiplier, times);
-        chain.add(emit("type", "money-take", "amount", price(total)));
+        chain.add(currencyEffect(entry, "type", "money-take", "amount", price(total)));
         chain.add(emit("type", "item-give", "material", entry.material(), "amount", items));
-        chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "buy"));
+        chain.add(currencyEffect(entry, "type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "buy"));
         feedback(chain, shop.feedback().buySound(), "entity.experience_orb.pickup", 1.1,
                 message(shop.feedback().buyMessage(), "shop.msg.bought", entry, items, total));
         return chain;
@@ -416,8 +422,8 @@ public final class ShopMenus {
         List<Object> chain = new ArrayList<>();
         quotaEmits(chain, quotas, true, 1, times);
         chain.add(emit("type", "item-take", "material", entry.material(), "amount", entry.amount()));
-        chain.add(emit("type", "money-give", "amount", price(entry.sell())));
-        chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell"));
+        chain.add(currencyEffect(entry, "type", "money-give", "amount", price(entry.sell())));
+        chain.add(currencyEffect(entry, "type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell"));
         feedback(chain, shop.feedback().sellSound(), "entity.villager.trade", 1.0,
                 message(shop.feedback().sellMessage(), "shop.msg.sold", entry, entry.amount(), entry.sell()));
         return chain;
@@ -425,9 +431,9 @@ public final class ShopMenus {
 
     private static List<Object> sellAllChain(ShopDefinition shop, ShopDefinition.Entry entry) {
         List<Object> chain = new ArrayList<>();
-        chain.add(emit("type", "sell-all", "material", entry.material(), "amount", entry.amount(),
+        chain.add(currencyEffect(entry, "type", "sell-all", "material", entry.material(), "amount", entry.amount(),
                 "price", price(entry.sell()), "max", shop.sellAllMax()));
-        chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell-all"));
+        chain.add(currencyEffect(entry, "type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell-all"));
         String text = shop.feedback().sellAllMessage() != null
                 ? tokens(shop.feedback().sellAllMessage(), entry, 0, BigDecimal.ZERO)
                 : "{lang:shop.msg.sold-all|" + entry.material() + "}";
@@ -437,13 +443,13 @@ public final class ShopMenus {
 
     private static String message(String override, String key, ShopDefinition.Entry entry, int items, BigDecimal total) {
         return override != null ? tokens(override, entry, items, total)
-                : "{lang:" + key + "|" + items + "|" + plain(total) + "|" + entry.material() + "}";
+                : "{lang:" + key + "|" + items + "|" + priceToken(total, entry.currency()) + "|" + entry.material() + "}";
     }
 
     /** Replaces the owner tokens {@code {amount}}, {@code {price}} and {@code {item}} of a feedback override. */
     private static String tokens(String text, ShopDefinition.Entry entry, int items, BigDecimal total) {
         return text.replace("{amount}", items > 0 ? "{items:" + items + "}" : "")
-                .replace("{price}", total.signum() > 0 ? "{cost:" + plain(total) + "}" : "")
+                .replace("{price}", total.signum() > 0 ? "{cost:" + priceToken(total, entry.currency()) + "}" : "{sale-total}")
                 .replace("{item}", "{item:" + entry.material() + "}");
     }
 
@@ -472,13 +478,13 @@ public final class ShopMenus {
             }
             items.put("filler", map("slots", border, "material", shop.filler(), "name", "<gray> "));
         }
-        List<String> lore = new ArrayList<>(entry.lore());
+        List<String> lore = new ArrayList<>(entry.lore().stream().map(line -> currencyText(line, entry.currency())).toList());
         lore.add("{lang:shop.select.quantity|" + amount + "}");
         if (entry.buy() != null) {
-            lore.add("{lang:shop.select.total-buy|" + plain(entry.buy()) + "}");
+            lore.add("{lang:shop.select.total-buy|" + priceToken(entry.buy(), entry.currency()) + "}");
         }
         if (entry.sell() != null) {
-            lore.add("{lang:shop.select.total-sell|" + plain(entry.sell()) + "}");
+            lore.add("{lang:shop.select.total-sell|" + priceToken(entry.sell(), entry.currency()) + "}");
         }
         quotas.forEach(spec -> lore.add(quotaLine(spec)));
         Map<String, Object> display = map("slot", 13, "material", entry.material(), "amount", entry.amount(), "lore", lore);
@@ -498,14 +504,14 @@ public final class ShopMenus {
         if (entry.buy() != null) {
             List<Object> chain = new ArrayList<>();
             quotaEmits(chain, quotas, false, 1, true);
-            chain.add(emit("type", "money-take", "amount", price(entry.buy()), "times", "quantity"));
+            chain.add(currencyEffect(entry, "type", "money-take", "amount", price(entry.buy()), "times", "quantity"));
             chain.add(emit("type", "item-give", "material", entry.material(), "amount", entry.amount(),
                     "times", "quantity"));
-            chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "buy"));
+            chain.add(currencyEffect(entry, "type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "buy"));
             feedback(chain, shop.feedback().buySound(), "entity.experience_orb.pickup", 1.1,
                     message(shop.feedback().buyMessage(), "shop.msg.bought", entry, entry.amount(), entry.buy()));
             Map<String, Object> buy = map("slot", 29, "material", "emerald", "name", "{lang:shop.select.buy}",
-                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.buy()) + "}"));
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + priceToken(entry.buy(), entry.currency()) + "}"));
             List<Object> states = new ArrayList<>();
             if (hasBuyQuota(quotas)) {
                 states.add(map("when", buyWhen(entry, quotas, Side.BLOCKED, true), "material", "barrier",
@@ -514,7 +520,7 @@ public final class ShopMenus {
             }
             states.add(map("when", buyWhen(entry, quotas, Side.SHORT, true), "material", "gray_dye",
                     "name", "{lang:shop.select.buy-short}",
-                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.buy()) + "}")));
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + priceToken(entry.buy(), entry.currency()) + "}")));
             buy.put("states", states);
             buy.put("actions", map("left", chain));
             items.put("buy", buy);
@@ -524,12 +530,12 @@ public final class ShopMenus {
             quotaEmits(chain, quotas, true, 1, true);
             chain.add(emit("type", "item-take", "material", entry.material(), "amount", entry.amount(),
                     "times", "quantity"));
-            chain.add(emit("type", "money-give", "amount", price(entry.sell()), "times", "quantity"));
-            chain.add(emit("type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell"));
+            chain.add(currencyEffect(entry, "type", "money-give", "amount", price(entry.sell()), "times", "quantity"));
+            chain.add(currencyEffect(entry, "type", "shop-trade", "shop", shop.id().path(), "entry", entry.key(), "kind", "sell"));
             feedback(chain, shop.feedback().sellSound(), "entity.villager.trade", 1.0,
                     message(shop.feedback().sellMessage(), "shop.msg.sold", entry, entry.amount(), entry.sell()));
             Map<String, Object> sell = map("slot", 33, "material", "gold_ingot", "name", "{lang:shop.select.sell}",
-                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.sell()) + "}"));
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + priceToken(entry.sell(), entry.currency()) + "}"));
             List<Object> states = new ArrayList<>();
             if (hasSellQuota(quotas)) {
                 states.add(map("when", sellWhen(entry, quotas, Side.BLOCKED, true), "material", "barrier",
@@ -538,7 +544,7 @@ public final class ShopMenus {
             }
             states.add(map("when", sellWhen(entry, quotas, Side.SHORT, true), "material", "gray_dye",
                     "name", "{lang:shop.select.sell-none}",
-                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + plain(entry.sell()) + "}")));
+                    "lore", List.of("{lang:shop.select.total|" + amount + "|" + priceToken(entry.sell(), entry.currency()) + "}")));
             sell.put("states", states);
             sell.put("actions", map("left", chain));
             items.put("sell", sell);
@@ -547,7 +553,8 @@ public final class ShopMenus {
                 "actions", map("left", List.of(emit("type", "open", "menu", back.toString(), "page", "return")))));
         Map<String, Object> document = new LinkedHashMap<>();
         document.put("schema-version", 1);
-        document.put("title", "{lang:shop.select.title|" + entry.material() + "}");
+        document.put("title", "{lang:shop.select.title|" + entry.material() + "}"
+                + (ShopCurrency.DEFAULT_ID.equals(entry.currency()) ? "" : " {currency:" + entry.currency() + "}"));
         document.put("rows", SELECTOR_ROWS);
         if (shop.permission() != null) {
             document.put("permission", shop.permission());
@@ -555,6 +562,23 @@ public final class ShopMenus {
         document.put("max-quantity", Math.max(1, Math.min(64, MenuEffect.MAX_ITEMS / entry.amount())));
         document.put("items", items);
         return document;
+    }
+
+    private static String priceToken(BigDecimal value, String currency) {
+        return plain(value) + (ShopCurrency.DEFAULT_ID.equals(currency) ? "" : "/" + currency);
+    }
+
+    private static String currencyText(String text, String currency) {
+        return text.replace("{currency}", "{currency:" + currency + "}")
+                .replaceAll("\\{(price|cost):([0-9.]+)}", "{$1:$2/" + currency + "}");
+    }
+
+    private static Map<String, Object> currencyEffect(ShopDefinition.Entry entry, Object... pairs) {
+        Map<String, Object> effect = map(pairs);
+        if (!ShopCurrency.DEFAULT_ID.equals(entry.currency())) {
+            effect.put("currency", entry.currency());
+        }
+        return map("emit", effect);
     }
 
     // ---- small helpers

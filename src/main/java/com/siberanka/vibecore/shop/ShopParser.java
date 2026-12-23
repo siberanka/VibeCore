@@ -50,22 +50,25 @@ public final class ShopParser {
     private static final Pattern KEY = Pattern.compile("[a-z0-9_-]{1,32}");
     private static final Pattern SOUND = Pattern.compile("none|([a-z0-9_.-]+:)?[a-z0-9_./-]+");
     private static final Set<String> ROOT_KEYS = Set.of(MigrationChain.VERSION_KEY, "title", "rows", "permission",
-            "open-command", "category", "confirm", "shift-multiplier", "sell-all-max", "filler", "feedback", "entries");
+            "open-command", "category", "confirm", "shift-multiplier", "sell-all-max", "filler", "feedback", "entries", "currency");
     private static final Set<String> HUB_KEYS = Set.of(MigrationChain.VERSION_KEY, "title", "permission",
             "open-command");
     private static final Set<String> CATEGORY_KEYS = Set.of("name", "icon", "slot", "lore");
     private static final Set<String> FEEDBACK_KEYS = Set.of("buy-message", "sell-message", "sell-all-message",
             "buy-sound", "sell-sound");
     private static final Set<String> ENTRY_KEYS = Set.of("material", "amount", "buy", "sell", "name", "lore",
-            "permission", "confirm", "limit", "stock");
+            "permission", "confirm", "limit", "stock", "currency");
     private static final Set<String> LIMIT_KEYS = Set.of("amount", "per", "scope", "sells");
     private static final Set<String> STOCK_KEYS = Set.of("amount", "restock");
 
     private final Predicate<String> materialExists;
     private final ToIntFunction<String> maxStack;
+    private final Map<String, ShopCurrency> currencies;
     private final List<Problem> problems = new ArrayList<>();
 
-    private ShopParser(Predicate<String> materialExists, ToIntFunction<String> maxStack) {
+    private ShopParser(Predicate<String> materialExists, ToIntFunction<String> maxStack,
+                       Map<String, ShopCurrency> currencies) {
+        this.currencies = currencies;
         this.materialExists = materialExists;
         this.maxStack = maxStack;
     }
@@ -76,11 +79,17 @@ public final class ShopParser {
      */
     public static Result<ShopDefinition> parse(Identifier id, Map<String, ?> document,
                                                Predicate<String> materialExists, ToIntFunction<String> maxStack) {
+        return parse(id, document, materialExists, maxStack, Map.of());
+    }
+
+    public static Result<ShopDefinition> parse(Identifier id, Map<String, ?> document,
+                                               Predicate<String> materialExists, ToIntFunction<String> maxStack,
+                                               Map<String, ShopCurrency> currencies) {
         Result<Map<String, Object>> migrated = SCHEMA.migrate(document);
         if (!migrated.isAccepted()) {
             return Result.rejected(migrated.problems());
         }
-        ShopParser parser = new ShopParser(materialExists, maxStack);
+        ShopParser parser = new ShopParser(materialExists, maxStack, currencies);
         ShopDefinition shop = parser.shop(id, migrated.orThrow());
         return parser.problems.isEmpty() ? Result.accepted(shop) : Result.rejected(parser.problems);
     }
@@ -91,7 +100,7 @@ public final class ShopParser {
         if (!migrated.isAccepted()) {
             return Result.rejected(migrated.problems());
         }
-        ShopParser parser = new ShopParser(key -> true, key -> 64);
+        ShopParser parser = new ShopParser(key -> true, key -> 64, Map.of());
         MapReader root = MapReader.root(migrated.orThrow());
         root.rejectUnknownKeys(HUB_KEYS);
         String title = root.text("title", MAX_TEXT).orElse(null);
@@ -112,11 +121,12 @@ public final class ShopParser {
         int shift = root.integer("shift-multiplier", ShopDefinition.DEFAULT_SHIFT_MULTIPLIER, 1, 16);
         int sellAllMax = root.integer("sell-all-max", ShopDefinition.MAX_SELL_ALL, 1, ShopDefinition.MAX_SELL_ALL);
         String filler = filler(root);
+        String currency = currency(root, ShopCurrency.DEFAULT_ID);
         problems.addAll(root.problems());
         List<String> commands = openCommands(document.get("open-command"));
         ShopDefinition.Category category = category(document.get("category"));
         ShopDefinition.Feedback feedback = feedback(document.get("feedback"));
-        List<ShopDefinition.Entry> entries = entries(document.get("entries"));
+        List<ShopDefinition.Entry> entries = entries(document.get("entries"), currency);
         for (ShopDefinition.Entry entry : entries) {
             if ((entry.limit() != null || entry.stock() != null) && !QuotaSpec.keyFits(id, entry.key())) {
                 problems.add(new Problem("entries." + entry.key(), "too-long",
@@ -124,7 +134,7 @@ public final class ShopParser {
             }
         }
         return new ShopDefinition(id, title, rows, permission, commands, category, confirm, shift, sellAllMax, filler,
-                feedback, entries);
+                feedback, entries, currency);
     }
 
     private String permission(MapReader root) {
@@ -226,7 +236,16 @@ public final class ShopParser {
         return sound;
     }
 
-    private List<ShopDefinition.Entry> entries(Object raw) {
+    private String currency(MapReader reader, String fallback) {
+        String id = reader.text("currency", fallback, 32);
+        if (!ShopCurrency.DEFAULT_ID.equals(id) && !currencies.containsKey(id)) {
+            reader.report("currency", "unknown-currency", "currency " + id + " is not declared in config.yml");
+            return fallback;
+        }
+        return id;
+    }
+
+    private List<ShopDefinition.Entry> entries(Object raw, String currency) {
         if (!(raw instanceof Map<?, ?> section) || section.isEmpty()) {
             problems.add(new Problem("entries", raw == null ? "missing" : "type",
                     "expected a section with at least one entry"));
@@ -244,7 +263,7 @@ public final class ShopParser {
                 problems.add(new Problem(path, "format", "entry keys must match [a-z0-9_-]{1,32}"));
                 continue;
             }
-            ShopDefinition.Entry parsed = entry(key, path, entry.getValue());
+            ShopDefinition.Entry parsed = entry(key, path, entry.getValue(), currency);
             if (parsed != null) {
                 entries.add(parsed);
             }
@@ -252,7 +271,7 @@ public final class ShopParser {
         return entries;
     }
 
-    private ShopDefinition.Entry entry(String key, String path, Object raw) {
+    private ShopDefinition.Entry entry(String key, String path, Object raw, String inheritedCurrency) {
         if (!(raw instanceof Map<?, ?> rawSection)) {
             problems.add(new Problem(path, "type", "expected an entry section"));
             return null;
@@ -277,6 +296,14 @@ public final class ShopParser {
         }
         BigDecimal buy = price(reader, section, "buy");
         BigDecimal sell = price(reader, section, "sell");
+        String currency = currency(reader, inheritedCurrency);
+        var definition = currencies.getOrDefault(currency, ShopCurrency.DEFAULT);
+        if (buy != null && !definition.represents(buy)) {
+            reader.report("buy", "precision", "price exceeds the precision of " + currency);
+        }
+        if (sell != null && !definition.represents(sell)) {
+            reader.report("sell", "precision", "price exceeds the precision of " + currency);
+        }
         if (!section.containsKey("buy") && !section.containsKey("sell")) {
             reader.report("buy", "missing", "set a buy price, a sell price or both");
         }
@@ -293,7 +320,7 @@ public final class ShopParser {
             return null;
         }
         return new ShopDefinition.Entry(key, material, amount, buy, sell, name, lore, permission, confirm, limit,
-                stock);
+                stock, currency);
     }
 
     private ShopDefinition.Limit limit(MapReader entry, Object raw, BigDecimal buy, BigDecimal sell) {

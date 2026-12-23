@@ -8,6 +8,7 @@ import com.siberanka.vibecore.logic.LogicEngine;
 import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.variable.VariableContext;
 import com.siberanka.vibecore.variable.VariableValue;
 import com.siberanka.vibecore.world.PlayerWorld;
@@ -68,6 +69,8 @@ public final class HudModule implements VibeModule, Listener {
     private final ModuleContext context;
     private final Map<UUID, Viewer> viewers = new ConcurrentHashMap<>();
     private volatile HudCatalog catalog;
+    /** The currencies the active catalog was validated against. */
+    private volatile Map<String, ShopCurrency> currencies = Map.of();
     private BukkitTask task;
     private long tick;
 
@@ -85,22 +88,24 @@ public final class HudModule implements VibeModule, Listener {
         return context.variables().running() ? Optional.empty() : Optional.of("variables are not loaded");
     }
 
-    private Result<HudCatalog> load() {
+    private Result<HudCatalog> load(Map<String, ShopCurrency> configured) {
         return HudCatalog.load(context.plugin().getDataFolder().toPath(), context.variables().definitions(),
                 key -> {
                     Material material = Material.matchMaterial(key);
                     return material != null && material.isItem();
-                });
+                }, configured.keySet());
     }
 
     @Override
     public void start() {
-        Result<HudCatalog> loaded = load();
+        var configured = context.currencies().get();
+        Result<HudCatalog> loaded = load(configured);
         if (!loaded.isAccepted()) {
             loaded.problems().forEach(problem -> context.plugin().getLogger().warning("  " + problem));
             throw new IllegalStateException("HUD files are invalid");
         }
         catalog = loaded.orThrow();
+        currencies = configured;
         context.plugin().getServer().getPluginManager().registerEvents(this, context.plugin());
         task = context.tasks().runTimer(this::step, TICK_STEP, TICK_STEP);
     }
@@ -123,11 +128,13 @@ public final class HudModule implements VibeModule, Listener {
 
     @Override
     public List<Problem> reload() {
-        Result<HudCatalog> loaded = load();
+        var configured = context.currencies().get();
+        Result<HudCatalog> loaded = load(configured);
         if (!loaded.isAccepted()) {
             return loaded.problems();
         }
         catalog = loaded.orThrow();
+        currencies = configured;
         viewers.values().forEach(viewer -> viewer.nextRefresh = 0);
         return List.of();
     }
@@ -185,7 +192,7 @@ public final class HudModule implements VibeModule, Listener {
     }
 
     private Optional<HudDefinition> select(Player player) {
-        PlayerWorld world = context.world(player);
+        PlayerWorld world = context.world(player, currencies);
         VariableContext variables = VariableContext.player(player.getUniqueId());
         for (HudDefinition hud : catalog.huds()) {
             if (hud.when() == null) {
@@ -231,7 +238,7 @@ public final class HudModule implements VibeModule, Listener {
         }
         viewer.popup = next;
         viewer.popupEnds = tick + Math.max(TICK_STEP, next.millis() / 50);
-        PlayerWorld world = context.world(player);
+        PlayerWorld world = context.world(player, currencies);
         Component text = context.text().render(next.text(), player, world, null);
         if (next.surface() == PopupDefinition.Surface.TITLE) {
             Component subtitle = next.subtitle() == null ? Component.empty()
@@ -255,7 +262,7 @@ public final class HudModule implements VibeModule, Listener {
         }
         viewer.current = hud.map(HudDefinition::id).orElse(null);
         viewer.nextRefresh = tick + hud.map(HudDefinition::refreshTicks).orElse(20);
-        PlayerWorld world = context.world(player);
+        PlayerWorld world = context.world(player, currencies);
         boolean popupOnActionbar = viewer.popup != null && viewer.popup.surface() == PopupDefinition.Surface.ACTIONBAR;
         Component actionbar = hud.map(HudDefinition::actionbar).filter(Objects::nonNull)
                 .map(text -> context.text().render(text, player, world, null)).orElse(null);

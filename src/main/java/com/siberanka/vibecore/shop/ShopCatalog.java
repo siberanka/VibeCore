@@ -46,6 +46,11 @@ public record ShopCatalog(Map<Identifier, ShopDefinition> shops, Map<Identifier,
     /** Reads and compiles the folder; every defect is appended to {@code problems}. */
     public static ShopCatalog load(Path dataFolder, Predicate<String> materialExists, ToIntFunction<String> maxStack,
                                    List<Problem> problems) {
+        return load(dataFolder, materialExists, maxStack, Map.of(), problems);
+    }
+
+    public static ShopCatalog load(Path dataFolder, Predicate<String> materialExists, ToIntFunction<String> maxStack,
+                                   Map<String, ShopCurrency> currencies, List<Problem> problems) {
         Map<Identifier, Map<String, Object>> files = DefinitionFiles.read(dataFolder.resolve(FOLDER), FOLDER, problems);
         ShopDefinition.Hub hub = ShopDefinition.Hub.DEFAULT;
         Map<Identifier, ShopDefinition> shops = new TreeMap<>();
@@ -56,7 +61,7 @@ public record ShopCatalog(Map<Identifier, ShopDefinition> shops, Map<Identifier,
                 hub = parsed.isAccepted() ? parsed.orThrow() : hub;
                 continue;
             }
-            Result<ShopDefinition> shop = ShopParser.parse(file.getKey(), file.getValue(), materialExists, maxStack);
+            Result<ShopDefinition> shop = ShopParser.parse(file.getKey(), file.getValue(), materialExists, maxStack, currencies);
             problems.addAll(DefinitionFiles.label(FOLDER, file.getKey(), shop.problems()));
             if (shop.isAccepted()) {
                 shops.put(file.getKey(), shop.orThrow());

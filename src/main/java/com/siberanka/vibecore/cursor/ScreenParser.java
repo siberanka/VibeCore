@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.cursor;
 
 import com.siberanka.vibecore.admin.PanelTags;
+import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
@@ -39,7 +40,7 @@ public final class ScreenParser {
     private static final int MAX_ENTRIES = 200;
     private static final int MAX_ROWS = 10;
     private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command", "admin");
-    private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height");
+    private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height", "tab");
     private static final Map<String, Set<String>> FIELDS = Map.of(
             "button", Set.of("text", "hover-text", "click"),
             "toggle", Set.of("var", "module", "setting", "text-on", "text-off",
@@ -47,10 +48,15 @@ public final class ScreenParser {
             "slider", Set.of("var", "min", "max", "step", "text", "hover-text", "on-change"),
             "progress", Set.of("value", "min", "max", "text"),
             "list", Set.of("rows-visible", "row-height", "entries", "source"),
+            "text-input", Set.of("var", "text", "prompt", "timeout", "max-length", "pattern"),
             "modal", Set.of("dismiss-outside", "elements"));
 
     record References(Map<Identifier, VariableDefinition> variables, Set<Identifier> menus,
-                      Predicate<String> materialExists, Set<String> commands) {
+                      Predicate<String> materialExists, Set<String> commands, Set<String> currencies) {
+        References(Map<Identifier, VariableDefinition> variables, Set<Identifier> menus,
+                   Predicate<String> materialExists, Set<String> commands) {
+            this(variables, menus, materialExists, commands, Set.of());
+        }
     }
 
     private record EffectTarget(String path, String key, String type) {
@@ -63,6 +69,7 @@ public final class ScreenParser {
     private final List<EffectTarget> targets = new ArrayList<>();
     private int elementCount;
     private int displays;
+    private final Set<String> tabIds = new HashSet<>();
 
     private ScreenParser(References references) {
         this.references = references;
@@ -79,7 +86,7 @@ public final class ScreenParser {
     private Result<ScreenDefinition> screen(Identifier id, Map<String, ?> document) {
         MapReader reader = MapReader.root(document);
         reader.rejectUnknownKeys(Set.of("schema-version", "width", "height", "distance", "permission",
-                "background", "sneak-hint", "elements"));
+                "background", "sneak-hint", "elements", "tabs"));
         required(reader, document, "schema-version");
         reader.integer("schema-version", 1, 1, 1);
         double width = number(reader, document, "width", 0.5, 6);
@@ -102,7 +109,19 @@ public final class ScreenParser {
         if (hint != null) {
             PanelTags.validate(reader.path("sneak-hint"), hint, problems);
         }
+        var tabs = tabs(document);
+        displays += tabs.size();
         var elements = elements("elements", document.get("elements"), null);
+        if (!tabs.isEmpty()) {
+            for (int i = 0; i < elements.size(); i++) {
+                Element element = elements.get(i);
+                if (element != null && !(element.widget() instanceof Modal)
+                        && element.bounds().y() < ScreenDefinition.TAB_BAR_HEIGHT) {
+                    reader.report("elements[" + i + "].y", "tab-bar", "the top " + ScreenDefinition.TAB_BAR_HEIGHT
+                            + " of a screen with tabs belongs to the tab bar");
+                }
+            }
+        }
         if (elementCount > MAX_ELEMENTS) {
             reader.report("elements", "size-limit", "at most " + MAX_ELEMENTS + " elements including modal children");
         }
@@ -110,15 +129,74 @@ public final class ScreenParser {
             reader.report("elements", "display-limit", "at most " + MAX_CONTENT_DISPLAYS + " widget displays");
         }
         for (EffectTarget target : targets) {
-            if (!target.type().equals(types.get(target.key()))) {
+            if (target.type().equals("tab") ? !tabIds.contains(target.key()) : !target.type().equals(types.get(target.key()))) {
                 problems.add(new Problem(target.path(), "unknown-" + target.type(),
                         "expected the key of a " + target.type() + " in this screen"));
             }
         }
         problems.addAll(reader.problems());
         return problems.isEmpty()
-                ? Result.accepted(new ScreenDefinition(id, width, height, distance, background, permission, hint, elements))
+                ? Result.accepted(new ScreenDefinition(id, width, height, distance, background, permission, hint, elements, tabs))
                 : Result.rejected(problems);
+    }
+
+    private List<ScreenDefinition.Tab> tabs(Map<String, ?> document) {
+        if (!document.containsKey("tabs")) {
+            return List.of();
+        }
+        if (!(document.get("tabs") instanceof List<?> list) || list.isEmpty() || list.size() > 12) {
+            problems.add(new Problem("tabs", "size", "expected 1 to 12 tabs"));
+            return List.of();
+        }
+        List<ScreenDefinition.Tab> tabs = new ArrayList<>();
+        for (int i = 0; i < list.size(); i++) {
+            String path = "tabs[" + i + "]";
+            if (!(list.get(i) instanceof Map<?, ?> fields)) {
+                problems.add(new Problem(path, "type", "expected a tab section"));
+                continue;
+            }
+            MapReader reader = section(path, fields);
+            reader.rejectUnknownKeys(Set.of("id", "label", "icon", "permission"));
+            String id = text(reader, fields, "id");
+            if (!id.matches("[a-z0-9_.-]{1,64}")) {
+                reader.report("id", "format", "expected a lower-case tab id");
+            } else if (!tabIds.add(id)) {
+                reader.report("id", "duplicate", "tab id is already declared");
+            }
+            String label = text(reader, fields, "label");
+            String icon = reader.text("icon", "", 128);
+            String permission = reader.text("permission", null, 128);
+            if (permission != null && !permission.matches("[a-zA-Z0-9_.-]+")) {
+                reader.report("permission", "format", "expected a permission node");
+            }
+            tabs.add(new ScreenDefinition.Tab(id, label, icon, permission));
+            problems.addAll(reader.problems());
+        }
+        return tabs;
+    }
+
+    private ScreenDefinition.TextInput input(MapReader reader, Map<?, ?> fields) {
+        Identifier variable = variable(reader, fields, VariableType.TEXT);
+        if (variable != null && references != null) {
+            VariableDefinition definition = references.variables().get(variable);
+            if (definition != null && !definition.scope().playerBound()) {
+                reader.report("var", "scope", "expected a player or session variable");
+            }
+        }
+        String label = text(reader, fields, "text");
+        String prompt = text(reader, fields, "prompt");
+        int timeout = reader.integer("timeout", 30, 1, 120);
+        int max = reader.integer("max-length", 64, 1, 256);
+        String raw = reader.text("pattern", null, 128);
+        java.util.regex.Pattern pattern = null;
+        if (raw != null) {
+            try {
+                pattern = ChatInput.compilePattern(raw);
+            } catch (IllegalArgumentException invalid) {
+                reader.report("pattern", "format", invalid.getMessage());
+            }
+        }
+        return new ScreenDefinition.TextInput(variable, label, prompt, timeout, max, pattern);
     }
 
     private List<Element> elements(String path, Object raw, Bounds parent) {
@@ -142,7 +220,7 @@ public final class ScreenParser {
         String type = reader.text("type", "button", 16);
         Set<String> allowed = new HashSet<>(RECTANGLE);
         if (!FIELDS.containsKey(type)) {
-            reader.report("type", "unknown-type", "use button, toggle, slider, progress, list or modal");
+            reader.report("type", "unknown-type", "use button, toggle, slider, progress, list, modal or text-input");
             type = "button";
         }
         allowed.addAll(FIELDS.get(type));
@@ -197,6 +275,7 @@ public final class ScreenParser {
                 }
                 yield new Progress(operand(reader.path("value"), fields.get("value")), range(reader, fields), text);
             }
+            case "text-input" -> input(reader, fields);
             case "list" -> scrollList(reader, fields, local, bounds);
             case "modal" -> {
                 if (parent != null) {
@@ -209,8 +288,12 @@ public final class ScreenParser {
         };
         Condition visible = condition(reader.path("visible"), fields.get("visible"));
         Condition enabled = condition(reader.path("enabled"), fields.get("enabled"));
+        String tab = reader.text("tab", null, 64);
+        if (tab != null && !tabIds.contains(tab)) {
+            reader.report("tab", "unknown-tab", "expected a declared tab id");
+        }
         problems.addAll(reader.problems());
-        return new Element(key, bounds, visible, enabled, widget);
+        return new Element(key, bounds, visible, enabled, widget, tab);
     }
 
     private ScrollList scrollList(MapReader reader, Map<?, ?> fields, Bounds local, Bounds bounds) {
@@ -379,7 +462,7 @@ public final class ScreenParser {
     private void references(String path, List<Condition> conditions, List<Action> chain) {
         if (references != null) {
             problems.addAll(MenuCatalog.checkReferences(path, conditions, chain, references.variables(),
-                    references.menus(), references.materialExists(), references.commands()));
+                    references.menus(), references.materialExists(), references.commands(), references.currencies()));
         }
     }
 
@@ -402,7 +485,24 @@ public final class ScreenParser {
         Map<String, String> args = emit.arguments();
         String path = at + ".emit";
         MapReader reader = section(path, args);
-        switch (emit.type()) {
+        String type = emit.type();
+        if (type.startsWith("tab:")) {
+            reader.rejectUnknownKeys(Set.of());
+            target(reader, Map.of("type", type.substring(4)), "type", "tab");
+            problems.addAll(reader.problems());
+            return;
+        }
+        switch (type) {
+            case "tab" -> {
+                reader.rejectUnknownKeys(Set.of("id"));
+                target(reader, args, "id", "tab");
+            }
+            case "next-tab", "previous-tab" -> {
+                reader.rejectUnknownKeys(Set.of());
+                if (tabIds.isEmpty()) {
+                    reader.report("type", "unknown-tab", "this screen has no tabs");
+                }
+            }
             case "scroll" -> {
                 reader.rejectUnknownKeys(Set.of("list", "by"));
                 target(reader, args, "list", "list");

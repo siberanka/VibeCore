@@ -1,0 +1,12 @@
+# Copy to shops/tokens.yml after declaring the currency and variable.
+schema-version: 1
+title: "<dark_purple>{currency} shop"
+currency: tokens
+confirm: true
+entries:
+  apple:
+    material: apple
+    amount: 4
+    buy: 3
+    sell: 2
+    lore: ["<gray>Pay in {currency}"]

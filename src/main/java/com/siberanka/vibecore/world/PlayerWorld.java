@@ -10,6 +10,9 @@ import com.siberanka.vibecore.logic.Facts;
 import com.siberanka.vibecore.logic.LogicParser;
 import com.siberanka.vibecore.logic.SideEffects;
 import com.siberanka.vibecore.variable.VariableValue;
+import com.siberanka.vibecore.variable.VariableContext;
+import com.siberanka.vibecore.variable.VariableStore;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import java.io.IOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
@@ -21,6 +24,9 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import net.kyori.adventure.text.Component;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.UUID;
@@ -52,8 +58,13 @@ public final class PlayerWorld implements Facts, SideEffects {
     private volatile TransactionPlan lastPlan;
 
     private final Facts adminFacts;
+    private final Map<String, ShopCurrency> currencies;
+    private final VariableStore store;
 
-    public PlayerWorld(Player player, Messages messages, Logger logger, Path ledger, Facts adminFacts) {
+    public PlayerWorld(Player player, Messages messages, Logger logger, Path ledger, Facts adminFacts,
+                       Map<String, ShopCurrency> currencies, VariableStore store) {
+        this.currencies = currencies;
+        this.store = store;
         this.player = player;
         this.messages = messages;
         this.logger = logger;
@@ -71,11 +82,16 @@ public final class PlayerWorld implements Facts, SideEffects {
             return Result.rejected("condition", "unsupported-fact", "'times: quantity' needs an amount selector menu");
         }
         return switch (fact.type()) {
-            case "money" -> economy()
-                    .map(provider -> Result.accepted(provider.balance(player)
-                            .compareTo(LogicParser.parseMoney(fact.arguments().get("amount"))) >= 0))
-                    .orElseGet(() -> Result.rejected("has-money", "economy-missing", "no economy provider is active"));
-            case "item" -> Result.accepted(snapshot(storage()).count(fact.arguments().get("material"))
+            case "money" -> {
+                String id = fact.arguments().getOrDefault("currency", ShopCurrency.DEFAULT_ID);
+                ShopCurrency currency = currency(id);
+                BigDecimal amount = new BigDecimal(fact.arguments().get("amount"));
+                if (currency == null || !currency.represents(amount)) {
+                    yield Result.accepted(false);
+                }
+                yield balance(currency, economyIfVault(currency)).map(value -> value.compareTo(amount) >= 0);
+            }
+            case "item" -> Result.accepted(snapshot(storage(), Map.of()).count(fact.arguments().get("material"))
                     >= Integer.parseInt(fact.arguments().get("amount")));
             case "permission" -> Result.accepted(player.hasPermission(fact.arguments().get("node")));
             default -> adminFacts.test(fact);
@@ -127,19 +143,75 @@ public final class PlayerWorld implements Facts, SideEffects {
         return copy;
     }
 
-    private static InventoryModel snapshot(ItemStack[] contents) {
+    private Map<String, ItemStack> namedCurrencyItems() {
+        Map<String, ItemStack> named = new LinkedHashMap<>();
+        for (ShopCurrency currency : currencies.values()) {
+            if (currency.backing() instanceof ShopCurrency.Item item && item.exactName() != null) {
+                named.computeIfAbsent(item.inventoryKey(), key -> {
+                    ItemStack stack = new ItemStack(Material.matchMaterial(item.material()));
+                    stack.editMeta(meta -> meta.displayName(Component.text(item.exactName())));
+                    return stack;
+                });
+            }
+        }
+        return named;
+    }
+
+    private static InventoryModel snapshot(ItemStack[] contents, Map<String, ItemStack> named) {
         List<InventoryModel.Slot> slots = new ArrayList<>(contents.length);
         for (ItemStack stack : contents) {
             if (stack == null || stack.getType().isAir() || stack.getAmount() <= 0) {
                 slots.add(InventoryModel.Slot.EMPTY);
             } else {
-                slots.add(new InventoryModel.Slot(stack.getType().getKey().getKey(), stack.getAmount(),
-                        !stack.hasItemMeta()));
+                String material = stack.getType().getKey().getKey();
+                String exact = stack.hasItemMeta() ? named.entrySet().stream()
+                        .filter(entry -> stack.isSimilar(entry.getValue())).map(Map.Entry::getKey)
+                        .findFirst().orElse(null) : null;
+                slots.add(new InventoryModel.Slot(exact == null ? material : exact, stack.getAmount(),
+                        exact != null || !stack.hasItemMeta()));
             }
         }
         return new InventoryModel(slots, key -> {
-            Material material = Material.matchMaterial(key);
+            ItemStack prototype = named.get(key);
+            Material material = prototype == null ? Material.matchMaterial(key) : prototype.getType();
             return material == null ? 0 : material.getMaxStackSize();
+        });
+    }
+
+    private ShopCurrency currency(String id) {
+        return currencies.getOrDefault(id, ShopCurrency.DEFAULT_ID.equals(id) ? ShopCurrency.DEFAULT : null);
+    }
+
+    private EconomyProvider economyIfVault(ShopCurrency currency) {
+        return currency.backing() instanceof ShopCurrency.Vault ? economy().orElse(null) : null;
+    }
+
+    private Result<BigDecimal> balance(ShopCurrency currency, EconomyProvider economy) {
+        return switch (currency.backing()) {
+            case ShopCurrency.Vault ignored -> economy == null
+                    ? Result.rejected("has-money", "economy-missing", "no economy provider is active")
+                    : Result.accepted(economy.balance(player));
+            case ShopCurrency.Item item -> Result.accepted(BigDecimal.valueOf(
+                    snapshot(storage(), namedCurrencyItems()).count(item.inventoryKey())));
+            case ShopCurrency.Variable variable -> variableBalance(currency, variable, playerContext());
+        };
+    }
+
+    private VariableContext playerContext() {
+        return VariableContext.player(player.getUniqueId());
+    }
+
+    private Result<BigDecimal> variableBalance(ShopCurrency currency, ShopCurrency.Variable variable,
+                                               VariableContext context) {
+        return store.definition(variable.key()).flatMap(definition -> {
+            if (!currency.accepts(definition)) {
+                return Result.rejected("currency", "invalid-account", "currency variable has an incompatible definition");
+            }
+            return store.get(variable.key(), context).flatMap(value -> {
+                BigDecimal balance = BigDecimal.valueOf(((VariableValue.NumberValue) value).value());
+                return balance.signum() >= 0 && currency.represents(balance) ? Result.accepted(balance)
+                        : Result.rejected("currency", "invalid-balance", "currency balance is negative or has excessive precision");
+            });
         });
     }
 
@@ -151,37 +223,38 @@ public final class PlayerWorld implements Facts, SideEffects {
 
     @Override
     public Result<Undo> perform(List<Action.Emit> effects) {
+        lastPlan = null;
         TransactionPlan requested = TransactionPlan.of(effects);
         if (requested.empty()) {
-            return Result.accepted(() -> {
-            });
+            return Result.accepted(() -> {});
         }
-        EconomyProvider provider = null;
-        if (requested.touchesMoney()) {
-            provider = economy().orElse(null);
-            if (provider == null) {
-                logger.warning("A menu action needs money but no economy provider is active");
-                return unmet("menu.economy-missing", "", "");
-            }
-            BigDecimal balance = provider.balance(player);
-            if (balance.compareTo(requested.moneyTake()) < 0) {
-                return unmet("menu.not-enough-money",
-                        requested.moneyTake().subtract(balance).stripTrailingZeros().toPlainString(), "");
+        var requestedPayments = payments(requested);
+        if (!requestedPayments.isAccepted()) {
+            return Result.rejected(requestedPayments.problems());
+        }
+        for (TransactionPlan.Sale sale : requested.sales()) {
+            ShopCurrency currency = currency(sale.currency());
+            if (currency == null || !currency.represents(sale.price())) {
+                return Result.rejected("sell-all.currency", "invalid-currency", sale.currency());
             }
         }
+
         ItemStack[] before = storage();
-        InventoryModel model = snapshot(before);
-        TransactionPlan plan;
-        if (requested.sales().isEmpty()) {
-            plan = requested;
-        } else {
-            Result<TransactionPlan> resolved = requested.resolveSales(model);
-            if (!resolved.isAccepted()) {
-                return unmet("menu.nothing-to-sell", "", resolved.problems().getFirst().detail());
+        Map<String, ItemStack> named = namedCurrencyItems();
+        InventoryModel model = snapshot(before, named);
+        for (var payment : requestedPayments.orThrow().entrySet()) {
+            if (payment.getKey() instanceof ShopCurrency.Item item && payment.getValue().take().signum() > 0
+                    && !takeCurrency(model, item, payment.getValue().take())) {
+                return unmet("menu.not-enough-money", payment.getValue().take().toPlainString(), "");
             }
-            plan = resolved.orThrow();
         }
-        Optional<TransactionPlan.Shortfall> shortfall = plan.applyTo(model);
+
+        Result<TransactionPlan> resolved = requested.resolveSales(model, id -> currency(id).decimals());
+        if (!resolved.isAccepted()) {
+            return unmet("menu.nothing-to-sell", "", resolved.problems().getFirst().detail());
+        }
+        TransactionPlan plan = resolved.orThrow();
+        var shortfall = plan.applyTo(model);
         if (shortfall.isPresent()) {
             String material = shortfall.get().material();
             return shortfall.get().missing()
@@ -189,41 +262,138 @@ public final class PlayerWorld implements Facts, SideEffects {
                     : unmet("menu.inventory-full", "", material);
         }
 
-        lastPlan = plan;
+        var grouped = payments(plan);
+        if (!grouped.isAccepted()) {
+            return Result.rejected(grouped.problems());
+        }
+        TransactionPlan.Payment vault = grouped.orThrow().getOrDefault(new ShopCurrency.Vault(),
+                TransactionPlan.Payment.ZERO);
+        EconomyProvider economy = null;
+        if (!vault.equals(TransactionPlan.Payment.ZERO)) {
+            economy = economy().orElse(null);
+            if (economy == null) {
+                return unmet("menu.economy-missing", "", "");
+            }
+            BigDecimal balance = economy.balance(player);
+            if (balance.compareTo(vault.take()) < 0) {
+                return unmet("menu.not-enough-money", vault.take().subtract(balance).toPlainString(), "");
+            }
+        }
+
+        List<VariableStore.Write> writes = new ArrayList<>();
+        List<VariableStore.Write> restores = new ArrayList<>();
+        VariableContext playerContext = playerContext();
+        for (var payment : grouped.orThrow().entrySet()) {
+            BigDecimal give = payment.getValue().give();
+            if (payment.getKey() instanceof ShopCurrency.Item item && give.signum() > 0
+                    && (give.compareTo(BigDecimal.valueOf(2304)) > 0
+                    || !model.give(item.inventoryKey(), give.intValueExact()))) {
+                return unmet("menu.inventory-full", "", item.material());
+            }
+            if (payment.getKey() instanceof ShopCurrency.Variable variable) {
+                ShopCurrency account = currencyFor(plan, variable);
+                var balance = variableBalance(account, variable, playerContext);
+                if (!balance.isAccepted()) {
+                    return Result.rejected(balance.problems());
+                }
+                BigDecimal take = payment.getValue().take();
+                if (balance.orThrow().compareTo(take) < 0) {
+                    return unmet("menu.not-enough-money", take.subtract(balance.orThrow()).toPlainString(), "");
+                }
+                BigDecimal next = balance.orThrow().subtract(take).add(give);
+                double value = next.doubleValue();
+                if (!Double.isFinite(value) || BigDecimal.valueOf(value).compareTo(next) != 0) {
+                    return Result.rejected("currency", "range", "currency balance cannot be stored exactly");
+                }
+                writes.add(new VariableStore.Write(variable.key(), playerContext, VariableValue.number(value)));
+                restores.add(store.snapshot(variable.key(), playerContext).orThrow());
+            }
+        }
+
+        return commit(plan, before, model, named, economy, vault, writes, restores);
+    }
+
+    private ShopCurrency currencyFor(TransactionPlan plan, ShopCurrency.Variable backing) {
+        return plan.currencies().keySet().stream().map(this::currency)
+                .filter(currency -> currency.backing().equals(backing))
+                .min(java.util.Comparator.comparingInt(ShopCurrency::decimals)).orElseThrow();
+    }
+
+    private Result<Map<ShopCurrency.Backing, TransactionPlan.Payment>> payments(TransactionPlan plan) {
+        Map<ShopCurrency.Backing, TransactionPlan.Payment> grouped = new LinkedHashMap<>();
+        Map<String, TransactionPlan.Payment> byId = new LinkedHashMap<>(plan.currencies());
+        var vault = plan.payment(ShopCurrency.DEFAULT_ID);
+        if (!vault.equals(TransactionPlan.Payment.ZERO)) {
+            byId.put(ShopCurrency.DEFAULT_ID, vault);
+        }
+        for (var entry : byId.entrySet()) {
+            ShopCurrency currency = currency(entry.getKey());
+            var value = entry.getValue();
+            if (currency == null || !currency.represents(value.take()) || !currency.represents(value.give())) {
+                return Result.rejected("transaction.currency", "invalid-currency", entry.getKey());
+            }
+            grouped.merge(currency.backing(), value, TransactionPlan.Payment::plus);
+        }
+        return Result.accepted(grouped);
+    }
+
+    private static boolean takeCurrency(InventoryModel model, ShopCurrency.Item item, BigDecimal amount) {
+        return amount.compareTo(BigDecimal.valueOf(model.count(item.inventoryKey()))) <= 0
+                && model.take(item.inventoryKey(), amount.intValueExact());
+    }
+
+    private Result<Undo> commit(TransactionPlan plan, ItemStack[] before, InventoryModel model,
+                                Map<String, ItemStack> named, EconomyProvider economy, TransactionPlan.Payment vault,
+                                List<VariableStore.Write> writes, List<VariableStore.Write> restores) {
         String transaction = UUID.randomUUID().toString().substring(0, 8);
         Deque<Step> undo = new ArrayDeque<>();
-        EconomyProvider economy = provider;
-        if (plan.moneyTake().signum() > 0) {
-            if (!economy.withdraw(player, plan.moneyTake())) {
-                return unmet("menu.not-enough-money", plan.moneyTake().toPlainString(), "");
+        try {
+            if (vault.take().signum() > 0) {
+                if (!economy.withdraw(player, vault.take())) {
+                    return unmet("menu.not-enough-money", vault.take().toPlainString(), "");
+                }
+                undo.push(new Step("refund " + vault.take().toPlainString(), () -> economy.deposit(player, vault.take())));
             }
-            undo.push(new Step("refund " + plan.moneyTake().toPlainString(),
-                    () -> economy.deposit(player, plan.moneyTake())));
-        }
-        if (plan.touchesItems()) {
-            List<Integer> changed = model.changedSince(snapshot(before).slots());
+
+            List<Integer> changed = model.changedSince(snapshot(before, named).slots());
             PlayerInventory inventory = player.getInventory();
             List<InventoryModel.Slot> after = model.slots();
-            for (int slot : changed) {
-                InventoryModel.Slot target = after.get(slot);
-                inventory.setItem(slot, target.empty() ? null
-                        : new ItemStack(Material.matchMaterial(target.material()), target.amount()));
-            }
-            undo.push(new Step("restore " + changed.size() + " slot(s)", () -> {
+            if (!changed.isEmpty()) {
+                undo.push(new Step("restore " + changed.size() + " slot(s)", () -> {
+                    for (int slot : changed) {
+                        inventory.setItem(slot, before[slot] == null ? null : before[slot].clone());
+                    }
+                    return true;
+                }));
                 for (int slot : changed) {
-                    inventory.setItem(slot, before[slot] == null ? null : before[slot].clone());
+                    InventoryModel.Slot target = after.get(slot);
+                    ItemStack prototype = named.get(target.material());
+                    inventory.setItem(slot, target.empty() ? null : prototype != null
+                            ? prototype.asQuantity(target.amount())
+                            : new ItemStack(Material.matchMaterial(target.material()), target.amount()));
                 }
-                return true;
-            }));
-        }
-        if (plan.moneyGive().signum() > 0) {
-            if (!economy.deposit(player, plan.moneyGive())) {
-                revert(transaction, plan, undo);
-                return Result.rejected("money-give", "provider-refused", economy.name() + " refused the deposit");
             }
-            undo.push(new Step("withdraw " + plan.moneyGive().toPlainString(),
-                    () -> economy.withdraw(player, plan.moneyGive())));
+            if (vault.give().signum() > 0) {
+                if (!economy.deposit(player, vault.give())) {
+                    revert(transaction, plan, undo);
+                    return Result.rejected("money-give", "provider-refused", economy.name() + " refused the deposit");
+                }
+                undo.push(new Step("withdraw " + vault.give().toPlainString(), () -> economy.withdraw(player, vault.give())));
+            }
+            if (!writes.isEmpty()) {
+                var applied = store.applyAll(writes);
+                if (!applied.isAccepted()) {
+                    revert(transaction, plan, undo);
+                    return Result.rejected(applied.problems());
+                }
+                undo.push(new Step("restore currency balances", () -> store.applyAll(restores).isAccepted()));
+            }
+        } catch (RuntimeException failure) {
+            revert(transaction, plan, undo);
+            logger.log(Level.WARNING, "A transaction failed", failure);
+            return Result.rejected("transaction", "failure", "could not complete the transaction");
         }
+        lastPlan = plan;
         return Result.accepted(() -> revert(transaction, plan, undo));
     }
 

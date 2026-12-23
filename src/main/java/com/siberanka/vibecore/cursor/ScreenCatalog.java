@@ -20,6 +20,11 @@ record ScreenCatalog(Map<Identifier, ScreenDefinition> screens) {
 
     static Result<ScreenCatalog> load(Path directory, Predicate<String> materialExists, Set<String> commands,
                                       Map<Identifier, VariableDefinition> variables) {
+        return load(directory, materialExists, commands, variables, Set.of());
+    }
+
+    static Result<ScreenCatalog> load(Path directory, Predicate<String> materialExists, Set<String> commands,
+                                      Map<Identifier, VariableDefinition> variables, Set<String> currencies) {
         List<Problem> problems = new ArrayList<>();
         Map<Identifier, ScreenDefinition> screens = new TreeMap<>();
         var documents = DefinitionFiles.read(directory.resolve("screens"), "screens", problems);
@@ -28,7 +33,7 @@ record ScreenCatalog(Map<Identifier, ScreenDefinition> screens) {
         }
         // Menu IDs are checked against files even when the menu module is disabled.
         Set<Identifier> menus = DefinitionFiles.read(directory.resolve("menus"), "menus", new ArrayList<>()).keySet();
-        var references = new ScreenParser.References(variables, menus, materialExists, commands);
+        var references = new ScreenParser.References(variables, menus, materialExists, commands, currencies);
         for (var entry : documents.entrySet()) {
             var parsed = ScreenParser.parse(entry.getKey(), entry.getValue(), references);
             problems.addAll(DefinitionFiles.label("screens", entry.getKey(), parsed.problems()));

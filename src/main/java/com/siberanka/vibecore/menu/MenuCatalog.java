@@ -8,6 +8,7 @@ import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.project.DefinitionFiles;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.shop.ShopCatalog;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.variable.VariableDefinition;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,9 +30,14 @@ import java.util.function.ToIntFunction;
  * <p>Menus live in {@code menus/}; the file {@code menus/shop/main.yml} becomes
  * {@code vibecore:shop/main}. Variables are declared in {@code variables.yml}.
  */
-public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog shopCatalog) {
+public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog shopCatalog,
+                          Map<String, ShopCurrency> currencies) {
+    public MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog shopCatalog) {
+        this(menus, shopCatalog, Map.of());
+    }
 
     public MenuCatalog {
+        currencies = Map.copyOf(currencies);
         menus = Map.copyOf(menus);
         shopCatalog = shopCatalog == null ? ShopCatalog.empty() : shopCatalog;
     }
@@ -64,7 +70,15 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
                                            ToIntFunction<String> maxStack, Set<String> allowedCommands,
                                            Map<Identifier, VariableDefinition> variables,
                                            Predicate<String> commandTaken) {
+        return load(dataFolder, materialExists, maxStack, allowedCommands, variables, commandTaken, Map.of());
+    }
+
+    public static Result<MenuCatalog> load(Path dataFolder, Predicate<String> materialExists,
+                                           ToIntFunction<String> maxStack, Set<String> allowedCommands,
+                                           Map<Identifier, VariableDefinition> variables, Predicate<String> commandTaken,
+                                           Map<String, ShopCurrency> currencies) {
         List<Problem> problems = new ArrayList<>();
+        ShopCurrency.validate(currencies, variables, materialExists, problems);
         TreeMap<Identifier, MenuDefinition> menus = new TreeMap<>();
         for (var entry : DefinitionFiles.read(dataFolder.resolve("menus"), "menus", problems).entrySet()) {
             Result<MenuDefinition> menu = MenuParser.parse(entry.getKey(), entry.getValue(), materialExists);
@@ -73,7 +87,7 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
                 menus.put(entry.getKey(), menu.orThrow());
             }
         }
-        ShopCatalog shops = ShopCatalog.load(dataFolder, materialExists, maxStack, problems);
+        ShopCatalog shops = ShopCatalog.load(dataFolder, materialExists, maxStack, currencies, problems);
         for (var generated : shops.documents().entrySet()) {
             Identifier owner = shops.owners().get(generated.getKey());
             Result<MenuDefinition> menu = MenuParser.parse(generated.getKey(), generated.getValue(), materialExists);
@@ -89,7 +103,7 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
         shops.quotas().forEach(spec -> quotaKeys.add(spec.key()));
         for (MenuDefinition menu : menus.values()) {
             checkReferences(label(menu.id(), shops), menu, variables, menus.keySet(), materialExists, allowedCommands,
-                    quotaKeys, problems);
+                    quotaKeys, currencies, problems);
         }
         Map<Identifier, List<String>> declared = new TreeMap<>();
         menus.values().forEach(menu -> declared.put(menu.id(), menu.openCommands()));
@@ -97,7 +111,7 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
         if (!problems.isEmpty()) {
             return Result.rejected(problems);
         }
-        return Result.accepted(new MenuCatalog(menus, shops));
+        return Result.accepted(new MenuCatalog(menus, shops, currencies));
     }
 
     /** File a menu came from: a shop file for generated menus, a menu file otherwise. */
@@ -108,21 +122,22 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
 
     /** Identifiers and keys a menu refers to. */
     private record Refs(Set<Identifier> variables, Set<Identifier> menus, Set<String> materials,
-                        List<CommandTemplate> commands, Set<Identifier> inputs, Set<Identifier> quotas) {
+                        List<CommandTemplate> commands, Set<Identifier> inputs, Set<Identifier> quotas,
+                        Set<String> currencies, Set<Identifier> writes, Set<String> payments) {
         Refs() {
             this(new HashSet<>(), new HashSet<>(), new HashSet<>(), new ArrayList<>(), new HashSet<>(),
-                    new HashSet<>());
+                    new HashSet<>(), new HashSet<>(), new HashSet<>(), new HashSet<>());
         }
     }
 
     private static void checkReferences(String label, MenuDefinition menu, Map<Identifier, VariableDefinition> variables,
                                         Set<Identifier> menus, Predicate<String> materialExists,
                                         Set<String> allowedCommands, Set<Identifier> quotaKeys,
-                                        List<Problem> problems) {
+                                        Map<String, ShopCurrency> currencies, List<Problem> problems) {
         Refs refs = new Refs();
         collect(menu.openCondition(), refs);
-        collect(menu.onOpen(), refs);
-        collect(menu.onClose(), refs);
+        collectChain(label, menu.onOpen(), refs, currencies, problems);
+        collectChain(label, menu.onClose(), refs, currencies, problems);
         List<MenuItem> all = new ArrayList<>(menu.items());
         if (menu.pages() != null) {
             all.addAll(menu.pages().entries());
@@ -131,21 +146,45 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
             collect(item.visible(), refs);
             item.states().forEach(state -> collect(state.when(), refs));
             for (ClickChannel channel : EnumSet.allOf(ClickChannel.class)) {
-                collect(item.actionsFor(channel), refs);
+                collectChain(label, item.actionsFor(channel), refs, currencies, problems);
             }
         }
         checkReferences(label, refs, variables, menus, materialExists, allowedCommands, quotaKeys, problems);
+        checkCurrencies(label, refs, currencies.keySet(), problems);
+    }
+
+    private static void checkCurrencies(String label, Refs refs, Set<String> declared, List<Problem> problems) {
+        refs.currencies().stream().filter(id -> !id.equals(ShopCurrency.DEFAULT_ID) && !declared.contains(id))
+                .sorted().forEach(id -> problems.add(
+                        new Problem(label, "unknown-currency", id + " is not declared in config.yml")));
+    }
+
+    private static void collectChain(String label, List<Action> chain, Refs refs,
+                                     Map<String, ShopCurrency> currencies, List<Problem> problems) {
+        refs.writes().clear();
+        refs.payments().clear();
+        collect(chain, refs);
+        for (String id : refs.payments()) {
+            ShopCurrency currency = currencies.get(id);
+            if (currency != null && currency.backing() instanceof ShopCurrency.Variable variable
+                    && refs.writes().contains(variable.key())) {
+                problems.add(new Problem(label, "currency-write", "an action chain cannot trade in " + id
+                        + " and write directly to its balance " + variable.key()));
+            }
+        }
     }
 
     /** Validates references in a chain and its surrounding conditions using menu action rules. */
     public static List<Problem> checkReferences(String label, List<Condition> conditions, List<Action> chain,
                                                 Map<Identifier, VariableDefinition> variables, Set<Identifier> menus,
-                                                Predicate<String> materialExists, Set<String> allowedCommands) {
+                                                Predicate<String> materialExists, Set<String> allowedCommands,
+                                                Set<String> currencies) {
         Refs refs = new Refs();
         conditions.forEach(condition -> collect(condition, refs));
         collect(chain, refs);
         List<Problem> problems = new ArrayList<>();
         checkReferences(label, refs, variables, menus, materialExists, allowedCommands, Set.of(), problems);
+        checkCurrencies(label, refs, currencies, problems);
         return problems;
     }
 
@@ -189,18 +228,26 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
             switch (action) {
                 case Action.SetVariable set -> {
                     refs.variables().add(set.key());
+                    refs.writes().add(set.key());
                     collect(set.value(), refs);
                 }
-                case Action.AddVariable add -> refs.variables().add(add.key());
-                case Action.ToggleVariable toggle -> refs.variables().add(toggle.key());
-                case Action.ResetVariable reset -> refs.variables().add(reset.key());
-                case Action.Cooldown cooldown -> refs.variables().add(cooldown.key());
+                case Action.AddVariable add -> write(refs, add.key());
+                case Action.ToggleVariable toggle -> write(refs, toggle.key());
+                case Action.ResetVariable reset -> write(refs, reset.key());
+                case Action.Cooldown cooldown -> write(refs, cooldown.key());
                 case Action.If branch -> {
                     collect(branch.condition(), refs);
                     collect(branch.then(), refs);
                     collect(branch.otherwise(), refs);
                 }
                 case Action.Emit emit -> {
+                    String currency = emit.arguments().get("currency");
+                    if (currency != null) {
+                        refs.currencies().add(currency);
+                        if (emit.type().startsWith("money-") || emit.type().equals("sell-all")) {
+                            refs.payments().add(currency);
+                        }
+                    }
                     if (emit.type().equals("open")) {
                         Identifier.parse("menu", emit.arguments().get("menu")).map(refs.menus()::add);
                     } else if (emit.type().startsWith("item-") || emit.type().equals("sell-all")) {
@@ -232,7 +279,9 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
             case Condition.Any any -> any.conditions().forEach(child -> collect(child, refs));
             case Condition.Not not -> collect(not.condition(), refs);
             case Condition.Fact fact -> {
-                if (fact.type().equals("item")) {
+                if (fact.type().equals("money") && fact.arguments().containsKey("currency")) {
+                    refs.currencies().add(fact.arguments().get("currency"));
+                } else if (fact.type().equals("item")) {
                     refs.materials().add(fact.arguments().get("material"));
                 } else if (fact.type().equals("quota")) {
                     Identifier.parse("key", fact.arguments().get("key")).map(refs.quotas()::add);
@@ -241,6 +290,11 @@ public record MenuCatalog(Map<Identifier, MenuDefinition> menus, ShopCatalog sho
             case Condition.Chance ignored -> {
             }
         }
+    }
+
+    private static void write(Refs refs, Identifier key) {
+        refs.variables().add(key);
+        refs.writes().add(key);
     }
 
     private static void collect(Operand operand, Refs refs) {

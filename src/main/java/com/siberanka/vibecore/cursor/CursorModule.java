@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.cursor;
 
 import com.siberanka.vibecore.core.module.ModuleId;
+import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.core.module.VibeModule;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
@@ -18,6 +19,7 @@ import com.siberanka.vibecore.menu.MenuEffect;
 import com.siberanka.vibecore.menu.MenuModule;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.variable.VariableContext;
 import com.siberanka.vibecore.variable.VariableValue;
 import com.siberanka.vibecore.world.PlayerWorld;
@@ -69,6 +71,8 @@ public final class CursorModule implements VibeModule, Listener {
     private final Map<UUID, ClickGate> gates = new HashMap<>();
     private final Map<UUID, ClickGate> wheelGates = new HashMap<>();
     private ScreenCatalog catalog = new ScreenCatalog(Map.of());
+    /** The currencies the active catalog was validated against. */
+    private volatile Map<String, ShopCurrency> currencies = Map.of();
     private BukkitTask ticker;
     private boolean loadedCatalog;
 
@@ -89,16 +93,17 @@ public final class CursorModule implements VibeModule, Listener {
         return context.variables().running() ? Optional.empty() : Optional.of("variables are not loaded");
     }
 
-    private Result<ScreenCatalog> load() {
+    private Result<ScreenCatalog> load(Map<String, ShopCurrency> configured) {
         return ScreenCatalog.load(context.plugin().getDataFolder().toPath(), key -> {
             Material material = Material.matchMaterial(key);
             return material != null && !material.isLegacy() && material.isItem() && !material.isAir();
-        }, allowedCommands.get(), context.variables().definitions());
+        }, allowedCommands.get(), context.variables().definitions(), configured.keySet());
     }
 
     @Override
     public void start() {
-        var loaded = load();
+        var configured = context.currencies().get();
+        var loaded = load(configured);
         if (!loaded.isAccepted()) {
             log("Screen files rejected", loaded.problems());
             if (!loadedCatalog) {
@@ -106,6 +111,7 @@ public final class CursorModule implements VibeModule, Listener {
             }
         } else {
             catalog = loaded.orThrow();
+            currencies = configured;
             loadedCatalog = true;
         }
         context.plugin().getServer().getPluginManager().registerEvents(this, context.plugin());
@@ -127,9 +133,11 @@ public final class CursorModule implements VibeModule, Listener {
     @Override
     public List<Problem> reload() {
         closeAll();
-        var loaded = load();
+        var configured = context.currencies().get();
+        var loaded = load(configured);
         if (loaded.isAccepted()) {
             catalog = loaded.orThrow();
+            currencies = configured;
         }
         return loaded.problems();
     }
@@ -155,9 +163,10 @@ public final class CursorModule implements VibeModule, Listener {
         if (!viewer.isOnline() || viewer.isDead() || !mayOpen(viewer, screen)) {
             return false;
         }
+        context.chatInput().cancelViewer(viewer.getUniqueId());
         viewer.closeInventory();
         close(viewer);
-        CursorSession session = new CursorSession(context, viewer, screen);
+        CursorSession session = new CursorSession(context, viewer, screen, currencies);
         sessions.put(viewer.getUniqueId(), session);
         try {
             session.spawn();
@@ -179,6 +188,7 @@ public final class CursorModule implements VibeModule, Listener {
         if (session == null) {
             return false;
         }
+        context.chatInput().cancel(session);
         session.close();
         return true;
     }
@@ -247,11 +257,14 @@ public final class CursorModule implements VibeModule, Listener {
                 return;
             }
             var point = session.hit(eye).orElse(null);
-            if (!session.dismissOutside(point) && point != null) {
+            if (session.overTabBar(point)) {
+                session.selectTab(session.tabAt(point));
+            } else if (!session.dismissOutside(point) && point != null) {
                 session.target(point, condition -> test(session, condition)).ifPresent(element -> {
                     var hit = session.rowTarget(element, point, condition -> test(session, condition), true);
                     switch (element.widget()) {
                         case Button button -> run(session, button.click());
+                        case ScreenDefinition.TextInput input -> requestInput(session, element, input);
                         case Toggle toggle -> {
                             if (toggle.state() != null) {
                                 run(session, toggle.onChange());
@@ -281,6 +294,27 @@ public final class CursorModule implements VibeModule, Listener {
         } finally {
             gate.end();
         }
+    }
+
+    private void requestInput(CursorSession session, ScreenDefinition.Element element, ScreenDefinition.TextInput input) {
+        Player viewer = session.viewer();
+        context.chatInput().request(viewer, session, session.render(input.prompt()), input.timeout(), text -> {
+            if (!current(session) || !usable(session, viewer.getEyeLocation()) || !session.active(element, condition -> test(session, condition))) {
+                return;
+            }
+            if (ChatInput.cancelled(text)) {
+                context.messages().send(viewer, "menu.input-cancelled");
+                return;
+            }
+            var store = context.variables().store();
+            var stored = ChatInput.validate(text, input.maxLength(), input.pattern())
+                    .flatMap(plain -> store.definition(input.variable()).flatMap(definition -> definition.parse(plain)))
+                    .flatMap(value -> store.set(input.variable(), session.variables(), value));
+            if (!stored.isAccepted()) {
+                context.messages().send(viewer, "menu.input-invalid", "reason", stored.problems().getFirst().detail());
+            }
+            draw(session, viewer.getEyeLocation());
+        });
     }
 
     private void setSlider(CursorSession session, Slider slider, double fraction, int direction) {
@@ -329,7 +363,14 @@ public final class CursorModule implements VibeModule, Listener {
     private void perform(CursorSession session, Action.Emit effect) {
         Player viewer = session.viewer();
         Map<String, String> args = effect.arguments();
+        if (effect.type().startsWith("tab:")) {
+            session.selectTab(effect.type().substring(4));
+            return;
+        }
         switch (effect.type()) {
+            case "tab" -> session.selectTab(args.get("id"));
+            case "next-tab" -> session.stepTab(1);
+            case "previous-tab" -> session.stepTab(-1);
             case "admin" -> context.panel().effect(viewer, args);
             case "panel-open-menu" -> context.tasks().runLater(() -> {
                 if (viewer.hasPermission("vibecore.admin.panel") && viewer.hasPermission("vibecore.menu.open")) {
@@ -378,9 +419,11 @@ public final class CursorModule implements VibeModule, Listener {
             if (!usable(session, eye)) {
                 return;
             }
-            var target = session.hit(eye).flatMap(point ->
+            var hit = session.hit(eye);
+            boolean tabBar = session.tabAt(hit.orElse(null)) != null;
+            var target = hit.flatMap(point ->
                     session.target(point, condition -> test(session, condition))).orElse(null);
-            if (target == null || !(target.widget() instanceof Slider || target.widget() instanceof ScrollList)) {
+            if (!tabBar && (target == null || !(target.widget() instanceof Slider || target.widget() instanceof ScrollList))) {
                 return;
             }
             // The hotbar event does not distinguish a wheel notch from a number key.
@@ -392,7 +435,9 @@ public final class CursorModule implements VibeModule, Listener {
                 return;
             }
             try {
-                if (target.widget() instanceof Slider slider) {
+                if (tabBar) {
+                    session.stepTab(direction);
+                } else if (target.widget() instanceof Slider slider) {
                     // Wheel up selects a lower hotbar slot; it should raise the value.
                     setSlider(session, slider, 0, -direction);
                 } else {

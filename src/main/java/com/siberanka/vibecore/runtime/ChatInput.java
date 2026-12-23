@@ -1,0 +1,191 @@
+package com.siberanka.vibecore.runtime;
+
+import com.siberanka.vibecore.core.task.TaskTracker;
+import com.siberanka.vibecore.core.text.Messages;
+import com.siberanka.vibecore.core.validation.Result;
+import io.papermc.paper.event.player.AsyncChatEvent;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Consumer;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.regex.Pattern;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.minimessage.MiniMessage;
+import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
+import org.bukkit.entity.Player;
+import org.bukkit.event.EventHandler;
+import org.bukkit.event.EventPriority;
+import org.bukkit.event.Listener;
+import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.scheduler.BukkitTask;
+
+/** One private chat prompt per viewer, shared by the two interfaces. */
+public final class ChatInput implements Listener {
+    private static final Pattern LEGACY = Pattern.compile("(?i)[&\u00a7](?:#[a-f0-9]{6}|[0-9a-fk-orx])");
+    private static final Pattern TAG = Pattern.compile("<[^<>]*>");
+    private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
+    private final TaskTracker tasks;
+    private final Messages messages;
+
+    private static final class Pending {
+        private final Object owner;
+        private final Player viewer;
+        private final Consumer<String> answer;
+        private final AtomicBoolean captured = new AtomicBoolean();
+        private BukkitTask timeout;
+
+        private Pending(Object owner, Player viewer, Consumer<String> answer) {
+            this.owner = owner;
+            this.viewer = viewer;
+            this.answer = answer;
+        }
+    }
+
+    public ChatInput(TaskTracker tasks, Messages messages) {
+        this.tasks = tasks;
+        this.messages = messages;
+    }
+
+    public void request(Player viewer, Object owner, Component prompt, int seconds, Consumer<String> answer) {
+        UUID id = viewer.getUniqueId();
+        Pending promptState = new Pending(owner, viewer, answer);
+        promptState.timeout = tasks.runLater(() -> {
+            if (promptState.captured.compareAndSet(false, true) && pending.remove(id, promptState)
+                    && viewer.isOnline()) {
+                messages.send(viewer, "menu.input-timeout");
+            }
+        }, seconds * 20L);
+        Pending previous = pending.put(id, promptState);
+        if (previous != null) {
+            tasks.cancel(previous.timeout);
+        }
+        viewer.sendMessage(prompt);
+        messages.send(viewer, "menu.input-hint");
+    }
+
+    public void cancel(Object owner) {
+        pending.forEach((id, prompt) -> {
+            if (prompt.owner == owner && pending.remove(id, prompt)) {
+                dropped(prompt);
+            }
+        });
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onInventoryOpen(InventoryOpenEvent event) {
+        cancelViewer(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onQuit(PlayerQuitEvent event) {
+        cancelViewer(event.getPlayer().getUniqueId());
+    }
+
+    public void cancelViewer(UUID viewer) {
+        Pending prompt = pending.remove(viewer);
+        if (prompt != null) {
+            dropped(prompt);
+        }
+    }
+
+    /** Tells the player, so their next message is not typed in the belief that it is still private. */
+    private void dropped(Pending prompt) {
+        tasks.cancel(prompt.timeout);
+        if (prompt.viewer.isOnline()) {
+            messages.send(prompt.viewer, "menu.input-cancelled");
+        }
+    }
+
+    @EventHandler(priority = EventPriority.LOWEST)
+    public void onChat(AsyncChatEvent event) {
+        Player viewer = event.getPlayer();
+        Pending prompt = pending.get(viewer.getUniqueId());
+        if (prompt == null) {
+            return;
+        }
+        // every message sent while the prompt is open stays private; only the first one answers it
+        event.setCancelled(true);
+        event.viewers().clear();
+        if (!prompt.captured.compareAndSet(false, true)) {
+            return;
+        }
+        String text = PlainTextComponentSerializer.plainText().serialize(event.message());
+        tasks.runOnMain(() -> {
+            tasks.cancel(prompt.timeout);
+            if (pending.remove(viewer.getUniqueId(), prompt) && viewer.isOnline()) {
+                prompt.answer.accept(text);
+            }
+        });
+    }
+
+    public static boolean cancelled(String text) {
+        return text.equalsIgnoreCase("cancel") || text.equalsIgnoreCase("iptal");
+    }
+
+    public static Pattern compilePattern(String raw) {
+        if (raw.length() > 128) {
+            throw new IllegalArgumentException("pattern must not exceed 128 characters");
+        }
+        return Pattern.compile(raw);
+    }
+
+    public static Result<String> validate(String raw, int maxLength, Pattern pattern) {
+        if (raw.length() > maxLength) {
+            return Result.rejected("input", "length", "longer than " + maxLength + " characters");
+        }
+        String plain = raw;
+        String previous;
+        do {
+            previous = plain;
+            plain = MiniMessage.miniMessage().stripTags(plain);
+            plain = TAG.matcher(plain).replaceAll("");
+            plain = LEGACY.matcher(plain).replaceAll("");
+        } while (plain.length() < previous.length());
+        try {
+            if (pattern != null && !pattern.matcher(new BoundedText(plain)).matches()) {
+                return Result.rejected("input", "pattern", "does not match the required format");
+            }
+        } catch (MatchLimit | StackOverflowError exhausted) {
+            return Result.rejected("input", "pattern-budget", "the pattern took too many steps");
+        }
+        return Result.accepted(plain);
+    }
+
+    private static final class MatchLimit extends RuntimeException {
+        private MatchLimit() {
+            super(null, null, false, false);
+        }
+    }
+
+    /** Shares a character access budget with every subsequence created by the regex engine. */
+    private record BoundedText(String text, int[] remaining) implements CharSequence {
+        private BoundedText(String text) {
+            this(text, new int[] {20_000});
+        }
+
+        @Override
+        public int length() {
+            return text.length();
+        }
+
+        @Override
+        public char charAt(int index) {
+            if (--remaining[0] < 0) {
+                throw new MatchLimit();
+            }
+            return text.charAt(index);
+        }
+
+        @Override
+        public CharSequence subSequence(int start, int end) {
+            return new BoundedText(text.substring(start, end), remaining);
+        }
+
+        @Override
+        public String toString() {
+            return text;
+        }
+    }
+}

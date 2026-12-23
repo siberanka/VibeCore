@@ -19,6 +19,62 @@ class ScreenParserTest {
     private static final Identifier ID = new Identifier("vibecore", "test");
 
     @Test
+    void tabsFilterHitLayersAndActionsValidate() {
+        var left = widget("first", "button", Map.of("tab", "first", "text", "One",
+                "click", List.of(Map.of("emit", Map.of("type", "tab:second")))));
+        var right = widget("second", "button", Map.of("tab", "second", "text", "Two",
+                "click", List.of(Map.of("emit", Map.of("type", "previous-tab")))));
+        left.put("y", 0.2);
+        right.put("y", 0.2);
+        var document = new HashMap<>(screen(List.of(left, right)));
+        document.put("tabs", List.of(Map.of("id", "first", "label", "One"),
+                Map.of("id", "second", "label", "Two", "permission", "test.second")));
+        var definition = ScreenParser.parse(ID, document).orThrow();
+        assertEquals("test.second", definition.tabs().getLast().permission());
+        var point = new ScreenGeometry.Point(0.2, 0.3);
+        assertEquals("first", definition.elementAt(point, element -> ScreenDefinition.onTab(element, "first"))
+                .orElseThrow().key());
+        assertTrue(definition.elementAt(point, element -> ScreenDefinition.onTab(element, null)).isEmpty());
+        assertEquals(1, ScreenDefinition.tabIndex(new ScreenGeometry.Point(1, 0), 2));
+        assertEquals(-1, ScreenDefinition.tabIndex(point, 2));
+
+        right.put("y", 0.05);
+        assertEquals("tab-bar", ScreenParser.parse(ID, document).problems().getFirst().code());
+    }
+
+    @Test
+    void rejectsEmptyTabsDuplicatesUnknownAssignmentsAndUnknownActions() {
+        var input = widget("button", "button", Map.of("tab", "missing", "text", "Click",
+                "click", List.of(Map.of("emit", Map.of("type", "tab:also-missing")))));
+        var document = new HashMap<>(screen(List.of(input)));
+        document.put("tabs", List.of());
+        assertTrue(ScreenParser.parse(ID, document).problems().stream().anyMatch(p -> p.path().equals("tabs")));
+        document.put("tabs", List.of(Map.of("id", "same", "label", "One"), Map.of("id", "same", "label", "Two")));
+        var problems = ScreenParser.parse(ID, document).problems();
+        assertTrue(problems.stream().anyMatch(p -> p.path().equals("tabs[1].id") && p.code().equals("duplicate")));
+        assertEquals(2, problems.stream().filter(p -> p.code().equals("unknown-tab")).count());
+    }
+
+    @Test
+    void textInputsRespectVariableScopeAndPatternValidation() {
+        var variable = VariableDefinition.read(Map.of("key", "nick", "type", "text", "scope", "session")).orThrow();
+        var global = VariableDefinition.read(Map.of("key", "nick", "type", "text", "scope", "persistent-global"))
+                .orThrow();
+        var valid = widget("input", "text-input", Map.of("var", "nick", "text", "Name: {value}",
+                "prompt", "Type a name", "pattern", "[A-Za-z]{1,16}"));
+        var refs = new ScreenParser.References(Map.of(variable.key(), variable), Set.of(), key -> true, Set.of());
+        var result = ScreenParser.parse(ID, screen(List.of(valid)), refs).orThrow();
+        var input = (ScreenDefinition.TextInput) result.elements().getFirst().widget();
+        assertTrue(input.pattern().matcher("Name").matches());
+        var invalid = widget("input", "text-input", Map.of("var", "nick", "text", "{value}",
+                "prompt", "Type a name", "pattern", "[invalid"));
+        var globals = new ScreenParser.References(Map.of(global.key(), global), Set.of(), key -> true, Set.of());
+        var problems = ScreenParser.parse(ID, screen(List.of(invalid)), globals).problems();
+        assertTrue(problems.stream().anyMatch(p -> p.path().endsWith(".pattern")));
+        assertTrue(problems.stream().anyMatch(p -> p.path().endsWith(".var") && p.code().equals("scope")));
+    }
+
+    @Test
     void validatesBundledAdminScreen() {
         var resource = ScreenParserTest.class.getResourceAsStream("/screens/admin.yml");
         var yaml = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(

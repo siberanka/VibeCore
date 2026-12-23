@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.logic;
 
 import com.siberanka.vibecore.admin.PanelTags;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.project.Identifier;
@@ -413,8 +414,8 @@ public final class LogicParser {
             }
             case "has-money" -> {
                 if (body instanceof Map<?, ?> fields) {
-                    if (!Set.of("amount", "times").containsAll(fields.keySet().stream().map(String::valueOf).toList())) {
-                        problems.add(new Problem(at, "unknown-key", "expected only amount and times"));
+                    if (!Set.of("amount", "times", "currency").containsAll(fields.keySet().stream().map(String::valueOf).toList())) {
+                        problems.add(new Problem(at, "unknown-key", "expected only amount, times and currency"));
                         return null;
                     }
                     String amount = money(at + ".amount", fields.get("amount"));
@@ -422,6 +423,14 @@ public final class LogicParser {
                     boolean valid = amount != null && times(at, fields.get("times"), arguments);
                     if (amount != null) {
                         arguments.put("amount", amount);
+                    }
+                    if (fields.containsKey("currency")) {
+                        if (!(fields.get("currency") instanceof String currency)
+                                || !ShopCurrency.validId(currency)) {
+                            problems.add(new Problem(at + ".currency", "format", "expected a currency id"));
+                            return null;
+                        }
+                        arguments.put("currency", currency);
                     }
                     return valid ? new Condition.Fact("money", arguments) : null;
                 }

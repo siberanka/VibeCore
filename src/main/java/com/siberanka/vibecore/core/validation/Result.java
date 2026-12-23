@@ -32,6 +32,10 @@ public sealed interface Result<T> permits Result.Accepted, Result.Rejected {
 
     <R> Result<R> map(Function<? super T, ? extends R> mapper);
 
+    default <R> Result<R> flatMap(Function<? super T, Result<R>> mapper) {
+        return isAccepted() ? mapper.apply(orThrow()) : rejected(problems());
+    }
+
     record Accepted<T>(T value) implements Result<T> {
         public Accepted {
             Objects.requireNonNull(value, "value");

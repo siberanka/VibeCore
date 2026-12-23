@@ -199,7 +199,7 @@ shop:
   msg:
     bought: "<green><white>{items:{0}}x {item:{2}}</white> satın alındı: <white>{cost:{1}}</white>.</green>"
     sold: "<green><white>{items:{0}}x {item:{2}}</white> satıldı: <white>{cost:{1}}</white>.</green>"
-    sold-all: "<green>Tüm <white>{item:{0}}</white> eşyaların satıldı.</green>"
+    sold-all: "<green><white>{item:{0}}</white> eşyaların <white>{sale-total}</white> karşılığında satıldı.</green>"
     out-of-stock: "<red>Stokta yeterli yok (<white><left></white> kaldı).</red><reset>"
     limit-buy: "<red>Satın alma sınırına ulaştın (<white><left></white> kaldı).</red><reset>"
     limit-sell: "<red>Satış sınırına ulaştın (<white><left></white> kaldı).</red><reset>"

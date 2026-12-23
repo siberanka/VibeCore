@@ -14,12 +14,16 @@ public final class MoneyFormat {
     }
 
     public static String format(BigDecimal value, String locale) {
+        BigDecimal rounded = value.setScale(2, RoundingMode.DOWN);
+        return format(value, locale, rounded.stripTrailingZeros().scale() <= 0 ? 0 : 2);
+    }
+
+    public static String format(BigDecimal value, String locale, int decimals) {
         boolean comma = locale != null && locale.toLowerCase(java.util.Locale.ROOT).startsWith("tr");
         char group = comma ? '.' : ',';
         char decimal = comma ? ',' : '.';
-        BigDecimal rounded = value.setScale(2, RoundingMode.DOWN);
-        boolean whole = rounded.stripTrailingZeros().scale() <= 0;
-        String plain = (whole ? rounded.setScale(0, RoundingMode.DOWN) : rounded).abs().toPlainString();
+        BigDecimal rounded = value.setScale(decimals, RoundingMode.DOWN);
+        String plain = rounded.abs().toPlainString();
         int dot = plain.indexOf('.');
         String integer = dot < 0 ? plain : plain.substring(0, dot);
         StringBuilder text = new StringBuilder(rounded.signum() < 0 ? "-" : "");

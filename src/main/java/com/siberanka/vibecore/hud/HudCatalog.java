@@ -9,6 +9,7 @@ import com.siberanka.vibecore.logic.LogicReferences;
 import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.project.DefinitionFiles;
 import com.siberanka.vibecore.project.Identifier;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.project.MigrationChain;
 import com.siberanka.vibecore.variable.VariableDefinition;
 import java.nio.file.Path;
@@ -61,6 +62,11 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
 
     public static Result<HudCatalog> load(Path dataFolder, Map<Identifier, VariableDefinition> variables,
                                           Predicate<String> materialExists) {
+        return load(dataFolder, variables, materialExists, Set.of());
+    }
+
+    public static Result<HudCatalog> load(Path dataFolder, Map<Identifier, VariableDefinition> variables,
+                                          Predicate<String> materialExists, Set<String> currencies) {
         List<Problem> problems = new ArrayList<>();
         List<HudDefinition> huds = new ArrayList<>();
         Map<Identifier, PopupDefinition> popups = new TreeMap<>();
@@ -70,6 +76,13 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
             List<Problem> found = new ArrayList<>();
             HudDefinition hud = hud(entry.getKey(), entry.getValue(), found, usedVariables, usedMaterials);
             problems.addAll(DefinitionFiles.label("huds", entry.getKey(), found));
+            if (hud != null) {
+                Set<String> traded = new HashSet<>();
+                LogicReferences.currencies(hud.when(), traded);
+                traded.stream().filter(id -> !id.equals(ShopCurrency.DEFAULT_ID) && !currencies.contains(id)).sorted()
+                        .forEach(id -> problems.addAll(DefinitionFiles.label("huds", entry.getKey(), List.of(
+                                new Problem("when", "unknown-currency", id + " is not declared in config.yml")))));
+            }
             if (hud != null && found.isEmpty()) {
                 huds.add(hud);
             }

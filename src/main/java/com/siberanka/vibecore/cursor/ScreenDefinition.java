@@ -10,7 +10,25 @@ import java.util.function.Predicate;
 
 /** A fixed panel with normalized coordinates and back-to-front element order. */
 public record ScreenDefinition(Identifier id, double width, double height, double distance, Integer background,
-                               String permission, String sneakHint, List<Element> elements) {
+                               String permission, String sneakHint, List<Element> elements, List<Tab> tabs) {
+
+    public ScreenDefinition(Identifier id, double width, double height, double distance, Integer background,
+                            String permission, String sneakHint, List<Element> elements) {
+        this(id, width, height, distance, background, permission, sneakHint, elements, List.of());
+    }
+
+    public record Tab(String id, String label, String icon, String permission) {}
+
+    static final double TAB_BAR_HEIGHT = 0.15;
+
+    static int tabIndex(ScreenGeometry.Point point, int count) {
+        return point == null || count == 0 || point.v() > TAB_BAR_HEIGHT ? -1
+                : Math.min(count - 1, (int) (point.u() * count));
+    }
+
+    static boolean onTab(Element element, String active) {
+        return element.tab() == null || element.tab().equals(active);
+    }
 
     public record Bounds(double x, double y, double width, double height) {
         public boolean contains(ScreenGeometry.Point point) {
@@ -23,11 +41,17 @@ public record ScreenDefinition(Identifier id, double width, double height, doubl
         }
     }
 
-    public record Element(String key, Bounds bounds, Condition visible, Condition enabled, Widget widget) {
+    public record Element(String key, Bounds bounds, Condition visible, Condition enabled, Widget widget, String tab) {
+        public Element(String key, Bounds bounds, Condition visible, Condition enabled, Widget widget) {
+            this(key, bounds, visible, enabled, widget, null);
+        }
     }
 
-    public sealed interface Widget permits Button, Toggle, Slider, Progress, ScrollList, Modal {
+    public sealed interface Widget permits Button, Toggle, Slider, Progress, ScrollList, Modal, TextInput {
     }
+
+    public record TextInput(Identifier variable, String text, String prompt, int timeout, int maxLength,
+                            java.util.regex.Pattern pattern) implements Widget {}
 
     public record Button(String text, String hoverText, List<Action> click) implements Widget {
         public Button {
@@ -81,6 +105,7 @@ public record ScreenDefinition(Identifier id, double width, double height, doubl
     }
 
     public ScreenDefinition {
+        tabs = List.copyOf(tabs);
         elements = List.copyOf(elements);
     }
 

@@ -19,7 +19,14 @@ import java.util.Objects;
  */
 public record ShopDefinition(Identifier id, String title, int rows, String permission, List<String> openCommands,
                              Category category, boolean confirm, int shiftMultiplier, int sellAllMax, String filler,
-                             Feedback feedback, List<Entry> entries) {
+                             Feedback feedback, List<Entry> entries, String currency) {
+
+    public ShopDefinition(Identifier id, String title, int rows, String permission, List<String> openCommands,
+                          Category category, boolean confirm, int shiftMultiplier, int sellAllMax, String filler,
+                          Feedback feedback, List<Entry> entries) {
+        this(id, title, rows, permission, openCommands, category, confirm, shiftMultiplier, sellAllMax, filler,
+                feedback, entries, ShopCurrency.DEFAULT_ID);
+    }
 
     /** Largest price of one bundle. */
     public static final BigDecimal MAX_PRICE = new BigDecimal("100000000");
@@ -53,7 +60,13 @@ public record ShopDefinition(Identifier id, String title, int rows, String permi
      * {@code buy} or {@code sell} is null when that direction is not offered.
      */
     public record Entry(String key, String material, int amount, BigDecimal buy, BigDecimal sell, String name,
-                        List<String> lore, String permission, Boolean confirm, Limit limit, Stock stock) {
+                        List<String> lore, String permission, Boolean confirm, Limit limit, Stock stock,
+                        String currency) {
+        public Entry(String key, String material, int amount, BigDecimal buy, BigDecimal sell, String name,
+                     List<String> lore, String permission, Boolean confirm, Limit limit, Stock stock) {
+            this(key, material, amount, buy, sell, name, lore, permission, confirm, limit, stock,
+                    ShopCurrency.DEFAULT_ID);
+        }
         public Entry {
             Objects.requireNonNull(key, "key");
             Objects.requireNonNull(material, "material");

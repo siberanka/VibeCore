@@ -37,7 +37,11 @@ public final class ShopLedger {
 
     /** One completed transaction; {@code kind} is buy, sell or sell-all. */
     public record Trade(Instant time, UUID player, String name, String shop, String entry, String kind,
-                        String material, long amount, BigDecimal price) {
+                        String material, long amount, BigDecimal price, String currency) {
+        public Trade(Instant time, UUID player, String name, String shop, String entry, String kind,
+                     String material, long amount, BigDecimal price) {
+            this(time, player, name, shop, entry, kind, material, amount, price, ShopCurrency.DEFAULT_ID);
+        }
     }
 
     private final Path file;
@@ -70,7 +74,8 @@ public final class ShopLedger {
         return trade.time() + " " + TAG + " player=" + trade.player() + " name=" + clean(trade.name())
                 + " shop=" + clean(trade.shop()) + " entry=" + clean(trade.entry()) + " kind=" + trade.kind()
                 + " material=" + clean(trade.material()) + " amount=" + trade.amount()
-                + " price=" + trade.price().stripTrailingZeros().toPlainString();
+                + " price=" + trade.price().stripTrailingZeros().toPlainString()
+                + " currency=" + clean(trade.currency());
     }
 
     public static Optional<Trade> parse(String line) {
@@ -88,7 +93,8 @@ public final class ShopLedger {
         try {
             return Optional.of(new Trade(Instant.parse(parts[0]), UUID.fromString(values.get("player")),
                     values.get("name"), values.get("shop"), values.get("entry"), values.get("kind"),
-                    values.get("material"), Long.parseLong(values.get("amount")), new BigDecimal(values.get("price"))));
+                    values.get("material"), Long.parseLong(values.get("amount")), new BigDecimal(values.get("price")),
+                    values.getOrDefault("currency", ShopCurrency.DEFAULT_ID)));
         } catch (RuntimeException malformed) {
             return Optional.empty();
         }

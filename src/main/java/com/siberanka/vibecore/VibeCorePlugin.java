@@ -1,6 +1,7 @@
 package com.siberanka.vibecore;
 
 import com.siberanka.vibecore.admin.AdminPanel;
+import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.badge.BadgeModule;
 import com.siberanka.vibecore.command.VibeCoreCommand;
 import com.siberanka.vibecore.core.config.ActiveState;
@@ -66,7 +67,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         saveDefaultConfig();
         for (String resource : List.of("variables.yml", "menus/example.yml", "menus/paged.yml",
                 "shops/example.yml", "shops/hub.yml", "huds/example.yml", "popups/example.yml",
-                "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml", "screens/example.yml",
+                "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml",
+                "holograms/media.yml", "screens/example.yml",
                 "screens/admin.yml")) {
             if (!new File(getDataFolder(), resource).exists()) {
                 saveResource(resource, false);
@@ -97,9 +99,12 @@ public final class VibeCorePlugin extends JavaPlugin {
         GlyphIndex glyphs = new GlyphIndex();
         panel = new AdminPanel(this, messages, loader);
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel);
-        ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel);
+        var chatInput = new ChatInput(tasks, messages);
+        getServer().getPluginManager().registerEvents(chatInput, this);
+        ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
+                () -> state.get().settings().shop().currencies());
         modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands(),
-                () -> state.get().settings().shop().zone()));
+                () -> state.get().settings().shop().zone(), () -> state.get().settings().shop().currencies()));
         modules.register(new CursorModule(context, () -> state.get().settings().allowedCommands(),
                 () -> modules.running(ModuleId.MENU, MenuModule.class)));
         modules.register(new HudModule(context));

@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.menu;
 
 import com.destroystokyo.paper.profile.PlayerProfile;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.VibeModule;
@@ -16,6 +17,7 @@ import com.siberanka.vibecore.logic.Outcome;
 import com.siberanka.vibecore.logic.SideEffects;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
+import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.shop.QuotaSpec;
 import com.siberanka.vibecore.shop.ShopDefinition;
 import com.siberanka.vibecore.shop.ShopLedger;
@@ -25,7 +27,6 @@ import com.siberanka.vibecore.variable.VariableStore;
 import com.siberanka.vibecore.variable.VariableValue;
 import com.siberanka.vibecore.world.PlayerWorld;
 import com.siberanka.vibecore.world.TransactionPlan;
-import io.papermc.paper.event.player.AsyncChatEvent;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -42,7 +43,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Material;
 import org.bukkit.command.CommandSender;
 import org.bukkit.NamespacedKey;
@@ -60,7 +60,6 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.plugin.java.JavaPlugin;
-import org.bukkit.scheduler.BukkitTask;
 
 /**
  * Inventory menus. Every interaction with an open menu is cancelled; only a
@@ -80,15 +79,17 @@ public final class MenuModule implements VibeModule, Listener {
     private final Messages messages;
     private final Supplier<Set<String>> allowedCommands;
     private final Map<UUID, MenuSession> sessions = new ConcurrentHashMap<>();
-    private final Map<UUID, PendingInput> inputs = new ConcurrentHashMap<>();
 
     private final OpenCommands openCommands;
     private final ShopQuotas quotas;
     private final ShopLedger ledger;
     private final Supplier<ZoneId> shopZone;
+    private final Supplier<Map<String, ShopCurrency>> currencies;
     private volatile MenuCatalog catalog;
 
-    public MenuModule(ModuleContext context, Supplier<Set<String>> allowedCommands, Supplier<ZoneId> shopZone) {
+    public MenuModule(ModuleContext context, Supplier<Set<String>> allowedCommands, Supplier<ZoneId> shopZone,
+                      Supplier<Map<String, ShopCurrency>> currencies) {
+        this.currencies = currencies;
         this.context = context;
         this.shopZone = shopZone;
         this.quotas = new ShopQuotas(() -> context.variables().store(), Clock.systemUTC(), shopZone);
@@ -132,7 +133,7 @@ public final class MenuModule implements VibeModule, Listener {
 
     private Result<MenuCatalog> loadCatalog() {
         return MenuCatalog.load(plugin.getDataFolder().toPath(), MenuModule::isItem, MenuModule::maxStack,
-                allowedCommands.get(), context.variables().definitions(), openCommands::foreign);
+                allowedCommands.get(), context.variables().definitions(), openCommands::foreign, currencies.get());
     }
 
     @Override
@@ -158,8 +159,7 @@ public final class MenuModule implements VibeModule, Listener {
         closeAll();
         openCommands.clear();
         HandlerList.unregisterAll(this);
-        inputs.values().forEach(pending -> tasks.cancel(pending.timeout()));
-        inputs.clear();
+        context.chatInput().cancel(this);
     }
 
     @Override
@@ -173,6 +173,7 @@ public final class MenuModule implements VibeModule, Listener {
             return declared.problems();
         }
         closeAll();
+        context.chatInput().cancel(this);
         catalog = loaded.orThrow();
         syncOpenCommands();
         return List.of();
@@ -328,7 +329,7 @@ public final class MenuModule implements VibeModule, Listener {
         }
         if (menu.openCondition() != null) {
             Result<Boolean> allowed = engine().test(menu.openCondition(),
-                    VariableContext.player(viewer.getUniqueId()), LogicEngine.Limits.DEFAULT, context.world(viewer));
+                    VariableContext.player(viewer.getUniqueId()), LogicEngine.Limits.DEFAULT, context.world(viewer, catalog.currencies()));
             if (!allowed.isAccepted()) {
                 logProblems("Open condition of " + id + " could not be evaluated", allowed.problems());
                 return Result.rejected(allowed.problems());
@@ -340,7 +341,7 @@ public final class MenuModule implements VibeModule, Listener {
         MenuSession session = new MenuSession(viewer.getUniqueId(), menu, arguments, origin);
         VariableContext variables = VariableContext.session(viewer.getUniqueId(), session.id());
         if (!menu.onOpen().isEmpty()) {
-            PlayerWorld world = context.world(viewer);
+            PlayerWorld world = context.world(viewer, catalog.currencies());
             Outcome outcome = engine().run(menu.onOpen(), variables, LogicEngine.Limits.DEFAULT, world, world);
             if (!(outcome instanceof Outcome.Committed committed)) {
                 store().closeSession(session.id());
@@ -363,8 +364,16 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
     private Component render(String template, Player viewer, MenuSession session, MenuArguments arguments) {
+        return render(template, viewer, session, arguments, null);
+    }
+
+    private Component render(String template, Player viewer, MenuSession session, MenuArguments arguments,
+                             TransactionPlan plan) {
         String expanded = MenuPlaceholders.expand(template, placeholders(viewer, session));
-        return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer),
+        if (plan != null && expanded.contains("{sale-total}")) {
+            expanded = expanded.replace("{sale-total}", saleTotal(viewer, plan));
+        }
+        return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer, catalog.currencies()),
                 session == null ? null : session.id(), arguments.resolver());
     }
 
@@ -372,7 +381,7 @@ public final class MenuModule implements VibeModule, Listener {
     private Component renderTitle(Player viewer, MenuArguments arguments, MenuSession session) {
         MenuPlaceholders.Context first = placeholders(viewer, session.page(), session.pageCount(), 1);
         String expanded = MenuPlaceholders.expand(session.menu().title(), first);
-        return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer), null,
+        return context.text().render(MenuArguments.rewrite(expanded), viewer, context.world(viewer, catalog.currencies()), null,
                 arguments.resolver());
     }
 
@@ -398,7 +407,7 @@ public final class MenuModule implements VibeModule, Listener {
                     } catch (IllegalArgumentException unknown) {
                         return null;
                     }
-                }));
+                }), catalog.currencies());
     }
 
     /** MiniMessage for the translated name of a material, falling back to its key. */
@@ -408,7 +417,7 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
     private Facts facts(MenuSession session, Player viewer) {
-        return new SessionFacts(session, quotas.facts(viewer.getUniqueId(), context.world(viewer)));
+        return new SessionFacts(session, quotas.facts(viewer.getUniqueId(), context.world(viewer, catalog.currencies())));
     }
 
     private boolean test(Condition condition, VariableContext variables, MenuSession session, Player viewer) {
@@ -478,6 +487,7 @@ public final class MenuModule implements VibeModule, Listener {
      * Re-renders the title of an open paginated menu, whose title may show the page number. Paper has
      * no non-deprecated way to retitle an open inventory in 1.21.4.
      */
+    // 1.21.4 offers no component-based retitling of an open view; only the legacy string setter exists
     @SuppressWarnings("deprecation")
     private void refreshTitle(MenuSession session, Player viewer) {
         if (session.menu().pages() != null && !session.isClosed()
@@ -572,13 +582,13 @@ public final class MenuModule implements VibeModule, Listener {
                 tasks.runLater(() -> closeIfCurrent(viewer, session), 1);
                 return;
             }
-            PlayerWorld world = context.world(viewer);
+            PlayerWorld world = context.world(viewer, catalog.currencies());
             SideEffects scaled = effects -> transact(viewer, session, world, effects);
             Outcome outcome = engine().run(item.actionsFor(channel), variables, LogicEngine.Limits.DEFAULT,
                     facts(session, viewer), scaled);
             if (outcome instanceof Outcome.Committed committed) {
                 record(viewer, world, committed.effects());
-                perform(viewer, session, committed.effects(), true);
+                perform(viewer, session, committed.effects(), true, world.lastPlan().orElse(null));
             } else {
                 report(viewer, session.menu(), outcome);
             }
@@ -604,7 +614,10 @@ public final class MenuModule implements VibeModule, Listener {
         }
         Result<SideEffects.Undo> result = quotas.transact(viewer.getUniqueId(), amounts.orThrow(), world::perform,
                 problem -> quotaRefusal(viewer, problem), messages.template(viewer, "shop.msg.limit-failed"));
-        if (result.isAccepted() && !ShopQuotas.claims(amounts.orThrow()).isEmpty()) {
+        if (result.isAccepted() && (!ShopQuotas.claims(amounts.orThrow()).isEmpty()
+                || world.lastPlan().stream().flatMap(plan -> plan.currencies().keySet().stream())
+                .map(catalog.currencies()::get).anyMatch(currency -> currency.backing()
+                        instanceof ShopCurrency.Variable))) {
             // limits and stock are worth a prompt save, so a crash cannot hand a player a second purchase
             context.variables().saveSoon();
         }
@@ -640,11 +653,13 @@ public final class MenuModule implements VibeModule, Listener {
             Map<String, String> arguments = effect.arguments();
             boolean buying = arguments.get("kind").equals("buy");
             Map<String, Integer> moved = buying ? plan.get().itemGive() : plan.get().itemTake();
-            BigDecimal price = buying ? plan.get().moneyTake() : plan.get().moneyGive();
+            String currency = arguments.getOrDefault("currency", "vault");
+            var payment = plan.get().payment(currency);
+            BigDecimal price = buying ? payment.take() : payment.give();
             String material = moved.keySet().stream().findFirst().orElse("-");
             long amount = moved.values().stream().mapToLong(Integer::longValue).sum();
             ledger.append(new ShopLedger.Trade(java.time.Instant.now(), viewer.getUniqueId(), viewer.getName(),
-                    arguments.get("shop"), arguments.get("entry"), arguments.get("kind"), material, amount, price));
+                    arguments.get("shop"), arguments.get("entry"), arguments.get("kind"), material, amount, price, currency));
         }
     }
 
@@ -665,10 +680,6 @@ public final class MenuModule implements VibeModule, Listener {
     @EventHandler(priority = EventPriority.HIGH)
     public void onQuit(PlayerQuitEvent event) {
         UUID viewer = event.getPlayer().getUniqueId();
-        PendingInput pending = inputs.remove(viewer);
-        if (pending != null) {
-            tasks.cancel(pending.timeout());
-        }
         MenuSession session = sessions.get(viewer);
         if (session != null) {
             finish(session, event.getPlayer());
@@ -686,7 +697,7 @@ public final class MenuModule implements VibeModule, Listener {
             VariableContext variables = VariableContext.session(session.viewer(), session.id());
             Outcome outcome;
             if (viewer != null) {
-                PlayerWorld world = context.world(viewer);
+                PlayerWorld world = context.world(viewer, catalog.currencies());
                 outcome = engine().run(onClose, variables, LogicEngine.Limits.DEFAULT, world, world);
             } else {
                 outcome = engine().run(onClose, variables, LogicEngine.Limits.DEFAULT, context.panel()::fact, effects ->
@@ -715,11 +726,17 @@ public final class MenuModule implements VibeModule, Listener {
      * only from clicks, so open and close actions can never reopen a menu.
      */
     private void perform(Player viewer, MenuSession session, List<Action.Emit> effects, boolean navigation) {
+        perform(viewer, session, effects, navigation, null);
+    }
+
+    private void perform(Player viewer, MenuSession session, List<Action.Emit> effects, boolean navigation,
+                         TransactionPlan plan) {
         for (Action.Emit effect : effects) {
             Map<String, String> arguments = effect.arguments();
             switch (effect.type()) {
                 case "admin" -> context.panel().effect(viewer, arguments);
-                case "message" -> viewer.sendMessage(render(arguments.get("text"), viewer, session));
+                case "message" -> viewer.sendMessage(render(arguments.get("text"), viewer, session,
+                        session == null ? MenuArguments.NONE : session.arguments(), plan));
                 case "sound" -> viewer.playSound(viewer.getLocation(), arguments.get("sound"),
                         MenuEffect.number(arguments.get("volume"), 1f), MenuEffect.number(arguments.get("pitch"), 1f));
                 case "close" -> {
@@ -764,6 +781,28 @@ public final class MenuModule implements VibeModule, Listener {
                 }
             }
         }
+    }
+
+    private String saleTotal(Player viewer, TransactionPlan plan) {
+        var totals = new java.util.ArrayList<String>();
+        if (plan.moneyGive().signum() > 0) {
+            totals.add(formatAmount(plan.moneyGive(), "vault", messages.localeOf(viewer)));
+        }
+        plan.currencies().forEach((id, payment) -> {
+            if (payment.give().signum() > 0) {
+                totals.add(formatAmount(payment.give(), id, messages.localeOf(viewer)));
+            }
+        });
+        return net.kyori.adventure.text.minimessage.MiniMessage.miniMessage().escapeTags(String.join(", ", totals));
+    }
+
+    public String formatAmount(BigDecimal amount, String id, String locale) {
+        var currency = catalog.currencies().get(id);
+        if (currency == null) {
+            return MoneyFormat.format(amount, locale) + ("vault".equals(id) ? "" : " " + id);
+        }
+        return currency.symbol() + MoneyFormat.format(amount, locale, currency.decimals())
+                + (currency.symbol().isEmpty() && !"vault".equals(id) ? " " + currency.name() : "");
     }
 
     /**
@@ -812,76 +851,38 @@ public final class MenuModule implements VibeModule, Listener {
         }
     }
 
-    /** A chat answer the viewer owes to a menu. */
-    private record PendingInput(Identifier menu, Identifier variable, BukkitTask timeout) {
-    }
-
-    /**
-     * Closes the menu and waits for one chat message. The message is never
-     * broadcast; it is validated against the variable and the menu reopens.
-     */
     private void requestInput(Player viewer, MenuSession session, Map<String, String> arguments) {
         Identifier variable = Identifier.parse("var", arguments.get("var")).orThrow();
-        long timeoutTicks = 20L * (long) Double.parseDouble(arguments.getOrDefault("timeout", "30"));
-        UUID id = viewer.getUniqueId();
+        int seconds = (int) Double.parseDouble(arguments.getOrDefault("timeout", "30"));
         tasks.runLater(() -> {
-            if (!viewer.isOnline()) {
+            if (!viewer.isOnline() || sessions.get(viewer.getUniqueId()) != session) {
                 return;
             }
             closeIfCurrent(viewer, session);
-            BukkitTask timeout = tasks.runLater(() -> {
-                if (inputs.remove(id) != null && viewer.isOnline()) {
-                    messages.send(viewer, "menu.input-timeout");
-                }
-            }, timeoutTicks);
-            PendingInput previous = inputs.put(id, new PendingInput(session.menu().id(), variable, timeout));
-            if (previous != null) {
-                tasks.cancel(previous.timeout());
-            }
-            viewer.sendMessage(render(arguments.get("prompt"), viewer, null));
-            messages.send(viewer, "menu.input-hint");
+            context.chatInput().request(viewer, this, render(arguments.get("prompt"), viewer, null), seconds,
+                    text -> completeInput(viewer, session.menu().id(), variable, text));
         }, 1);
     }
 
-    @EventHandler(priority = EventPriority.LOWEST)
-    public void onChat(AsyncChatEvent event) {
-        PendingInput pending = inputs.remove(event.getPlayer().getUniqueId());
-        if (pending == null) {
+    private void completeInput(Player viewer, Identifier menuId, Identifier variable, String text) {
+        if (sessions.containsKey(viewer.getUniqueId())) {
             return;
         }
-        event.setCancelled(true);
-        event.viewers().clear();
-        String text = PlainTextComponentSerializer.plainText().serialize(event.message());
-        Player viewer = event.getPlayer();
-        tasks.runOnMain(() -> completeInput(viewer, pending, text));
-    }
-
-    private void completeInput(Player viewer, PendingInput pending, String text) {
-        tasks.cancel(pending.timeout());
-        if (!viewer.isOnline()) {
+        MenuDefinition menu = catalog.menu(menuId).orElse(null);
+        if (menu == null || !mayOpen(viewer, menu)) {
             return;
         }
-        if (text.equalsIgnoreCase("cancel") || text.equalsIgnoreCase("iptal")) {
+        if (ChatInput.cancelled(text)) {
             messages.send(viewer, "menu.input-cancelled");
         } else {
-            Result<VariableValue> stored = text.length() > 256
-                    ? Result.rejected("input", "length", "longer than 256 characters")
-                    : store().definition(pending.variable()).isAccepted()
-                    ? store().definition(pending.variable()).orThrow().parse(text)
-                    : Result.rejected("input", "unknown-variable", "the variable no longer exists");
-            if (stored.isAccepted()) {
-                stored = store().set(pending.variable(), VariableContext.player(viewer.getUniqueId()), stored.orThrow());
-            }
+            var stored = ChatInput.validate(text, 256, null)
+                    .flatMap(plain -> store().definition(variable).flatMap(definition -> definition.parse(plain)))
+                    .flatMap(value -> store().set(variable, VariableContext.player(viewer.getUniqueId()), value));
             if (!stored.isAccepted()) {
                 messages.send(viewer, "menu.input-invalid", "reason", stored.problems().getFirst().detail());
             }
         }
-        if (catalog.menu(pending.menu()).isPresent()) {
-            Result<MenuSession> reopened = open(viewer, pending.menu());
-            if (!reopened.isAccepted() && reopened.problems().getFirst().code().equals("no-permission")) {
-                messages.send(viewer, "menu.denied");
-            }
-        }
+        open(viewer, menuId);
     }
 
     private void report(Player viewer, MenuDefinition menu, Outcome outcome) {

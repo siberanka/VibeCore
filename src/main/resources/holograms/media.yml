@@ -1,0 +1,10 @@
+# Place with /vibecore hologram place media
+schema-version: 1
+billboard: center
+animation: {preset: float}
+slides:
+  - seconds: 5
+    lines:
+      - "<gold>Display case"
+      - item: {material: diamond, scale: 0.55, spin: 90}
+      - block: {data: "minecraft:oak_log[axis=x]", scale: 0.4}

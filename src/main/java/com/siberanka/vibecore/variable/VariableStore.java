@@ -144,6 +144,12 @@ public final class VariableStore {
         return Result.accepted(value);
     }
 
+    /** Captures a validated slot for rollback, including whether the value was unset. */
+    public Result<Write> snapshot(Identifier key, VariableContext context) {
+        return definition(key).flatMap(definition -> context.require(definition.scope(), key.toString())
+                .map(valid -> new Write(key, context, values.get(slot(definition, valid)))));
+    }
+
     /** Adds {@code delta} to a number variable; the result must stay within bounds. */
     public Result<VariableValue> add(Identifier key, VariableContext context, double delta) {
         Result<VariableValue> current = get(key, context);

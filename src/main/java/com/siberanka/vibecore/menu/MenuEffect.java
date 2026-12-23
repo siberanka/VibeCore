@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.menu;
 
 import com.siberanka.vibecore.admin.AdminAction;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.admin.PanelTags;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.logic.Action;
@@ -44,14 +45,14 @@ public final class MenuEffect {
             Map.entry("open", Set.of("menu", "page")),
             Map.entry("close", Set.of()),
             Map.entry("refresh", Set.of()),
-            Map.entry("money-take", Set.of("amount", "times")),
-            Map.entry("money-give", Set.of("amount", "times")),
+            Map.entry("money-take", Set.of("amount", "times", "currency")),
+            Map.entry("money-give", Set.of("amount", "times", "currency")),
             Map.entry("item-take", Set.of("material", "amount", "times")),
             Map.entry("item-give", Set.of("material", "amount", "times")),
-            Map.entry("sell-all", Set.of("material", "amount", "price", "max")),
+            Map.entry("sell-all", Set.of("material", "amount", "price", "max", "currency")),
             Map.entry("page", Set.of("to")),
             Map.entry("quota", Set.of("key", "amount", "times")),
-            Map.entry("shop-trade", Set.of("shop", "entry", "kind")),
+            Map.entry("shop-trade", Set.of("shop", "entry", "kind", "currency")),
             Map.entry("quantity", Set.of("add", "set")),
             Map.entry("command", Set.of("as", "run")),
             Map.entry("input", Set.of("var", "prompt", "timeout")));
@@ -166,6 +167,7 @@ public final class MenuEffect {
                 }
             }
             case "sell-all" -> {
+                currency(path, arguments, problems);
                 if (!arguments.getOrDefault("material", "").matches("[a-z0-9_]{1,64}")) {
                     problems.add(new Problem(path + ".material", "format", "expected a lower-case material key"));
                 }
@@ -186,6 +188,7 @@ public final class MenuEffect {
                 }
             }
             case "money-take", "money-give" -> {
+                currency(path, arguments, problems);
                 if (arguments.containsKey("times") && !arguments.get("times").equals("quantity")) {
                     problems.add(new Problem(path + ".times", "format", "only 'quantity' is allowed"));
                 }
@@ -230,6 +233,7 @@ public final class MenuEffect {
                 }
             }
             case "shop-trade" -> {
+                currency(path, arguments, problems);
                 if (!arguments.getOrDefault("shop", "").matches("[a-z0-9_./-]{1,100}")) {
                     problems.add(new Problem(path + ".shop", "format", "expected a shop path"));
                 }
@@ -263,4 +267,12 @@ public final class MenuEffect {
     public static float number(String raw, float fallback) {
         return raw == null ? fallback : Float.parseFloat(raw);
     }
+
+    private static void currency(String path, Map<String, String> arguments, List<Problem> problems) {
+        String currency = arguments.get("currency");
+        if (currency != null && !ShopCurrency.validId(currency)) {
+            problems.add(new Problem(path + ".currency", "format", "expected a currency id"));
+        }
+    }
+
 }

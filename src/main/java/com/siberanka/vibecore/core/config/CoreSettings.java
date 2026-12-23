@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.core.config;
 
 import com.siberanka.vibecore.core.module.ModuleId;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import java.util.EnumSet;
 import java.util.Objects;
 import java.util.Set;
@@ -65,7 +66,16 @@ public record CoreSettings(
      *
      * @param timezone zone whose midnight starts a new day or week for shop limits, or null for the server's system zone
      */
-    public record ShopSettings(java.time.ZoneId timezone) {
+    public record ShopSettings(java.time.ZoneId timezone,
+                               java.util.Map<String, ShopCurrency> currencies) {
+        public ShopSettings {
+            currencies = java.util.Map.copyOf(currencies);
+        }
+
+        public ShopSettings(java.time.ZoneId timezone) {
+            this(timezone, java.util.Map.of());
+        }
+
         public static final ShopSettings DEFAULT = new ShopSettings(null);
 
         public java.time.ZoneId zone() {

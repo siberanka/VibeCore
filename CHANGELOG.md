@@ -4,6 +4,9 @@
 
 ### Added
 
+- Cursor screens support permission-gated tabs and private chat text input bound to player or session variables.
+- Hologram slides support item and block lines. Media follows the design animation and the per-viewer display lifecycle.
+- Shops support currencies backed by the server economy, persistent player variables or inventory items. Prices and sell-all payouts use the configured currency formats.
 - Shop limits and stock: per entry `limit: {amount, per: day|week|forever, scope: player|server, sells}` and `stock: {amount, restock}` (for example `6h`), counted in bundles, with "x/N left" and the reset time in the lore, atomic refusal of any purchase that would exceed them, and the counters written in the same step as the money and items (the transaction is taken back if they cannot be saved). Counters are hidden persistent variables in the reserved namespace `vibecore-generated`, declared again after every reload, kept when a limit is removed, saved within a second of a purchase and not counted toward the per-player value limit. Day, week and restock boundaries follow the new `shop.timezone` setting (default: the system zone).
 - Shop entries hidden by a permission or a `visible` condition no longer leave a gap: the entries are compacted per viewer, the page count follows, and clicks are checked again at click time.
 - The amount selector checks affordability for the whole quantity (`times: quantity` on `has-money` and `has-item`, new `has-quota` condition), and its back button reopens the shop on the page the player came from (`emit: open` with `page: return` or a page number).

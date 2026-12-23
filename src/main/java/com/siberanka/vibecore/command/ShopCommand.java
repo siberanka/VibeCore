@@ -133,7 +133,7 @@ final class ShopCommand {
             messages.sendLine(sender, "shopcmd.log-entry",
                     "time", TIME.format(trade.time().atZone(module.shopZone())),
                     "player", trade.name(), "kind", trade.kind(), "amount", Long.toString(trade.amount()),
-                    "material", trade.material(), "price", trade.price().stripTrailingZeros().toPlainString(),
+                    "material", trade.material(), "price", module.formatAmount(trade.price(), trade.currency(), messages.localeOf(sender)),
                     "shop", trade.shop(), "entry", trade.entry());
         }
     }

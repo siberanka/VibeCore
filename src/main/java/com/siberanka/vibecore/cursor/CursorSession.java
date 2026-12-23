@@ -13,6 +13,7 @@ import com.siberanka.vibecore.cursor.ScreenDefinition.Widget;
 import com.siberanka.vibecore.logic.Condition;
 import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.runtime.ModuleContext;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.variable.VariableContext;
 import com.siberanka.vibecore.variable.VariableStore;
 import com.siberanka.vibecore.variable.VariableValue;
@@ -61,6 +62,9 @@ final class CursorSession {
     private final Map<String, ListView> lists = new HashMap<>();
     private final Map<String, Element> modals = new HashMap<>();
     private Element modal;
+    private final List<Label> tabLabels = new ArrayList<>();
+    private String activeTab;
+    private String hoveredTab;
     private TextDisplay marker;
     private double markerDepth;
     private ScreenGeometry.Point markerPoint;
@@ -68,14 +72,15 @@ final class CursorSession {
     record Hit(Element element, Entry entry) {
     }
 
-    CursorSession(ModuleContext context, Player viewer, ScreenDefinition screen) {
+    CursorSession(ModuleContext context, Player viewer, ScreenDefinition screen,
+                  Map<String, ShopCurrency> currencies) {
         this.context = context;
         this.viewer = viewer;
         this.screen = screen;
         Location eye = viewer.getEyeLocation();
         anchorWorld = eye.getWorld();
         geometry = new ScreenGeometry(vector(eye), eye.getYaw(), screen.width(), screen.height(), screen.distance());
-        world = context.world(viewer);
+        world = context.world(viewer, currencies);
         variables = VariableContext.session(viewer.getUniqueId(), id);
         store = context.variables().store();
         panelEntries = screen.elements().stream().anyMatch(CursorSession::usesPanelCatalog)
@@ -147,6 +152,11 @@ final class CursorSession {
                     spawnElement(child, ++layer * LAYER_DEPTH);
                 }
             }
+        }
+        double width = 1.0 / screen.tabs().size();
+        for (int i = 0; i < screen.tabs().size(); i++) {
+            tabLabels.add(spawnLabel(new Bounds(i * width, 0,
+                    width, ScreenDefinition.TAB_BAR_HEIGHT), ++layer * LAYER_DEPTH, true));
         }
         markerDepth = (layer + 1) * LAYER_DEPTH;
         marker = spawn(0.5, 0.5, markerDepth, 0.5f, 0.5f, 64, TRANSPARENT,
@@ -242,14 +252,21 @@ final class CursorSession {
 
     void modal(String open, String close) {
         if (open != null) {
-            modal = modals.get(open);
+            Element target = modals.get(open);
+            if (target != null && onTab(target)) {
+                modal = target;
+            }
         } else if (modal != null && ("true".equals(close) || modal.key().equals(close))) {
             modal = null;
         }
     }
 
     Optional<Element> target(ScreenGeometry.Point point, Predicate<Condition> test) {
-        return screen.elementAt(point, modal, element -> test.test(element.visible()) && test.test(element.enabled()));
+        if (overTabBar(point)) {
+            return Optional.empty();
+        }
+        return screen.elementAt(point, modal, element -> onTab(element)
+                && test.test(element.visible()) && test.test(element.enabled()));
     }
 
     Hit rowTarget(Element element, ScreenGeometry.Point point, Predicate<Condition> test, boolean requireDrawn) {
@@ -273,7 +290,7 @@ final class CursorSession {
 
     void scroll(String key, int direction, Predicate<Condition> test) {
         for (Element element : screen.layer(modal)) {
-            if (element.key().equals(key) && element.widget() instanceof ScrollList list
+            if (onTab(element) && element.key().equals(key) && element.widget() instanceof ScrollList list
                     && test.test(element.visible()) && test.test(element.enabled())) {
                 ListView view = lists.get(key);
                 int entries = visibleEntries(list, test).size();
@@ -295,7 +312,84 @@ final class CursorSession {
         return WidgetMath.viewport(visibleEntries(list, test), view.offset, list.rowsVisible());
     }
 
+    boolean active(Element element, Predicate<Condition> test) {
+        return screen.layer(modal).contains(element) && onTab(element)
+                && test.test(element.visible()) && test.test(element.enabled());
+    }
+
+    boolean onTab(Element element) {
+        return ScreenDefinition.onTab(element, activeTab) && (element.tab() == null
+                || screen.tabs().stream().anyMatch(tab -> tab.id().equals(activeTab) && allowed(tab)));
+    }
+
+    private boolean allowed(ScreenDefinition.Tab tab) {
+        return tab.permission() == null || viewer.hasPermission(tab.permission());
+    }
+
+    boolean overTabBar(ScreenGeometry.Point point) {
+        return modal == null && ScreenDefinition.tabIndex(point, screen.tabs().size()) >= 0
+                && screen.tabs().stream().anyMatch(this::allowed);
+    }
+
+    String tabAt(ScreenGeometry.Point point) {
+        if (!overTabBar(point)) {
+            return null;
+        }
+        var tab = screen.tabs().get(ScreenDefinition.tabIndex(point, screen.tabs().size()));
+        return allowed(tab) ? tab.id() : null;
+    }
+
+    void selectTab(String id) {
+        if (!Objects.equals(activeTab, id) && screen.tabs().stream().anyMatch(tab -> tab.id().equals(id)
+                && allowed(tab))) {
+            activeTab = id;
+            modal = null;
+        }
+    }
+
+    void stepTab(int direction) {
+        var ids = screen.tabs().stream().filter(this::allowed).map(ScreenDefinition.Tab::id).toList();
+        if (!ids.isEmpty()) {
+            int index = activeTab == null ? -1 : ids.indexOf(activeTab);
+            selectTab(ids.get(index < 0 ? 0 : Math.floorMod(index + direction, ids.size())));
+        }
+    }
+
+    private void drawTabs(ScreenGeometry.Point point) {
+        if (activeTab == null || screen.tabs().stream().noneMatch(tab -> tab.id().equals(activeTab) && allowed(tab))) {
+            if (activeTab != null) {
+                modal = null;
+            }
+            activeTab = null;
+            stepTab(1);
+        }
+        String hover = tabAt(point);
+        if (!Objects.equals(hover, hoveredTab)) {
+            selectTab(hover);
+            hoveredTab = hover;
+        }
+        for (int i = 0; i < tabLabels.size(); i++) {
+            var tab = screen.tabs().get(i);
+            Label label = tabLabels.get(i);
+            boolean visible = modal == null && allowed(tab);
+            if (visible) {
+                Component title = render((tab.icon().isEmpty() ? "" : tab.icon() + " ") + tab.label());
+                boolean selected = tab.id().equals(activeTab);
+                if (selected != label.selected) {
+                    label.display.setBackgroundColor(selected ? MODAL_BACKGROUND : TRANSPARENT);
+                    label.selected = selected;
+                }
+                String plain = PlainTextComponentSerializer.plainText().serialize(title);
+                fit(label, title, plain);
+            }
+            show(label, visible);
+        }
+    }
+
     void draw(Predicate<Condition> test, ScreenGeometry.Point point) {
+        if (!tabLabels.isEmpty()) {
+            drawTabs(point);
+        }
         Hit hovered = point == null ? null : target(point, test)
                 .map(element -> rowTarget(element, point, test, false)).orElse(null);
         for (Element element : screen.elements()) {
@@ -320,7 +414,7 @@ final class CursorSession {
     }
 
     private void drawElement(Element element, boolean active, Hit hovered, Predicate<Condition> test) {
-        boolean shown = active && test.test(element.visible());
+        boolean shown = active && onTab(element) && test.test(element.visible());
         boolean focused = hovered != null && hovered.element() == element;
         Label label = labels.get(element.key());
         switch (element.widget()) {
@@ -342,6 +436,8 @@ final class CursorSession {
 
     private Component widgetText(Widget widget, boolean focused) {
         return switch (widget) {
+            case ScreenDefinition.TextInput input -> render(input.text().replace("{value}",
+                    "<var:" + input.variable() + ">"));
             case Button button -> render(focused ? button.hoverText() : button.text());
             case Toggle toggle -> {
                 boolean on = toggle.state() != null ? world.test(toggle.state()).orThrow()
@@ -411,9 +507,13 @@ final class CursorSession {
                 (line, cp) -> line.appendCodePoint(Character.isWhitespace(cp) || Character.isISOControl(cp) ? ' ' : cp),
                 StringBuilder::append).toString();
         Component next = Component.text(singleLine, color).font(UNIFORM);
+        fit(label, next, singleLine);
+    }
+
+    private static void fit(Label label, Component next, String plain) {
         if (!next.equals(label.text)) {
-            // Uniform font, flat text, and conservative advances leave room inside the row.
-            int pixels = singleLine.codePoints().map(cp -> cp < 128 ? 10 : 32).sum() + 2;
+            // Conservative advances leave room inside a fitted cell.
+            int pixels = plain.codePoints().map(cp -> cp < 128 ? 10 : 32).sum() + 2;
             float fitted = (float) Math.min(label.scale, label.width / (pixels * 0.025));
             scale(label.display, fitted, fitted);
             update(label, next);
@@ -456,6 +556,7 @@ final class CursorSession {
         private final double width;
         private Component text;
         private boolean shown;
+        private boolean selected;
 
         private Label(TextDisplay display, Component text) {
             this(display, text, 1, 0);

@@ -81,3 +81,7 @@ pack:
 # Changes apply on /vibecore reload; counters already stored keep their windows.
 shop:
   timezone: system
+  # Define optional trade currencies by id. For example:
+  # currencies:
+  #   gems: {name: Gems, format: {symbol: "Gem ", decimals: 0}, backing: "item:emerald"}
+  currencies: {}

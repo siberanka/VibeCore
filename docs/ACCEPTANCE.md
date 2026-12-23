@@ -17,6 +17,7 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 | Shop limits and stock | 14 | Permission-hidden entries compacted, per-player daily limit with whole-purchase refusal, shared stock never oversold, remaining amount in lore, transaction log and its permission, `page:N` for shops and menus, limits and stock kept across a restart |
 | Hologram animation and wand | 12 | Client-interpolated updates at a bounded rate, wand placement, protected blocks, sneak-scroll move, undo, permission re-check, no stray entities |
 | Admin panel | 13 | Chat fallback, module and setting changes from console and panel with comments and line endings kept, whitelist and not-implemented refusals, locale switch, cursor panel toggle, permission refusals |
+| Tabs, text input, item and block holograms, custom currency | 29 | Tab hover, click, wheel and action switching, hidden widgets inert, private chat answers including a quick second message, pattern refusal, cancel word, prompt ended on screen close, per-viewer item and block displays with spin and cleanup, buy, sell and sell-all in a variable-backed currency, shop log |
 
 ## Not yet checked
 

@@ -44,6 +44,36 @@ class HologramTest {
     }
 
     @Test
+    void bundledMediaDesignPreservesLineOrderAndAnimation() throws IOException {
+        copyBundled("holograms/media.yml");
+        var catalog = HologramCatalog.load(dataFolder, Map.of(), "diamond"::equals, "minecraft:oak_log[axis=x]"::equals).orThrow();
+        var design = catalog.design(new Identifier("vibecore", "media")).orElseThrow();
+        var lines = design.slideAt(0).lines();
+        assertEquals(new HologramDesign.Text("<gold>Display case"), lines.get(0));
+        assertEquals(new HologramDesign.Item("diamond", null, null, 0.55f, 90), lines.get(1));
+        assertEquals(new HologramDesign.Block("minecraft:oak_log[axis=x]", 0.4f), lines.get(2));
+        assertTrue(design.animation() != null);
+    }
+
+    @Test
+    void rejectsInvalidMediaWithLinePaths() throws IOException {
+        Path file = dataFolder.resolve("holograms/bad.yml");
+        Files.createDirectories(file.getParent());
+        Files.writeString(file, """
+                schema-version: 1
+                slides:
+                  - lines:
+                      - item: {material: nonsense, item-model: broken, scale: 0}
+                      - block: {data: "minecraft:oak_log[axis=diagonal]"}
+                """);
+        var paths = HologramCatalog.load(dataFolder, Map.of(), key -> false, data -> false).problems().stream()
+                .map(Problem::path).toList();
+        for (String suffix : List.of("[0].item.material", "[0].item.item-model", "[0].item.scale", "[1].block.data")) {
+            assertTrue(paths.contains("holograms/bad.yml: slides[0].lines" + suffix), paths.toString());
+        }
+    }
+
+    @Test
     void bundledDesignIsValidAndCyclesSlides() throws IOException {
         copyBundled("variables.yml");
         copyBundled("holograms/example.yml");

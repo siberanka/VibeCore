@@ -55,7 +55,8 @@ public final class CoreStateLoader {
         Result<CoreSettings> settings = config == null
                 ? Result.rejected("config.yml", "unreadable", "configuration could not be read")
                 : SettingsParser.parse(config);
-        problems.addAll(settings.problems());
+        settings.problems().forEach(problem -> problems.add(problem.path().equals("config.yml") ? problem
+                : new Problem("config.yml: " + problem.path(), problem.code(), problem.detail())));
 
         Map<String, Map<String, String>> bundled = new LinkedHashMap<>();
         for (String locale : MessageCatalog.SUPPORTED_LOCALES) {

@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.core.config;
 
 import com.siberanka.vibecore.core.module.ModuleId;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.core.text.MessageCatalog;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Result;
@@ -124,7 +125,8 @@ public static Result<CoreSettings> parse(Map<String, ?> document) {
                 packHost(pack.section("host")));
 
         MapReader shop = root.section("shop");
-        shop.rejectUnknownKeys(Set.of("timezone"));
+        shop.rejectUnknownKeys(Set.of("timezone", "currencies"));
+        var currencies = ShopCurrency.parse(shop.section("currencies"));
         java.time.ZoneId zone = null;
         String timezone = shop.text("timezone", "system", 64).trim();
         if (!timezone.equalsIgnoreCase("system")) {
@@ -140,6 +142,6 @@ public static Result<CoreSettings> parse(Map<String, ?> document) {
         }
         return Result.accepted(new CoreSettings(version, locale, enabled,
                 new CoreSettings.WorkerSettings(threads, queue), allowedCommands, delivery,
-                new CoreSettings.ShopSettings(zone)));
+                new CoreSettings.ShopSettings(zone, currencies)));
     }
 }

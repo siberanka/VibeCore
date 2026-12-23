@@ -199,7 +199,7 @@ shop:
   msg:
     bought: "<green>Bought <white>{items:{0}}x {item:{2}}</white> for <white>{cost:{1}}</white>.</green>"
     sold: "<green>Sold <white>{items:{0}}x {item:{2}}</white> for <white>{cost:{1}}</white>.</green>"
-    sold-all: "<green>Sold all your <white>{item:{0}}</white>.</green>"
+    sold-all: "<green>Sold your <white>{item:{0}}</white> for <white>{sale-total}</white>.</green>"
     out-of-stock: "<red>Not enough in stock (<white><left></white> left).</red><reset>"
     limit-buy: "<red>You reached the buying limit (<white><left></white> left).</red><reset>"
     limit-sell: "<red>You reached the selling limit (<white><left></white> left).</red><reset>"

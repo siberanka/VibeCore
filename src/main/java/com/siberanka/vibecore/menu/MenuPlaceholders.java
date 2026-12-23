@@ -1,6 +1,9 @@
 package com.siberanka.vibecore.menu;
 
+import com.siberanka.vibecore.shop.ShopCurrency;
 import java.math.BigDecimal;
+import java.util.Map;
+import net.kyori.adventure.text.minimessage.MiniMessage;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -25,7 +28,12 @@ public final class MenuPlaceholders {
     /** Values a template may use. {@code lang} and {@code itemName} may be null in contexts without them. */
     public record Context(int page, int pages, int quantity, String locale,
                           Function<String, String> lang, Function<String, String> itemName,
-                          Function<String, String> quota) {
+                          Function<String, String> quota, Map<String, ShopCurrency> currencies) {
+
+        public Context(int page, int pages, int quantity, String locale, Function<String, String> lang,
+                       Function<String, String> itemName, Function<String, String> quota) {
+            this(page, pages, quantity, locale, lang, itemName, quota, Map.of());
+        }
 
         public static final Context NONE = new Context(1, 1, 1, "en", key -> null, key -> key, key -> "");
 
@@ -37,7 +45,8 @@ public final class MenuPlaceholders {
 
     private static final String NUMBER = "[0-9]{1,10}(?:\\.[0-9]{1,2})?";
     private static final Pattern LANG = Pattern.compile("\\{lang:(shop\\.[a-z0-9.-]{1,60})((?:\\|[A-Za-z0-9_.,/-]{0,64}){0,4})\\}");
-    private static final Pattern NUMBERED = Pattern.compile("\\{(price|cost|items):(" + NUMBER + ")\\}");
+    private static final Pattern NUMBERED = Pattern.compile("\\{(price|cost|items):(" + NUMBER + ")(?:/([a-z0-9_-]{1,32}))?\\}");
+    private static final Pattern CURRENCY = Pattern.compile("\\{currency:([a-z0-9_-]{1,32})}");
     private static final Pattern ITEM = Pattern.compile("\\{item:([a-z0-9_]{1,64})\\}");
     private static final Pattern QUOTA = Pattern.compile("\\{quota:((?:left|max|reset):[a-z0-9_./-]{1,120})\\}");
     private static final Pattern ARGUMENT = Pattern.compile("\\{([0-3])\\}");
@@ -61,7 +70,16 @@ public final class MenuPlaceholders {
             if (!match.group(1).equals("price")) {
                 value = value.multiply(BigDecimal.valueOf(context.quantity()));
             }
-            return Matcher.quoteReplacement(MoneyFormat.format(value, context.locale()));
+            var currency = context.currencies().get(match.group(3) == null ? ShopCurrency.DEFAULT_ID : match.group(3));
+            String formatted = currency == null || match.group(1).equals("items")
+                    ? MoneyFormat.format(value, context.locale())
+                    : MiniMessage.miniMessage().escapeTags(currency.symbol())
+                            + MoneyFormat.format(value, context.locale(), currency.decimals());
+            return Matcher.quoteReplacement(formatted);
+        });
+        text = CURRENCY.matcher(text).replaceAll(match -> {
+            var currency = context.currencies().getOrDefault(match.group(1), ShopCurrency.DEFAULT);
+            return Matcher.quoteReplacement(MiniMessage.miniMessage().escapeTags(currency.name()));
         });
         text = QUOTA.matcher(text).replaceAll(match ->
                 Matcher.quoteReplacement(context.quota().apply(match.group(1))));

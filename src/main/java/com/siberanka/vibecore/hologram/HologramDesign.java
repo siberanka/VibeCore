@@ -18,8 +18,17 @@ public record HologramDesign(Identifier id, List<Slide> slides, Billboard billbo
         this(id, slides, billboard, viewRange, scale, shadow, background, visible, null);
     }
 
-    /** One page of text lines, shown for {@code millis} before the next. */
-    public record Slide(List<String> lines, long millis) {
+    public sealed interface Line permits Text, Item, Block {}
+
+    public record Text(String value) implements Line {}
+
+    public record Item(String material, Integer customModelData, org.bukkit.NamespacedKey model,
+                       float scale, float spin) implements Line {}
+
+    public record Block(String data, float scale) implements Line {}
+
+    /** One page, shown for {@code millis} before the next. */
+    public record Slide(List<Line> lines, long millis) {
         public Slide {
             lines = List.copyOf(lines);
         }

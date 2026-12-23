@@ -8,6 +8,7 @@ import com.siberanka.vibecore.logic.LogicParser;
 import com.siberanka.vibecore.logic.LogicReferences;
 import com.siberanka.vibecore.project.DefinitionFiles;
 import com.siberanka.vibecore.project.Identifier;
+import com.siberanka.vibecore.shop.ShopCurrency;
 import com.siberanka.vibecore.project.MigrationChain;
 import com.siberanka.vibecore.variable.VariableDefinition;
 import java.nio.file.Path;
@@ -19,6 +20,10 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.Predicate;
+import org.bukkit.Bukkit;
+import org.bukkit.Material;
+import org.bukkit.NamespacedKey;
 
 /**
  * Hologram designs from {@code holograms/}, validated against the declared
@@ -56,12 +61,41 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
     }
 
     public static Result<HologramCatalog> load(Path dataFolder, Map<Identifier, VariableDefinition> variables) {
+        return load(dataFolder, variables, Set.<String>of());
+    }
+
+    public static Result<HologramCatalog> load(Path dataFolder, Map<Identifier, VariableDefinition> variables,
+                                               Set<String> currencies) {
+        return load(dataFolder, variables, currencies, key -> {
+            Material material = Material.matchMaterial(key);
+            return material != null && !material.isLegacy() && material.isItem() && !material.isAir();
+        }, data -> {
+            Bukkit.createBlockData(data);
+            return true;
+        });
+    }
+
+    static Result<HologramCatalog> load(Path dataFolder, Map<Identifier, VariableDefinition> variables,
+                                        Predicate<String> itemMaterial, Predicate<String> blockData) {
+        return load(dataFolder, variables, Set.of(), itemMaterial, blockData);
+    }
+
+    static Result<HologramCatalog> load(Path dataFolder, Map<Identifier, VariableDefinition> variables,
+                                        Set<String> currencies, Predicate<String> itemMaterial,
+                                        Predicate<String> blockData) {
         List<Problem> problems = new ArrayList<>();
         Map<Identifier, HologramDesign> designs = new TreeMap<>();
         Set<Identifier> used = new HashSet<>();
         for (var entry : DefinitionFiles.read(dataFolder.resolve("holograms"), "holograms", problems).entrySet()) {
             List<Problem> found = new ArrayList<>();
-            HologramDesign design = design(entry.getKey(), entry.getValue(), found, used);
+            HologramDesign design = design(entry.getKey(), entry.getValue(), found, used, itemMaterial, blockData);
+            if (design != null) {
+                Set<String> traded = new HashSet<>();
+                LogicReferences.currencies(design.visible(), traded);
+                traded.stream().filter(id -> !id.equals(ShopCurrency.DEFAULT_ID) && !currencies.contains(id)).sorted()
+                        .forEach(id -> found.add(new Problem("visible", "unknown-currency",
+                                id + " is not declared in config.yml")));
+            }
             problems.addAll(DefinitionFiles.label("holograms", entry.getKey(), found));
             if (design != null) {
                 designs.put(entry.getKey(), design);
@@ -73,7 +107,7 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
     }
 
     private static HologramDesign design(Identifier id, Map<String, Object> raw, List<Problem> problems,
-                                         Set<Identifier> used) {
+                                         Set<Identifier> used, Predicate<String> itemMaterial, Predicate<String> blockData) {
         Result<Map<String, Object>> migrated = SCHEMA.migrate(raw);
         problems.addAll(migrated.problems());
         if (!migrated.isAccepted()) {
@@ -111,7 +145,7 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
         }
         Animation animation = document.get("animation") == null ? null
                 : AnimationParser.parse("animation", document.get("animation"), problems);
-        List<HologramDesign.Slide> slides = slides(document.get("slides"), problems, used);
+        List<HologramDesign.Slide> slides = slides(document.get("slides"), problems, used, itemMaterial, blockData);
         problems.addAll(reader.problems());
         if (!problems.isEmpty()) {
             return null;
@@ -120,7 +154,8 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
                 animation);
     }
 
-    private static List<HologramDesign.Slide> slides(Object raw, List<Problem> problems, Set<Identifier> used) {
+    private static List<HologramDesign.Slide> slides(Object raw, List<Problem> problems, Set<Identifier> used,
+                                                     Predicate<String> itemMaterial, Predicate<String> blockData) {
         if (!(raw instanceof List<?> list) || list.isEmpty() || list.size() > MAX_SLIDES) {
             problems.add(new Problem("slides", "type", "expected 1 to " + MAX_SLIDES + " slides"));
             return List.of();
@@ -137,17 +172,15 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
             MapReader reader = MapReader.root(copy);
             reader.rejectUnknownKeys(Set.of("seconds", "lines"));
             double seconds = reader.number("seconds", 5, 0.5, 3600);
-            List<String> lines = new ArrayList<>();
+            List<HologramDesign.Line> lines = new ArrayList<>();
             if (!(copy.get("lines") instanceof List<?> rawLines) || rawLines.isEmpty() || rawLines.size() > MAX_LINES) {
                 problems.add(new Problem(path + ".lines", "type", "expected 1 to " + MAX_LINES + " lines"));
             } else {
-                for (Object line : rawLines) {
-                    if (line instanceof String text && text.length() <= MAX_TEXT) {
-                        lines.add(text);
-                        variables(text, used);
-                    } else {
-                        problems.add(new Problem(path + ".lines", "type",
-                                "lines must be text of at most " + MAX_TEXT + " characters"));
+                for (int i = 0; i < rawLines.size(); i++) {
+                    String at = path + ".lines[" + i + "]";
+                    var line = line(at, rawLines.get(i), problems, used, itemMaterial, blockData);
+                    if (line != null) {
+                        lines.add(line);
                     }
                 }
             }
@@ -156,6 +189,59 @@ public record HologramCatalog(Map<Identifier, HologramDesign> designs) {
             slides.add(new HologramDesign.Slide(lines, Math.round(seconds * 1000)));
         }
         return slides;
+    }
+
+    private static HologramDesign.Line line(String path, Object raw, List<Problem> problems,
+                                            Set<Identifier> used, Predicate<String> itemMaterial, Predicate<String> blockData) {
+        if (raw instanceof String text && text.length() <= MAX_TEXT) {
+            variables(text, used);
+            return new HologramDesign.Text(text);
+        }
+        if (!(raw instanceof Map<?, ?> section) || section.size() != 1
+                || !(section.containsKey("item") || section.containsKey("block"))) {
+            problems.add(new Problem(path, "type", "expected text of at most 256 characters, item or block"));
+            return null;
+        }
+        boolean item = section.containsKey("item");
+        String kind = item ? "item" : "block";
+        if (!(section.get(kind) instanceof Map<?, ?> fields)) {
+            problems.add(new Problem(path + "." + kind, "type", "expected a " + kind + " section"));
+            return null;
+        }
+        MapReader reader = MapReader.root(Map.of(path + "." + kind, fields)).section(path + "." + kind);
+        float scale = (float) reader.number("scale", 0.5, 0.05, 4);
+        HologramDesign.Line line;
+        if (item) {
+            reader.rejectUnknownKeys(Set.of("material", "scale", "custom-model-data", "item-model", "spin"));
+            String key = reader.text("material", "", 128);
+            if (key.isBlank() || !itemMaterial.test(key)) {
+                reader.report("material", "material", "expected a valid item material");
+            }
+            Integer cmd = fields.containsKey("custom-model-data")
+                    ? reader.integer("custom-model-data", 0, 0, Integer.MAX_VALUE) : null;
+            String modelText = reader.text("item-model", null, 128);
+            var model = modelText == null ? null : NamespacedKey.fromString(modelText);
+            if (modelText != null && (model == null || !modelText.contains(":"))) {
+                reader.report("item-model", "format", "expected a namespaced item model key");
+            }
+            float spin = (float) reader.number("spin", 0, -720, 720);
+            line = new HologramDesign.Item(key, cmd, model, scale, spin);
+        } else {
+            reader.rejectUnknownKeys(Set.of("data", "scale"));
+            String data = reader.text("data", "", 256);
+            boolean valid;
+            try {
+                valid = !data.isBlank() && blockData.test(data);
+            } catch (IllegalArgumentException invalid) {
+                valid = false;
+            }
+            if (!valid) {
+                reader.report("data", "block-data", "expected a valid block and properties");
+            }
+            line = new HologramDesign.Block(data, scale);
+        }
+        problems.addAll(reader.problems());
+        return line;
     }
 
     /** Records {@code <var:key>} references of a text line for validation. */
