@@ -26,9 +26,11 @@ public record CommandTemplate(String root, List<Part> parts) {
     public static final Set<String> FORBIDDEN = Set.of("op", "deop", "stop", "restart", "reload", "rl",
             "minecraft:op", "minecraft:deop", "minecraft:stop", "minecraft:reload", "bukkit:reload", "bukkit:rl");
 
+    private static final Pattern SERVER_NAMESPACE = Pattern.compile("^(minecraft|bukkit|spigot|paper):");
     private static final int MAX_LENGTH = 256;
     private static final Pattern PLACEHOLDER = Pattern.compile("<([a-z]+)(?::([a-z0-9_.:/-]+))?>");
-    private static final Pattern PLAYER_NAME = Pattern.compile("[A-Za-z0-9_.*]{1,32}");
+    // one prefix character of a Bedrock bridge, then an ordinary name; a bare "*" must never become a command word
+    private static final Pattern PLAYER_NAME = Pattern.compile("[.*]?[A-Za-z0-9_]{1,31}");
 
     /** Literal text or a placeholder. */
     public sealed interface Part permits Literal, PlayerName, PlayerId, Variable {
@@ -48,6 +50,11 @@ public record CommandTemplate(String root, List<Part> parts) {
 
     public CommandTemplate {
         parts = List.copyOf(parts);
+    }
+
+    /** Whether a command name is one that can never run, also when written with the server's own prefix. */
+    public static boolean isForbidden(String root) {
+        return FORBIDDEN.contains(SERVER_NAMESPACE.matcher(root).replaceFirst(""));
     }
 
     public static Result<CommandTemplate> parse(String path, String text) {
@@ -107,7 +114,7 @@ public record CommandTemplate(String root, List<Part> parts) {
             return Result.rejected(path, "format", "a command must start with its name");
         }
         String root = first.text().trim().split("\\s+", 2)[0].toLowerCase(Locale.ROOT);
-        if (FORBIDDEN.contains(root)) {
+        if (isForbidden(root)) {
             return Result.rejected(path, "forbidden", "'" + root + "' can never run from a menu");
         }
         return Result.accepted(new CommandTemplate(root, parts));

@@ -100,7 +100,7 @@ public static Result<CoreSettings> parse(Map<String, ?> document) {
                 String command = entry instanceof String text ? text.toLowerCase(Locale.ROOT) : null;
                 if (command == null || !command.matches("[a-z0-9_.-]+(:[a-z0-9_.-]+)?") || command.length() > 64) {
                     actions.report("allowed-commands", "format", "entries must be command names such as give or eco");
-                } else if (CommandTemplate.FORBIDDEN.contains(command)) {
+                } else if (CommandTemplate.isForbidden(command)) {
                     actions.report("allowed-commands", "forbidden", "'" + command + "' can never run from a menu");
                 } else {
                     allowedCommands.add(command);

@@ -60,4 +60,20 @@ class CommandTemplateTest {
         assertTrue(template.checkAllowed("menu", Set.of("eco")).isEmpty());
         assertEquals("not-allowed", template.checkAllowed("menu", Set.of("give")).orElseThrow().code());
     }
+
+    @Test
+    void namesThatWouldAddressEveryoneAreRefused() {
+        CommandTemplate give = CommandTemplate.parse("run", "give <player> dirt").orThrow();
+        for (String name : new String[] {"*", "**", ".", "a*", "@a"}) {
+            assertFalse(give.render(name, java.util.UUID.randomUUID(), key -> null).isAccepted(), name);
+        }
+    }
+
+    @Test
+    void serverNamespacesDoNotBypassTheForbiddenList() {
+        for (String line : new String[] {"spigot:restart", "bukkit:stop", "minecraft:deop x", "paper:reload"}) {
+            assertFalse(CommandTemplate.parse("run", line).isAccepted(), line);
+        }
+        assertTrue(CommandTemplate.parse("run", "essentials:warp spawn").isAccepted());
+    }
 }
