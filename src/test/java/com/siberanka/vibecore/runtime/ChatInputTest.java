@@ -5,7 +5,12 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.lang.reflect.Proxy;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.UUID;
+import org.bukkit.entity.Player;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.junit.jupiter.api.Test;
 
 class ChatInputTest {
@@ -37,6 +42,33 @@ class ChatInputTest {
         window.open(player, 1500);
         window.forget(player);
         assertFalse(window.holds(player));
+    }
+
+    @Test
+    @SuppressWarnings("deprecation")
+    void privateMessagesAreCancelledForTheOldChatEventToo() {
+        UUID prompted = UUID.randomUUID();
+        var guard = new ChatInput.LegacyGuard(prompted::equals);
+        var held = chat(prompted);
+        guard.onChat(held);
+        assertTrue(held.isCancelled());
+        assertTrue(held.getRecipients().isEmpty());
+        var free = chat(UUID.randomUUID());
+        guard.onChat(free);
+        assertFalse(free.isCancelled());
+        assertEquals(1, free.getRecipients().size());
+    }
+
+    @SuppressWarnings("deprecation")
+    private static AsyncPlayerChatEvent chat(UUID id) {
+        Player player = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(), new Class<?>[] {Player.class},
+                (proxy, method, arguments) -> switch (method.getName()) {
+                    case "getUniqueId" -> id;
+                    case "hashCode" -> id.hashCode();
+                    case "equals" -> proxy == arguments[0];
+                    default -> null;
+                });
+        return new AsyncPlayerChatEvent(true, player, "secret", new HashSet<>(Set.of(player)));
     }
 
     @Test

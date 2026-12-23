@@ -12,6 +12,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -20,8 +21,10 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
+import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.plugin.Plugin;
 import org.bukkit.scheduler.BukkitTask;
 
 /** One private chat prompt per viewer, shared by the two interfaces. */
@@ -33,6 +36,8 @@ public final class ChatInput implements Listener {
     private final Messages messages;
     private final IntSupplier graceMillis;
     private final GraceWindow answered;
+    private final Plugin plugin;
+    private boolean legacyGuarded;
 
     private static final class Pending {
         private final Object owner;
@@ -84,7 +89,42 @@ public final class ChatInput implements Listener {
         }
     }
 
-    public ChatInput(TaskTracker tasks, Messages messages, IntSupplier graceMillis) {
+    /**
+     * Keeps private messages away from plugins that still use the old chat event. The server fires that event
+     * before the current one, so cancelling only the current one would let them read the message first.
+     */
+    @SuppressWarnings("deprecation")
+    static final class LegacyGuard implements Listener {
+        private final Predicate<UUID> held;
+
+        LegacyGuard(Predicate<UUID> held) {
+            this.held = held;
+        }
+
+        @EventHandler(priority = EventPriority.LOWEST)
+        public void onChat(AsyncPlayerChatEvent event) {
+            if (held.test(event.getPlayer().getUniqueId())) {
+                event.setCancelled(true);
+                event.getRecipients().clear();
+            }
+        }
+    }
+
+    /**
+     * Registered only when another plugin listens to the old event: a listener of our own would otherwise
+     * switch a server without such plugins to the older chat handling.
+     */
+    @SuppressWarnings("deprecation")
+    private void guardLegacyChat() {
+        if (!legacyGuarded && AsyncPlayerChatEvent.getHandlerList().getRegisteredListeners().length > 0) {
+            legacyGuarded = true;
+            plugin.getServer().getPluginManager().registerEvents(
+                    new LegacyGuard(id -> pending.containsKey(id) || answered.holds(id)), plugin);
+        }
+    }
+
+    public ChatInput(Plugin plugin, TaskTracker tasks, Messages messages, IntSupplier graceMillis) {
+        this.plugin = plugin;
         this.tasks = tasks;
         this.messages = messages;
         this.graceMillis = graceMillis;
@@ -100,6 +140,7 @@ public final class ChatInput implements Listener {
                 messages.send(viewer, "menu.input-timeout");
             }
         }, seconds * 20L);
+        guardLegacyChat();
         Pending previous = pending.put(id, promptState);
         if (previous != null) {
             tasks.cancel(previous.timeout);

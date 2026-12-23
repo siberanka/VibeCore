@@ -111,7 +111,7 @@ public final class VibeCorePlugin extends JavaPlugin {
         panel = new AdminPanel(this, messages, loader);
         Bedrock bedrock = new Bedrock(getLogger());
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel, bedrock::player);
-        var chatInput = new ChatInput(tasks, messages, () -> state.get().settings().inputGraceMillis());
+        var chatInput = new ChatInput(this, tasks, messages, () -> state.get().settings().inputGraceMillis());
         getServer().getPluginManager().registerEvents(chatInput, this);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
                 () -> state.get().settings().shop().currencies(), bedrock);
