@@ -156,4 +156,18 @@ class BadgeLayersTest {
         assertTrue(load("width: 8\nlayers: [{type: painting, ops: [{line: [0, 0], color: red}]}]\n")
                 .problems().getFirst().detail().contains("operation 1"));
     }
+    @Test
+    void aPaintingThatAsksForTooMuchWorkIsRefusedQuickly() {
+        // corners far apart make every outline segment long; checking each pixel against each of them took hours
+        String corners = String.join(", ", java.util.Collections.nCopies(256, "[-512, -512], [512, 512]"));
+        String brushed = "{pencil: [" + corners + "], brush: 8, color: \"#ff0000\"}";
+        for (String operation : List.of("{select: {polygon: [" + corners + "]}}", brushed)) {
+            String style = "width: 256\nrows: 32\nlayers:\n  - type: painting\n    ops:\n"
+                    + ("      - " + operation + "\n").repeat(32);
+            var loaded = org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(10),
+                    () -> load(style));
+            assertFalse(loaded.isAccepted());
+            assertTrue(loaded.problems().getFirst().detail().contains("too much"), loaded.problems().toString());
+        }
+    }
 }

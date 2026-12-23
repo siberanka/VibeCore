@@ -4,6 +4,7 @@ import com.siberanka.vibecore.pack.PixelColor;
 import java.awt.image.BufferedImage;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -36,6 +37,8 @@ final class Painting {
     private static final int MAX_POINTS = 512;
     private static final int MAX_BRUSH = 8;
     private static final int LIMIT = 512;
+    /** Pixel steps one painting may take; a large badge needs far fewer, and badges are drawn on reload. */
+    private static final long MAX_WORK = 8_000_000;
     private static final Set<String> TOOLS = Set.of("pencil", "erase", "line", "rect", "ellipse", "fill", "shade",
             "select", "move", "mirror");
 
@@ -56,6 +59,7 @@ final class Painting {
     private boolean[] selection;
     private boolean mirrorX;
     private boolean mirrorY;
+    private long work;
 
     private Painting(BufferedImage below) {
         this.below = below;
@@ -112,7 +116,9 @@ final class Painting {
                 List<Point> corners = points(value);
                 for (int index = 0; index < corners.size(); index++) {
                     Point from = corners.get(Math.max(0, index - 1));
-                    for (Point point : line(from, corners.get(index))) {
+                    List<Point> segment = line(from, corners.get(index));
+                    spend(segment.size());
+                    for (Point point : segment) {
                         if (path.isEmpty() || !path.getLast().equals(point)) {
                             path.add(point);
                         }
@@ -201,6 +207,7 @@ final class Painting {
 
     /** Applies the brush and the mirror mode to every point. */
     private void stamp(List<Point> points, int brush, BiConsumer<Integer, Integer> pixel) {
+        spend((long) points.size() * brush * brush);
         int offset = (brush - 1) / 2;
         for (Point point : points) {
             for (int dy = 0; dy < brush; dy++) {
@@ -246,9 +253,16 @@ final class Painting {
             }
             case "polygon" -> {
                 List<Point> corners = points(shape);
+                Set<Point> outline = new HashSet<>();
+                for (int index = 0; index < corners.size(); index++) {
+                    List<Point> edge = line(corners.get(index), corners.get((index + 1) % corners.size()));
+                    spend(edge.size());
+                    outline.addAll(edge);
+                }
+                spend((long) width * height * corners.size());
                 for (int y = 0; y < height; y++) {
                     for (int x = 0; x < width; x++) {
-                        mask[y * width + x] = inside(corners, x, y);
+                        mask[y * width + x] = outline.contains(new Point(x, y)) || inside(corners, x, y);
                     }
                 }
             }
@@ -264,15 +278,19 @@ final class Painting {
         selection = mask;
     }
 
-    /** Even-odd test of a pixel's centre; the outline itself belongs to the lasso. */
+    private void spend(long steps) {
+        work += steps;
+        if (work > MAX_WORK) {
+            throw new Invalid("the painting takes too much work; use fewer or shorter operations");
+        }
+    }
+
+    /** Even-odd test of a pixel's centre; the outline is added to the lasso by the caller. */
     private static boolean inside(List<Point> corners, int x, int y) {
         boolean inside = false;
         for (int index = 0; index < corners.size(); index++) {
             Point a = corners.get(index);
             Point b = corners.get((index + 1) % corners.size());
-            if (line(a, b).contains(new Point(x, y))) {
-                return true;
-            }
             if (a.y() > y != b.y() > y
                     && x < (double) (b.x() - a.x()) * (y - a.y()) / (b.y() - a.y()) + a.x()) {
                 inside = !inside;
