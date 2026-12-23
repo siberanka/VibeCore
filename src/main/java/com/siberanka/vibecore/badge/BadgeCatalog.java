@@ -1,5 +1,6 @@
 package com.siberanka.vibecore.badge;
 
+import com.siberanka.vibecore.core.text.MiniText;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
@@ -86,8 +87,8 @@ public record BadgeCatalog(Map<Identifier, Badge> badges) {
                     reader.report("glyph", "source", "set either glyph or style");
                 }
                 String glyph = drawn ? BadgeArt.glyphId(entry.getKey()) : reader.text("glyph", "", 32);
-                String name = reader.text("name", entry.getKey().path(), MAX_TEXT);
-                String description = reader.text("description", "", MAX_TEXT);
+                String name = MiniText.clean(reader.text("name", entry.getKey().path(), MAX_TEXT));
+                String description = MiniText.clean(reader.text("description", "", MAX_TEXT));
                 if (!glyphs.contains(glyph)) {
                     reader.report("glyph", "unknown-glyph", "'" + glyph + "' is not a glyph in assets/pack.yml");
                 }

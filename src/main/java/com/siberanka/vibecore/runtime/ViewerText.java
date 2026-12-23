@@ -2,6 +2,7 @@ package com.siberanka.vibecore.runtime;
 
 import com.siberanka.vibecore.admin.PanelTags;
 import com.siberanka.vibecore.admin.AdminPanel;
+import com.siberanka.vibecore.core.text.MiniText;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.integration.chat.ChatProfiles;
 import com.siberanka.vibecore.integration.placeholder.PlaceholderApi;
@@ -93,7 +94,7 @@ public final class ViewerText {
                 legacy(ChatProfiles.of(viewer).prefix())));
         TagResolver suffix = TagResolver.resolver("suffix", (arguments, ignored) -> Tag.selfClosingInserting(
                 legacy(ChatProfiles.of(viewer).suffix())));
-        return miniMessage.deserialize(template, variable, data, papi, glyph, space, prefix, suffix,
+        return miniMessage.deserialize(MiniText.clean(template), variable, data, papi, glyph, space, prefix, suffix,
                 Placeholder.unparsed("player", viewer.getName()),
                 PanelTags.render(panel, viewer), extra);
     }

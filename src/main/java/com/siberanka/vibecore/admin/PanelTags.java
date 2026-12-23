@@ -40,6 +40,10 @@ public final class PanelTags {
     }
 
     public static void validate(String path, String text, List<Problem> problems) {
+        if (text.indexOf('\u00a7') >= 0) {
+            problems.add(new Problem(path, "format", "use MiniMessage tags instead of the legacy colour sign"));
+            return;
+        }
         MiniMessage.miniMessage().deserialize(text, resolver((tag, value) -> {
             if (!known(tag, value)) {
                 Problem problem = new Problem(path, "unknown-value", "invalid argument for <" + tag + ">");

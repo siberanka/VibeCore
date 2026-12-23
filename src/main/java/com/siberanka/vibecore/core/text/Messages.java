@@ -53,7 +53,7 @@ public final class Messages {
             resolver.resolver(Placeholder.unparsed(arguments[index],
                     Objects.requireNonNullElse(arguments[index + 1], "")));
         }
-        return miniMessage.deserialize(catalog.get().template(locale, key), resolver.build());
+        return miniMessage.deserialize(MiniText.clean(catalog.get().template(locale, key)), resolver.build());
     }
 
     /** The raw template of a message in the sender's language. */
