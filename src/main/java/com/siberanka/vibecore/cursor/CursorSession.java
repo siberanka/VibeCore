@@ -61,6 +61,8 @@ final class CursorSession {
     private final Map<String, Label> tracks = new HashMap<>();
     private final Map<String, ListView> lists = new HashMap<>();
     private final Map<String, Element> modals = new HashMap<>();
+    /** Labels that share one text scale: the rows of a list, the tab bar and each {@code fit-group}. */
+    private final Map<String, List<Label>> fitGroups = new HashMap<>();
     private Element modal;
     private final List<Label> tabLabels = new ArrayList<>();
     private String activeTab;
@@ -157,6 +159,7 @@ final class CursorSession {
         for (int i = 0; i < screen.tabs().size(); i++) {
             tabLabels.add(spawnLabel(new Bounds(i * width, 0,
                     width, ScreenDefinition.TAB_BAR_HEIGHT), ++layer * LAYER_DEPTH, true));
+            share("tabs", tabLabels.get(i));
         }
         markerDepth = (layer + 1) * LAYER_DEPTH;
         marker = spawn(0.5, 0.5, markerDepth, 0.5f, 0.5f, 64, TRANSPARENT,
@@ -170,6 +173,7 @@ final class CursorSession {
             lists.put(element.key(), view);
             for (int i = 0; i < list.rowsVisible(); i++) {
                 view.rows.add(spawnLabel(WidgetMath.rowBounds(bounds, list, i), depth, true));
+                share("list:" + element.key(), view.rows.get(i));
             }
             Bounds indicator = new Bounds(bounds.x() + bounds.width() * 0.83, bounds.y(),
                     bounds.width() * 0.17, bounds.height());
@@ -192,7 +196,33 @@ final class CursorSession {
                     labels.put(element.key(), spawnLabel(caption, depth, false));
                 }
             } else {
-                labels.put(element.key(), spawnLabel(bounds, depth, false));
+                Label label = spawnLabel(bounds, depth, false);
+                labels.put(element.key(), label);
+                if (element.fitGroup() != null) {
+                    share("group:" + element.fitGroup(), label);
+                }
+            }
+        }
+    }
+
+    private void share(String group, Label label) {
+        label.grouped = true;
+        fitGroups.computeIfAbsent(group, ignored -> new ArrayList<>()).add(label);
+    }
+
+    /** Gives the visible labels of each group the smallest scale any of them needs. */
+    private void shareScales() {
+        for (List<Label> group : fitGroups.values()) {
+            float shared = (float) TextFit.MAX_SCALE;
+            for (Label label : group) {
+                if (label.shown) {
+                    shared = Math.min(shared, Math.min(label.natural, label.reserved));
+                }
+            }
+            for (Label label : group) {
+                if (label.shown) {
+                    resize(label, shared);
+                }
             }
         }
     }
@@ -388,6 +418,7 @@ final class CursorSession {
                     label.selected = selected;
                 }
                 fit(label, title);
+                reserve(label, title, title);
             }
             show(label, visible);
         }
@@ -418,6 +449,7 @@ final class CursorSession {
             }
             markerPoint = point;
         }
+        shareScales();
     }
 
     private void drawElement(Element element, boolean active, Hit hovered, Predicate<Condition> test) {
@@ -433,6 +465,9 @@ final class CursorSession {
             default -> {
                 if (shown) {
                     fit(label, widgetText(element.widget(), focused));
+                    if (label.grouped) {
+                        reserve(label, widgetText(element.widget(), false), widgetText(element.widget(), true));
+                    }
                 }
             }
         }
@@ -492,29 +527,31 @@ final class CursorSession {
             view.offset = WidgetMath.offset(view.offset, visible.size(), list.rowsVisible());
             rows = WidgetMath.viewport(visible, view.offset, list.rowsVisible());
             String position = visible.isEmpty() ? "0/0" : (view.offset + 1) + "/" + visible.size();
-            fitted(indicator, position, NamedTextColor.GRAY);
+            fit(indicator, row(position, NamedTextColor.GRAY));
         }
         for (int i = 0; i < view.rows.size(); i++) {
             Label label = view.rows.get(i);
             if (i < rows.size()) {
                 Entry entry = rows.get(i);
                 boolean focus = entry == hovered;
-                String text = PlainTextComponentSerializer.plainText().serialize(
-                        render(focus ? entry.button().hoverText() : entry.button().text()));
-                fitted(label, text, focus ? NamedTextColor.YELLOW
-                        : test.test(entry.enabled()) ? NamedTextColor.WHITE : NamedTextColor.GRAY);
+                NamedTextColor color = focus ? NamedTextColor.YELLOW
+                        : test.test(entry.enabled()) ? NamedTextColor.WHITE : NamedTextColor.GRAY;
+                String normal = PlainTextComponentSerializer.plainText().serialize(render(entry.button().text()));
+                String hover = PlainTextComponentSerializer.plainText().serialize(render(entry.button().hoverText()));
+                fit(label, row(focus ? hover : normal, color));
+                reserve(label, row(normal, color), row(hover, color));
             }
             show(label, i < rows.size());
         }
         view.drawn = rows;
     }
 
-    private void fitted(Label label, String text, NamedTextColor color) {
+    private static Component row(String text, NamedTextColor color) {
         String singleLine = text.codePoints().limit(64).collect(StringBuilder::new,
                 (line, cp) -> line.appendCodePoint(cp != '\n' && (Character.isWhitespace(cp) || Character.isISOControl(cp))
                         ? ' ' : cp),
                 StringBuilder::append).toString();
-        fit(label, Component.text(singleLine, color));
+        return Component.text(singleLine, color);
     }
 
     /** Sets a label's text and fits it into the label's rectangle on the client. */
@@ -527,8 +564,7 @@ final class CursorSession {
             label.display.text(text);
             return;
         }
-        String plain = PlainTextComponentSerializer.plainText().serialize(text);
-        var fit = TextFit.fit(plain, bold(text), label.width, label.height, TextFit.MAX_SCALE);
+        var fit = measure(label, text);
         Component shown = text;
         if (fit.shortened()) {
             shown = Component.text(fit.text()).color(color(text));
@@ -540,7 +576,33 @@ final class CursorSession {
         }
         label.display.text(shown);
         label.display.setLineWidth(fit.lineWidth());
-        scale(label.display, fit.scale(), fit.scale(), fit.lines().size());
+        label.lines = fit.lines().size();
+        label.natural = (float) fit.scale();
+        label.applied = 0;
+        if (!label.grouped) {
+            resize(label, label.natural);
+        }
+    }
+
+    /** Keeps a group's scale steady while hovering by also measuring the text a label can switch to. */
+    private static void reserve(Label label, Component normal, Component hover) {
+        if (!normal.equals(label.normal) || !hover.equals(label.hover)) {
+            label.normal = normal;
+            label.hover = hover;
+            label.reserved = (float) Math.min(measure(label, normal).scale(), measure(label, hover).scale());
+        }
+    }
+
+    private static TextFit.Result measure(Label label, Component text) {
+        return TextFit.fit(PlainTextComponentSerializer.plainText().serialize(text), bold(text),
+                label.width, label.height, TextFit.MAX_SCALE);
+    }
+
+    private static void resize(Label label, float scale) {
+        if (scale != label.applied) {
+            scale(label.display, scale, scale, label.lines);
+            label.applied = scale;
+        }
     }
 
     private static boolean bold(Component component) {
@@ -585,6 +647,13 @@ final class CursorSession {
         private Component text;
         private boolean shown;
         private boolean selected;
+        private boolean grouped;
+        private int lines = 1;
+        private float natural = (float) TextFit.MAX_SCALE;
+        private float reserved = (float) TextFit.MAX_SCALE;
+        private float applied;
+        private Component normal;
+        private Component hover;
 
         private Label(TextDisplay display, Component text) {
             this(display, text, 0, 0);

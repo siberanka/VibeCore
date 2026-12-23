@@ -25,6 +25,7 @@ elements:
     height: 0.062
     text: "<panel-label:catalog>"
   - key: menu
+    fit-group: modules
     x: 0.045
     y: 0.228
     width: 0.218
@@ -38,6 +39,7 @@ elements:
     on-change:
       - emit: {type: admin, action: module-toggle, module: menu}
   - key: cursor
+    fit-group: modules
     x: 0.277
     y: 0.228
     width: 0.218
@@ -51,6 +53,7 @@ elements:
     on-change:
       - emit: {type: admin, action: module-toggle, module: cursor}
   - key: hud
+    fit-group: modules
     x: 0.045
     y: 0.332
     width: 0.218
@@ -64,6 +67,7 @@ elements:
     on-change:
       - emit: {type: admin, action: module-toggle, module: hud}
   - key: hologram
+    fit-group: modules
     x: 0.277
     y: 0.332
     width: 0.218
@@ -77,6 +81,7 @@ elements:
     on-change:
       - emit: {type: admin, action: module-toggle, module: hologram}
   - key: badge
+    fit-group: modules
     x: 0.045
     y: 0.436
     width: 0.218
@@ -90,6 +95,7 @@ elements:
     on-change:
       - emit: {type: admin, action: module-toggle, module: badge}
   - key: pack
+    fit-group: modules
     x: 0.277
     y: 0.436
     width: 0.218
@@ -103,12 +109,14 @@ elements:
     on-change:
       - emit: {type: admin, action: module-toggle, module: pack}
   - key: editor
+    fit-group: modules
     x: 0.045
     y: 0.54
     width: 0.218
     height: 0.085
     text: "Editor<newline><module:editor>"
   - key: bedrock
+    fit-group: modules
     x: 0.277
     y: 0.54
     width: 0.218
@@ -130,6 +138,7 @@ elements:
     height: 0.06
     text: "<panel-label:pack-settings>"
   - key: join
+    fit-group: pack-settings
     x: 0.045
     y: 0.733
     width: 0.218
@@ -142,6 +151,7 @@ elements:
     on-change:
       - emit: {type: admin, action: setting-toggle, setting: pack.send-on-join}
   - key: required
+    fit-group: pack-settings
     x: 0.277
     y: 0.733
     width: 0.218
@@ -154,6 +164,7 @@ elements:
     on-change:
       - emit: {type: admin, action: setting-toggle, setting: pack.required}
   - key: host
+    fit-group: pack-settings
     x: 0.509
     y: 0.733
     width: 0.218
@@ -166,6 +177,7 @@ elements:
     on-change:
       - emit: {type: admin, action: setting-toggle, setting: pack.host.enabled}
   - key: reload
+    fit-group: actions
     x: 0.045
     y: 0.84
     width: 0.218
@@ -176,6 +188,7 @@ elements:
     click:
       - emit: {type: admin, action: reload}
   - key: pack-build
+    fit-group: actions
     x: 0.277
     y: 0.84
     width: 0.218
@@ -186,6 +199,7 @@ elements:
     click:
       - emit: {type: admin, action: pack-build}
   - key: pack-send-all
+    fit-group: actions
     x: 0.509
     y: 0.84
     width: 0.218

@@ -40,7 +40,7 @@ public final class ScreenParser {
     private static final int MAX_ENTRIES = 200;
     private static final int MAX_ROWS = 10;
     private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command", "admin");
-    private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height", "tab");
+    private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height", "tab", "fit-group");
     private static final Map<String, Set<String>> FIELDS = Map.of(
             "button", Set.of("text", "hover-text", "click"),
             "toggle", Set.of("var", "module", "setting", "text-on", "text-off",
@@ -292,8 +292,12 @@ public final class ScreenParser {
         if (tab != null && !tabIds.contains(tab)) {
             reader.report("tab", "unknown-tab", "expected a declared tab id");
         }
+        String fitGroup = reader.text("fit-group", null, 64);
+        if (fitGroup != null && !fitGroup.matches("[a-z0-9_.-]+")) {
+            reader.report("fit-group", "format", "expected a lower-case group name");
+        }
         problems.addAll(reader.problems());
-        return new Element(key, bounds, visible, enabled, widget, tab);
+        return new Element(key, bounds, visible, enabled, widget, tab, fitGroup);
     }
 
     private ScrollList scrollList(MapReader reader, Map<?, ?> fields, Bounds local, Bounds bounds) {
