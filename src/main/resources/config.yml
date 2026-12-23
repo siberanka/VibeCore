@@ -11,6 +11,8 @@ locale: en
 
 # Feature modules. A module reports one of: enabled, disabled,
 # not-implemented, unsupported or failed in /vibecore status.
+# pack: see assets/pack.yml; "default-font: true" there shows badges in the chat
+# of other plugins.
 modules:
   menu: false
   cursor: false

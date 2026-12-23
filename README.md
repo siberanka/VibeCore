@@ -320,7 +320,7 @@ A keyframe has `time` (seconds, up to 3600), `x`, `y`, `z` (blocks, up to 16), `
 
 ## Rank badges
 
-Enable the module with `modules.badge: true` (and `modules.pack: true` for the pictures). A badge in `badges/` has a display name, a description and either a `glyph` from `assets/pack.yml` or a `style` that VibeCore draws for you (`vip`, `mvp` and `staff` are bundled):
+Enable the module with `modules.badge: true` (and `modules.pack: true` for the pictures). A badge in `badges/` has a display name, a description and either a `glyph` from `assets/pack.yml` or a `style` that VibeCore draws for you (`vip`, `mvp` and `staff` are written on a first install):
 
 ```yaml
 schema-version: 1
@@ -330,7 +330,7 @@ style:
   preset: gold         # gold, diamond, emerald, ruby, amethyst, iron, dark
 ```
 
-A style may override `background` and `text-color` (one `"#RRGGBB"`/`"#RRGGBBAA"` colour, two for a gradient, or `none`), `gradient` (`vertical` row by row, or `horizontal`), `border` and `shadow` (a colour or `none`), `highlight`, `rounded`, `icon` (a PNG of at most 16x9 from `assets/images/`), `padding` (1 to 6), `spacing` (0 to 3), `height` and `ascent`. Pictures are 11 pixels high; keep `height: 11` for sharp pixels. The pack build adds the glyph `badge_<file name>` (used by `<glyph:badge_vip>`) and writes an enlarged copy to `packs/badges/`. `/vibecore badge list [search]` finds badges by id or name (Turkish dotted and dotless i match either way) and `/vibecore badge preview <badge>` shows the badge with click-to-copy forms: the character, its `XXXX` escape, its code point and the `<glyph:id>` tag for chat, tab or name-tag plugins. `%vibecore_badge_vip%` (with the PlaceholderAPI expansion) gives the character for prefixes; it renders through the pack's `default-font`. A badge is only a picture: it never grants a permission or a group.
+A style may override `background` and `text-color` (one `"#RRGGBB"`/`"#RRGGBBAA"` colour, two for a gradient, or `none`), `gradient` (`vertical` row by row, or `horizontal`), `border` and `shadow` (a colour or `none`), `highlight`, `rounded`, `icon` (a PNG of at most 16x9 from `assets/images/`), `padding` (1 to 6), `spacing` (0 to 3), `height` and `ascent`. Pictures are 11 pixels high; keep `height: 11` for sharp pixels. The pack build adds the glyph `badge_<file name>` (used by `<glyph:badge_vip>`) and writes an enlarged copy to `packs/badges/`. `/vibecore badge list [search]` finds badges by id or name (Turkish dotted and dotless i match either way) and `/vibecore badge preview <badge>` shows the badge with click-to-copy forms: the character, its `XXXX` escape, its code point and the `<glyph:id>` tag for chat, tab or name-tag plugins. `%vibecore_badge_vip%` (with the PlaceholderAPI expansion) gives the character for prefixes; other plugins' text shows it only with `default-font: true` in `assets/pack.yml` (see Resource pack). A badge is only a picture: it never grants a permission or a group.
 
 ## Resource pack
 
@@ -344,11 +344,15 @@ items:
   ruby: {texture: ruby.png}
 ```
 
-`/vibecore pack build` validates every file and writes `packs/vibecore-java.zip` with its SHA-1 for Java Edition 1.21.4 (pack format 46). Glyphs form their own font `vibecore:glyphs`; menus show them with `<glyph:coin>`. With `default-font: true` (the default) the same characters are also appended to `minecraft:default` without replacing anything, so text written by other plugins shows them too. Items become `model: vibecore:ruby` (or just `model: ruby`). The same input always produces the same file. A glyph keeps its character across builds, and a removed glyph's character is never handed to another one. A failed build keeps the previous pack. Images are limited to 1 MiB, and glyph images to 256×256.
+`/vibecore pack build` validates every file and writes `packs/vibecore-java.zip` with its SHA-1 for Java Edition 1.21.4 (pack format 46). Glyphs form their own font `vibecore:glyphs`; menus show them with `<glyph:coin>`. VibeCore's own menus and text need nothing more. Items become `model: vibecore:ruby` (or just `model: ruby`). The same input always produces the same file. A glyph keeps its character across builds, and a removed glyph's character is never handed to another one. A failed build keeps the previous pack. Images are limited to 1 MiB, and glyph images to 256×256.
+
+### Default font (opt-in)
+
+Set `default-font: true` in `assets/pack.yml` and rebuild to also append the pack characters to `minecraft:default`. Badges and glyphs then show in text that other plugins write (chat, tab list, name tags), for example through `%vibecore_badge_vip%`. It is off by default because it has a cost: the pack hash changes, so clients download the pack again, and `minecraft:default` is merged with the providers of every other pack, where the same code point in two packs shows only one of the pictures.
 
 ### Screen backgrounds and icons
 
-The bundled `assets/pack.yml` already declares four drawn chest panels: `panel3`, `panel6` (dark) and `light3`, `light6`. Add `background: panel6` to a menu, a shop or `shops/hub.yml`, run `/vibecore reload` and offer the built pack:
+The `assets/pack.yml` written on a first install already declares four drawn chest panels: `panel3`, `panel6` (dark) and `light3`, `light6`. Add `background: panel6` to a menu, a shop or `shops/hub.yml`, run `/vibecore reload` and offer the built pack:
 
 ```yaml
 backgrounds:
@@ -358,7 +362,8 @@ backgrounds:
 
 - A background is drawn behind the title; the title itself stays in place. A shop with a background has no border unless `filler` is set.
 - `model: ruby` on a menu item, state, page entry, shop entry or shop category shows a pack item (checked against `assets/pack.yml`). `model: invisible` with `hide-tooltip: true` makes a click area with nothing in it, for buttons painted on a background.
-- `<space:-8>` moves the following text by that many pixels, in any VibeCore text.
+- `<space:-8>` moves the following text by that many pixels, in any VibeCore text. It and `model: invisible` need a pack with at least one background.
+- Upgrading a server does not add backgrounds or badges by itself, so its pack stays as it was; declare them to use them.
 - Players whose client reports that it declined or could not load the pack get plain titles. Players who were never offered the pack by VibeCore are assumed to have it (you may ship it through `server.properties` or another plugin).
 - A paginated screen with a background or glyphs in its title is reopened on a page change, because the server can only retitle an open inventory in the default font.
 

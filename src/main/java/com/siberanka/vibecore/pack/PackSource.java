@@ -32,7 +32,7 @@ import java.util.regex.Pattern;
  * backgrounds:                  # pictures behind menu and shop screens
  *   shop: {rows: 6, theme: dark}         # drawn by VibeCore
  *   vault: {image: vault.png}            # or your own picture
- * default-font: true            # also add the characters to minecraft:default
+ * default-font: false           # true: also add the characters to minecraft:default
  * </pre>
  */
 public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
@@ -41,7 +41,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
     public static final MigrationChain SCHEMA = MigrationChain.of(1, List.of());
     public static final int MAX_ENTRIES = 512;
     private static final Pattern ID = Pattern.compile("[a-z0-9_]{1,32}");
-    /** Item model that draws nothing, built into every pack that has content. */
+    /** Item model that draws nothing, built into every pack that has a background. */
     public static final String INVISIBLE_ITEM = "invisible";
     /** Puts the top of a picture on the top edge of a chest screen. */
     public static final int DEFAULT_BACKGROUND_ASCENT = 13;
@@ -65,7 +65,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
     }
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items) {
-        this(glyphs, items, Map.of(), true);
+        this(glyphs, items, Map.of(), false);
     }
 
     public static PackSource empty() {
@@ -100,7 +100,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         MapReader glyphSection = root.section("glyphs");
         MapReader itemSection = root.section("items");
         MapReader backgroundSection = root.section("backgrounds");
-        boolean defaultFont = root.bool("default-font", true);
+        boolean defaultFont = root.bool("default-font", false);
         if (glyphSection.keys().size() + itemSection.keys().size() + backgroundSection.keys().size() > MAX_ENTRIES) {
             problems.add(new Problem("assets/pack.yml", "size-limit", "more than " + MAX_ENTRIES + " entries"));
             return Result.rejected(problems);

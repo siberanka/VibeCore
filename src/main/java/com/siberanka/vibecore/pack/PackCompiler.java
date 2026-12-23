@@ -75,7 +75,8 @@ public final class PackCompiler {
             }
             codes.put(glyph.id(), code.orThrow());
         }
-        boolean content = !source.glyphs().isEmpty() || !source.items().isEmpty() || !source.backgrounds().isEmpty();
+        // spaces and the invisible item come with backgrounds only, so a pack without any is built as before
+        boolean screens = !source.backgrounds().isEmpty();
         Map<String, Backdrop> backdrops = new TreeMap<>();
         for (PackSource.Background background : source.backgrounds().values()) {
             Result<Integer> code = registry.allocate(new Identifier(NAMESPACE, "background/" + background.id()));
@@ -88,7 +89,7 @@ public final class PackCompiler {
             backdrops.put(background.id(), new Backdrop(code.orThrow(), advance, background.offsetX()));
         }
         Map<Integer, Integer> spaces = new TreeMap<>();
-        if (content) {
+        if (screens) {
             for (int step = 1; step <= MAX_SPACE_STEP; step *= 2) {
                 for (int shift : new int[] {-step, step}) {
                     Result<Integer> code = registry.allocate(new Identifier(NAMESPACE,
@@ -109,7 +110,7 @@ public final class PackCompiler {
         pack.add("pack", meta);
         files.put("pack.mcmeta", json(pack));
 
-        if (content) {
+        if (screens || !source.glyphs().isEmpty()) {
             JsonArray providers = new JsonArray();
             for (PackSource.Glyph glyph : source.glyphs().values()) {
                 providers.add(bitmap("font/" + glyph.id() + ".png", glyph.ascent(), glyph.height(),
@@ -122,12 +123,14 @@ public final class PackCompiler {
                         backdrops.get(background.id()).codePoint()));
                 files.put("assets/" + NAMESPACE + "/textures/" + file, background.image().bytes());
             }
-            JsonObject advances = new JsonObject();
-            spaces.forEach((shift, code) -> advances.addProperty(new String(Character.toChars(code)), shift));
-            JsonObject space = new JsonObject();
-            space.addProperty("type", "space");
-            space.add("advances", advances);
-            providers.add(space);
+            if (screens) {
+                JsonObject advances = new JsonObject();
+                spaces.forEach((shift, code) -> advances.addProperty(new String(Character.toChars(code)), shift));
+                JsonObject space = new JsonObject();
+                space.addProperty("type", "space");
+                space.add("advances", advances);
+                providers.add(space);
+            }
             JsonObject font = new JsonObject();
             font.add("providers", providers);
             byte[] definition = json(font);
@@ -136,6 +139,8 @@ public final class PackCompiler {
                 // packs append providers to the default font, so plain characters work in other plugins' text
                 files.put("assets/minecraft/font/default.json", definition);
             }
+        }
+        if (screens) {
             JsonObject invisible = new JsonObject();
             JsonObject empty = new JsonObject();
             empty.addProperty("type", "minecraft:empty");
@@ -184,8 +189,10 @@ public final class PackCompiler {
         text.append("\nItem models\n");
         source.items().keySet().forEach(id ->
                 text.append(String.format("  %-32s model: %s:%s%n", id, NAMESPACE, id)));
-        text.append("\nBackgrounds (menu and shop files: background: <id>)\n");
-        source.backgrounds().keySet().forEach(id -> text.append("  ").append(id).append('\n'));
+        if (!source.backgrounds().isEmpty()) {
+            text.append("\nBackgrounds (menu and shop files: background: <id>)\n");
+            source.backgrounds().keySet().forEach(id -> text.append("  ").append(id).append('\n'));
+        }
         return text.toString().getBytes(StandardCharsets.UTF_8);
     }
 

@@ -203,7 +203,7 @@ Kaydırıcı aralığı sonludur ve en çok 1.000 adım içerir. Son aralık `st
 
 ### HUD ve popup'lar
 
-`modules.hud: true` ile açılır. HUD'lar `huds/`, popup'lar `popups/` klasöründeki YAML dosyalarıdır. Her oyuncu, en yüksek `priority` ve sonra ada göre `when` koşulu tutan ilk HUD'u görür; HUD actionbar metni, bossbar (metin, renk, görünüm ve `value`/`max` ilerlemesi), sidebar (sağdaki liste) veya bunların herhangi bir karışımını içerir ve `refresh-ticks` aralığıyla yenilenir. `sidebar` bir `title` ve 1-15 `lines` alır; satır metin veya `{text, when}` olabilir (koşul tutmazken gizlenir), `""` boş satırdır ve skor sayıları gizlidir. Her oyuncu için ayrı bir scoreboard kullanılır; HUD gizlenince, değişince veya modül durunca önceki geri verilir, başka bir eklenti oyuncuya farklı bir scoreboard verirse ona dokunulmaz. Sidebar açıkken ana scoreboard'daki isim etiketi takımları o oyuncuya uygulanmaz. Can, açlık, zırh, deneyim ve hotbar sunucudan oyuncu bazında gizlenemez. `/vibecore hud show|hide|reset|who` oyuncu çıkana kadar seçimi değiştirir veya açıklar. `/vibecore popup <popup> <oyuncu|*>` 0,5–600 saniyelik başlık veya actionbar popup'ını oyuncu başına 8'lik sıraya ekler.
+`modules.hud: true` ile açılır. HUD'lar `huds/`, popup'lar `popups/` klasöründeki YAML dosyalarıdır. Her oyuncu, en yüksek `priority` ve sonra ada göre `when` koşulu tutan ilk HUD'u görür; HUD actionbar metni, bossbar (metin, renk, görünüm ve `value`/`max` ilerlemesi), sidebar (sağdaki liste) veya bunların herhangi bir karışımını içerir ve `refresh-ticks` aralığıyla yenilenir. `sidebar` bir `title` ve 1-15 `lines` alır; satır metin veya `{text, when}` olabilir (koşul tutmazken gizlenir), `""` boş satırdır ve skor sayıları gizlidir. Her oyuncu için ayrı bir scoreboard kullanılır; HUD gizlenince, değişince veya modül durunca önceki geri verilir, başka bir eklenti oyuncuya farklı bir scoreboard verirse ona dokunulmaz. Sidebar açıkken ana scoreboard'daki isim etiketi takımları o oyuncuya uygulanmaz. Can, açlık, zırh, deneyim ve hotbar sunucudan oyuncu bazında gizlenemez.
 
 ### Hologramlar
 
@@ -240,7 +240,7 @@ Bunun yerine en çok 64 anahtar kare (mutlak pozlar, kesin artan zamanlar) veril
 
 ### Rütbe rozetleri
 
-`modules.badge: true` ile açılır (resimler için `modules.pack: true` de gerekir). `badges/` klasöründeki bir rozetin adı, açıklaması ve ya `assets/pack.yml` içindeki bir `glyph`'i ya da VibeCore'un sizin için çizdiği bir `style` bölümü vardır (`vip`, `mvp` ve `staff` paketle gelir):
+`modules.badge: true` ile açılır (resimler için `modules.pack: true` de gerekir). `badges/` klasöründeki bir rozetin adı, açıklaması ve ya `assets/pack.yml` içindeki bir `glyph`'i ya da VibeCore'un sizin için çizdiği bir `style` bölümü vardır (`vip`, `mvp` ve `staff` ilk kurulumda yazılır):
 
 ```yaml
 schema-version: 1
@@ -250,15 +250,19 @@ style:
   preset: gold         # gold, diamond, emerald, ruby, amethyst, iron, dark
 ```
 
-Bir style şunları değiştirebilir: `background` ve `text-color` (tek `"#RRGGBB"`/`"#RRGGBBAA"` renk, gradyan için iki renk veya `none`), `gradient` (`vertical` satır satır veya `horizontal`), `border` ve `shadow` (renk veya `none`), `highlight`, `rounded`, `icon` (`assets/images/` içinden en fazla 16x9 PNG), `padding` (1-6), `spacing` (0-3), `height` ve `ascent`. Resimler 11 piksel yüksekliğindedir; pikseller keskin kalsın diye `height: 11` bırakın. Paket derlemesi `badge_<dosya adı>` glyph'ini ekler (`<glyph:badge_vip>`) ve büyütülmüş bir kopyayı `packs/badges/` klasörüne yazar. `/vibecore badge list [arama]` rozetleri kimlik veya ada göre bulur (Türkçe noktalı ve noktasız i iki yönde de eşleşir); `/vibecore badge preview <rozet>` karakteri, `XXXX` kaçışını, kod noktasını ve `<glyph:id>` etiketini tıklayıp kopyalanabilir biçimde gösterir. `%vibecore_badge_vip%` (PlaceholderAPI genişlemesiyle) karakteri ön ek olarak verir; paketin `default-font` ayarıyla her yerde görünür. Rozet yalnız bir resimdir; hiçbir yetki veya grup vermez.
+Bir style şunları değiştirebilir: `background` ve `text-color` (tek `"#RRGGBB"`/`"#RRGGBBAA"` renk, gradyan için iki renk veya `none`), `gradient` (`vertical` satır satır veya `horizontal`), `border` ve `shadow` (renk veya `none`), `highlight`, `rounded`, `icon` (`assets/images/` içinden en fazla 16x9 PNG), `padding` (1-6), `spacing` (0-3), `height` ve `ascent`. Resimler 11 piksel yüksekliğindedir; pikseller keskin kalsın diye `height: 11` bırakın. Paket derlemesi `badge_<dosya adı>` glyph'ini ekler (`<glyph:badge_vip>`) ve büyütülmüş bir kopyayı `packs/badges/` klasörüne yazar. `/vibecore badge list [arama]` rozetleri kimlik veya ada göre bulur (Türkçe noktalı ve noktasız i iki yönde de eşleşir); `/vibecore badge preview <rozet>` karakteri, `XXXX` kaçışını, kod noktasını ve `<glyph:id>` etiketini tıklayıp kopyalanabilir biçimde gösterir. `%vibecore_badge_vip%` (PlaceholderAPI genişlemesiyle) karakteri ön ek olarak verir; başka eklentilerin metinlerinde yalnız `assets/pack.yml` içinde `default-font: true` ile görünür (bkz. Kaynak paketi). Rozet yalnız bir resimdir; hiçbir yetki veya grup vermez.
 
 ### Kaynak paketi
 
-`modules.pack: true` ile açılır. İçerik `plugins/VibeCore/assets/pack.yml` dosyasında tanımlanır, PNG dosyaları `assets/images/` klasörüne konur. `/vibecore pack build` bütün dosyaları doğrular ve Java Edition 1.21.4 için (paket biçimi 46) `packs/vibecore-java.zip` dosyasını SHA-1 değeriyle yazar. Glyph'ler kendi `vibecore:glyphs` fontunu oluşturur; menüler bunları `<glyph:coin>` ile gösterir. `default-font: true` (varsayılan) iken aynı karakterler hiçbir şeyi ezmeden `minecraft:default` fontuna da eklenir; böylece başka eklentilerin yazdığı metinlerde de görünür. Item'lar `model: vibecore:ruby` (veya kısaca `model: ruby`) olur. Aynı girdi her zaman aynı dosyayı üretir; bir glyph karakterini korur ve silinen glyph'in karakteri başka birine verilmez. Başarısız derleme önceki paketi yerinde bırakır.
+`modules.pack: true` ile açılır. İçerik `plugins/VibeCore/assets/pack.yml` dosyasında tanımlanır, PNG dosyaları `assets/images/` klasörüne konur. `/vibecore pack build` bütün dosyaları doğrular ve Java Edition 1.21.4 için (paket biçimi 46) `packs/vibecore-java.zip` dosyasını SHA-1 değeriyle yazar. Glyph'ler kendi `vibecore:glyphs` fontunu oluşturur; menüler bunları `<glyph:coin>` ile gösterir. VibeCore'un kendi menü ve metinleri için başka bir şey gerekmez. Item'lar `model: vibecore:ruby` (veya kısaca `model: ruby`) olur. Aynı girdi her zaman aynı dosyayı üretir; bir glyph karakterini korur ve silinen glyph'in karakteri başka birine verilmez. Başarısız derleme önceki paketi yerinde bırakır.
+
+#### Varsayılan font (isteğe bağlı)
+
+Pakete eklenen karakterleri `minecraft:default` fontuna da katmak için `assets/pack.yml` içinde `default-font: true` yapıp paketi yeniden derleyin. Rozetler ve glyph'ler o zaman başka eklentilerin yazdığı metinlerde de (sohbet, tab, isim etiketi), örneğin `%vibecore_badge_vip%` ile görünür. Varsayılan olarak kapalıdır, çünkü bir bedeli vardır: paket özeti değişir, istemciler paketi yeniden indirir ve `minecraft:default` diğer tüm paketlerin provider'larıyla birleşir; iki pakette aynı kod noktası varsa resimlerden yalnız biri görünür.
 
 #### Ekran arka planları ve ikonlar
 
-Paketle gelen `assets/pack.yml` dört çizilmiş sandık paneli tanımlar: `panel3`, `panel6` (koyu) ve `light3`, `light6`. Bir menüye, mağazaya veya `shops/hub.yml` dosyasına `background: panel6` ekleyin, `/vibecore reload` çalıştırın ve derlenen paketi sunun:
+İlk kurulumda yazılan `assets/pack.yml` dört çizilmiş sandık paneli tanımlar: `panel3`, `panel6` (koyu) ve `light3`, `light6`. Bir menüye, mağazaya veya `shops/hub.yml` dosyasına `background: panel6` ekleyin, `/vibecore reload` çalıştırın ve derlenen paketi sunun:
 
 ```yaml
 backgrounds:
@@ -268,7 +272,8 @@ backgrounds:
 
 - Arka plan başlığın arkasına çizilir; başlık yerinde kalır. Arka planlı mağazada `filler` yazılmadıkça çerçeve olmaz.
 - Menü item'ı, state, sayfa girdisi, mağaza girdisi veya mağaza kategorisinde `model: ruby` paket item'ını gösterir (`assets/pack.yml` ile denetlenir). `model: invisible` ve `hide-tooltip: true`, arka plana çizilmiş düğmeler için boş görünen tıklama alanı yapar.
-- `<space:-8>` VibeCore metinlerinde sonraki yazıyı o kadar piksel kaydırır.
+- `<space:-8>` VibeCore metinlerinde sonraki yazıyı o kadar piksel kaydırır. Bu ve `model: invisible` için pakette en az bir arka plan olmalıdır.
+- Sunucu güncellemesi kendiliğinden arka plan veya rozet eklemez; paketiniz olduğu gibi kalır, kullanmak için tanımlayın.
 - İstemcisi paketi reddettiğini veya yükleyemediğini bildiren oyuncular düz başlık görür. VibeCore'un paket sunmadığı oyuncuların pakete sahip olduğu varsayılır (`server.properties` veya başka bir eklentiyle dağıtabilirsiniz).
 - Başlığında arka plan veya glyph olan sayfalı ekran, sayfa değişince yeniden açılır; çünkü sunucu açık envanterin başlığını yalnız varsayılan fontla değiştirebilir.
 

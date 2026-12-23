@@ -2,9 +2,12 @@
 # assets/images/. See the "Resource pack" section of the README.
 schema-version: 1
 
-# Also add the characters to the default font, so badges and glyphs written by
-# other plugins (chat, tab list, name tags) show up too.
-default-font: true
+# Off by default. true also appends the characters to minecraft:default, so
+# badges and glyphs that other plugins write (chat, tab list, name tags, for
+# example through %vibecore_badge_vip%) show up. Changing it changes the pack
+# hash, so clients download the pack again, and it then shares minecraft:default
+# with the providers of other packs: keep code points from colliding.
+default-font: false
 
 # Pictures behind menu and shop screens; use one with "background: panel6".
 # These are drawn by VibeCore. Use {image: my.png} for your own art (at most

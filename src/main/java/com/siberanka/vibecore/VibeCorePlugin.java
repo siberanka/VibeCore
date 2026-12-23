@@ -64,15 +64,19 @@ public final class VibeCorePlugin extends JavaPlugin {
 
     @Override
     public void onEnable() {
+        // pack content changes the pack hash, so examples of it are only written on a first install
+        boolean firstInstall = !new File(getDataFolder(), "config.yml").exists();
         saveDefaultConfig();
         for (String resource : List.of("variables.yml", "menus/example.yml", "menus/paged.yml",
                 "shops/example.yml", "shops/hub.yml", "huds/example.yml", "popups/example.yml",
                 "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml",
                 "holograms/media.yml", "screens/example.yml",
-                "screens/admin.yml", "assets/pack.yml", "badges/vip.yml", "badges/mvp.yml", "badges/staff.yml")) {
-            if (!new File(getDataFolder(), resource).exists()) {
-                saveResource(resource, false);
-            }
+                "screens/admin.yml")) {
+            saveIfMissing(resource);
+        }
+        if (firstInstall) {
+            List.of("assets/pack.yml", "badges/vip.yml", "badges/mvp.yml", "badges/staff.yml")
+                    .forEach(this::saveIfMissing);
         }
         loader = new CoreStateLoader(getDataFolder().toPath(), this::getResource);
 
@@ -122,6 +126,12 @@ public final class VibeCorePlugin extends JavaPlugin {
         VibeCoreCommand executor = new VibeCoreCommand(this, messages);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
+    }
+
+    private void saveIfMissing(String resource) {
+        if (!new File(getDataFolder(), resource).exists()) {
+            saveResource(resource, false);
+        }
     }
 
     @Override

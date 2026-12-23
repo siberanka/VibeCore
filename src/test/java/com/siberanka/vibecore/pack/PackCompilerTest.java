@@ -90,8 +90,8 @@ class PackCompilerTest {
 
         assertArrayEquals(first.zip(), second.zip(), "same input must give the same bytes");
         assertEquals(first.sha1(), second.sha1());
-        assertEquals(List.of("assets/minecraft/font/default.json", "assets/vibecore/font/glyphs.json",
-                "assets/vibecore/items/invisible.json", "assets/vibecore/items/ruby.json",
+        // no default font and nothing of the screen features: an existing pack is built as before
+        assertEquals(List.of("assets/vibecore/font/glyphs.json", "assets/vibecore/items/ruby.json",
                 "assets/vibecore/models/item/ruby.json", "assets/vibecore/textures/font/coin.png",
                 "assets/vibecore/textures/item/ruby.png", "pack.mcmeta", "vibecore-mapping.txt"),
                 entries(first.zip()));
@@ -183,6 +183,17 @@ class PackCompilerTest {
         index.packMissing(viewer, true);
         assertTrue(index.background("own", viewer).isEmpty(), "no picture without the pack");
         assertTrue(index.background("nothing", java.util.UUID.randomUUID()).isEmpty());
+    }
+
+    @Test
+    void theDefaultFontIsOptIn() throws IOException {
+        image("coin.png", png(8, 8));
+        packYml("schema-version: 1\nglyphs:\n  coin: {image: coin.png}\n");
+        assertFalse(PackSource.load(dataFolder).orThrow().defaultFont());
+
+        packYml("schema-version: 1\ndefault-font: true\nglyphs:\n  coin: {image: coin.png}\n");
+        byte[] zip = PackCompiler.compile(PackSource.load(dataFolder).orThrow(), registry()).orThrow().zip();
+        assertEquals(entry(zip, "assets/vibecore/font/glyphs.json"), entry(zip, "assets/minecraft/font/default.json"));
     }
 
     @Test

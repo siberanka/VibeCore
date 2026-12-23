@@ -4,12 +4,12 @@
 
 ### Added
 
-- Menu, shop and hub screens take `background: <id>` from `assets/pack.yml`, either a picture drawn by VibeCore (dark or light chest panels, four bundled) or your own PNG; titles stay in place through negative advances, also shown to `<space:pixels>` in any text.
+- Menu, shop and hub screens take `background: <id>` from `assets/pack.yml`, either a picture drawn by VibeCore (dark or light chest panels, four declared on a first install) or your own PNG; titles stay in place through negative advances, also shown to `<space:pixels>` in any text.
 - `model:` accepts a bare pack item id on menu items, shop entries and shop categories and is checked against the pack; the built-in `invisible` model and `hide-tooltip` make click areas over a background.
-- Badges can be drawn from a `style` section (colour presets, gradients, border, shadow, highlight, icon, Turkish letters) instead of naming an image; `vip`, `mvp` and `staff` are bundled and enlarged previews are written to `packs/badges/`.
+- Badges can be drawn from a `style` section (colour presets, gradients, border, shadow, highlight, icon, Turkish letters) instead of naming an image; `vip`, `mvp` and `staff` are written on a first install and enlarged previews are written to `packs/badges/`.
 - HUDs take a `sidebar` with up to 15 lines, optionally conditional, on a per-player scoreboard that is restored when the HUD hides or changes.
 - Built-in data `balance`, `group`, `prefix` and `suffix`, plus `<prefix>` and `<suffix>` tags, read through Vault from the economy and permission or chat plugins; empty or unavailable without them.
-- The pack also appends its characters to the default font (`default-font`, on by default), so glyphs written by other plugins render.
+- Opt-in `default-font: true` in `assets/pack.yml` appends the pack characters to the default font, so badges show in other plugins' text; it is off by default and a pack without backgrounds builds as before.
 - Cursor screens support permission-gated tabs and private chat text input bound to player or session variables.
 - Hologram slides support item and block lines. Media follows the design animation and the per-viewer display lifecycle.
 - Shops support currencies backed by the server economy, persistent player variables or inventory items. Prices and sell-all payouts use the configured currency formats.
