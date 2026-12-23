@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
 class ChatInputTest {
@@ -16,6 +17,26 @@ class ChatInputTest {
         assertFalse(ChatInput.validate("<bold>X</bold>", 4, pattern).isAccepted());
         assertTrue(ChatInput.cancelled("CANCEL"));
         assertTrue(ChatInput.cancelled("iptal"));
+    }
+
+    @Test
+    void holdsChatForAShortWhileAfterAnAnswerOnly() {
+        long[] now = {Long.MAX_VALUE - 1_000_000_000L};
+        var window = new ChatInput.GraceWindow(() -> now[0]);
+        UUID player = UUID.randomUUID();
+        assertFalse(window.holds(player));
+        window.open(player, 1500);
+        assertTrue(window.holds(player));
+        assertFalse(window.holds(UUID.randomUUID()));
+        now[0] += 1_499_000_000L;
+        assertTrue(window.holds(player));
+        now[0] += 1_000_000L;
+        assertFalse(window.holds(player));
+        window.open(player, 0);
+        assertFalse(window.holds(player));
+        window.open(player, 1500);
+        window.forget(player);
+        assertFalse(window.holds(player));
     }
 
     @Test

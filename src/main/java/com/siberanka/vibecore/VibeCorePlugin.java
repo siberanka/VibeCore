@@ -105,7 +105,7 @@ public final class VibeCorePlugin extends JavaPlugin {
         GlyphIndex glyphs = new GlyphIndex();
         panel = new AdminPanel(this, messages, loader);
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel);
-        var chatInput = new ChatInput(tasks, messages);
+        var chatInput = new ChatInput(tasks, messages, () -> state.get().settings().inputGraceMillis());
         getServer().getPluginManager().registerEvents(chatInput, this);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
                 () -> state.get().settings().shop().currencies());

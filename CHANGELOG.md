@@ -67,6 +67,7 @@
 
 ### Security
 
+- Chat typed shortly after a menu or screen text answer is no longer broadcast: it is held for `chat-input.grace-millis` (default 1500) and the player is told the answer was already received.
 - YAML files are refused when their aliases multiply into a huge document or refer to themselves, and when they hold serialised objects.
 - Imported resource packs are bounded in every entry, and in the size and nesting of their JSON files.
 - The built-in pack host closes requests that do not arrive in time and connections that find no free slot, and counts one IPv6 /64 as one client.

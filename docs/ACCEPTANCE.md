@@ -19,9 +19,10 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 | Shop limits and stock | 14 | Permission-hidden entries compacted, per-player daily limit with whole-purchase refusal, shared stock never oversold, remaining amount in lore, transaction log and its permission, `page:N` for shops and menus, limits and stock kept across a restart |
 | Hologram animation and wand | 12 | Client-interpolated updates at a bounded rate, wand placement, protected blocks, sneak-scroll move, undo, permission re-check, no stray entities |
 | Admin panel | 13 | Chat fallback, module and setting changes from console and panel with comments and line endings kept, whitelist and not-implemented refusals, locale switch, cursor panel toggle, permission refusals |
-| Tabs, text input, item and block holograms, custom currency | 29 | Tab hover, click, wheel and action switching, hidden widgets inert, private chat answers including a quick second message, pattern refusal, cancel word, prompt ended on screen close, per-viewer item and block displays with spin and cleanup, buy, sell and sell-all in a variable-backed currency, shop log |
-| Pack art, badges, sidebar and permission data | 29 | Backgrounds and opt-in default-font entries in the built pack, drawn badge glyphs and previews, pack-font menu and shop titles, page change reopening with clicks still handled, item models and hidden tooltips, sidebar lines and conditions with nothing resent, main scoreboard and teams restored on hide, module disable and quit, Vault balance and LuckPerms group and prefix |
+| Tabs, text input, item and block holograms, custom currency | 30 | Tab hover, click, wheel and action switching, hidden widgets inert, private chat answers including a quick and a slightly later second message, pattern refusal, cancel word, prompt ended on screen close, per-viewer item and block displays with spin and cleanup, buy, sell and sell-all in a variable-backed currency, shop log |
+| Pack art, badges, sidebar and permission data | 29 (28 without LuckPerms) | Backgrounds and opt-in default-font entries in the built pack, drawn badge glyphs and previews, pack-font menu and shop titles, page change reopening with clicks still handled, item models and hidden tooltips, sidebar lines and conditions with nothing resent, main scoreboard and teams restored on hide, module disable and quit, Vault balance and LuckPerms group and prefix |
 | Badge layers, pack merging, history and new effects | 18 | Layered badge with a fixed character in the built pack, imported font providers, licence and hash records, conflict rejection and keep-first, slot highlight sprites, undo, redo and their permission including unbuilt edits, a reload during a build, the proxy message and the https link with a plain http address refused |
+| Limits on untrusted input and permission gates | 14 (10 without LuckPerms) | Stalled requests cut off by the pack host, a configuration that expands without bound refused, the legacy colour sign in a menu, an oversized imported pack refused, HUDs and shops behind a permission not reachable without it |
 
 ### Real client
 
@@ -45,7 +46,7 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 | Sidebar | 4 | Title and lines in order with placeholders, a conditional line appearing and disappearing, the previous sidebar restored on hide |
 | Setup | 3 | Client and server connection and starting state |
 
-A text prompt keeps private every message that arrives before its answer is processed (within the same server tick); what is typed after that is ordinary chat.
+A text prompt keeps private the answer and, for `chat-input.grace-millis` after it (1.5 s by default), any further chat from that player, who is told the answer was already received; chat typed later is ordinary chat, so a correction sent after the window is public. The window is covered by unit tests and the protocol-level client; the real-client run predates it.
 
 ## Not yet checked
 

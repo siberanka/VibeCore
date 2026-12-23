@@ -14,9 +14,11 @@ public record CoreSettings(
         WorkerSettings workers,
         Set<String> allowedCommands,
         PackDelivery packDelivery,
-        ShopSettings shop) {
+        ShopSettings shop,
+        int inputGraceMillis) {
 
     public static final int CURRENT_VERSION = 1;
+    public static final int DEFAULT_INPUT_GRACE_MILLIS = 1500;
 
     public CoreSettings {
         Objects.requireNonNull(defaultLocale, "defaultLocale");

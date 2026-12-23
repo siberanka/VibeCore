@@ -14,6 +14,18 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 
 class SettingsParserTest {
+    @Test
+    void readsTheChatInputWindowAndItsBounds() {
+        var document = new java.util.HashMap<String, Object>(valid());
+        assertEquals(1500, SettingsParser.parse(document).orThrow().inputGraceMillis());
+        document.put("chat-input", java.util.Map.of("grace-millis", 0));
+        assertEquals(0, SettingsParser.parse(document).orThrow().inputGraceMillis());
+        document.put("chat-input", java.util.Map.of("grace-millis", 60_000));
+        assertFalse(SettingsParser.parse(document).isAccepted());
+        document.put("chat-input", java.util.Map.of("window", 5));
+        assertFalse(SettingsParser.parse(document).isAccepted());
+    }
+
 
     private static Map<String, Object> valid() {
         Map<String, Object> document = new LinkedHashMap<>();

@@ -22,7 +22,8 @@ import java.util.stream.Collectors;
  */
 public final class SettingsParser {
 
-    private static final Set<String> ROOT_KEYS = Set.of("config-version", "locale", "modules", "workers", "actions", "pack", "shop");
+    private static final Set<String> ROOT_KEYS = Set.of("config-version", "locale", "modules", "workers", "actions", "pack", "shop",
+            "chat-input");
     private static final Set<String> WORKER_KEYS = Set.of("threads", "queue-capacity");
 
     private SettingsParser() {
@@ -137,11 +138,15 @@ public static Result<CoreSettings> parse(Map<String, ?> document) {
             }
         }
 
+        MapReader chatInput = root.section("chat-input");
+        chatInput.rejectUnknownKeys(Set.of("grace-millis"));
+        int graceMillis = chatInput.integer("grace-millis", CoreSettings.DEFAULT_INPUT_GRACE_MILLIS, 0, 10_000);
+
         if (root.hasProblems()) {
             return Result.rejected(root.problems());
         }
         return Result.accepted(new CoreSettings(version, locale, enabled,
                 new CoreSettings.WorkerSettings(threads, queue), allowedCommands, delivery,
-                new CoreSettings.ShopSettings(zone, currencies)));
+                new CoreSettings.ShopSettings(zone, currencies), graceMillis));
     }
 }

@@ -33,6 +33,13 @@ workers:
   # 1 to 4096 pending jobs; further jobs are refused, not queued.
   queue-capacity: 64
 
+# Private chat answers to menu and screen prompts. For this long after an
+# answer, further chat from that player is still held back and they are told the
+# answer was already received, so a correction or a second send does not go
+# public. 0 to 10000 milliseconds; 0 turns it off. Commands are not affected.
+chat-input:
+  grace-millis: 1500
+
 # Menu command actions. A menu may only run commands whose name is listed
 # here, for example [give, eco]. Commands that change operator status or
 # stop or reload the server are always refused.

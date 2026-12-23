@@ -7,8 +7,11 @@ import io.papermc.paper.event.player.AsyncChatEvent;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.function.Consumer;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.function.Consumer;
+import java.util.function.IntSupplier;
+import java.util.function.LongSupplier;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -28,6 +31,8 @@ public final class ChatInput implements Listener {
     private final Map<UUID, Pending> pending = new ConcurrentHashMap<>();
     private final TaskTracker tasks;
     private final Messages messages;
+    private final IntSupplier graceMillis;
+    private final GraceWindow answered;
 
     private static final class Pending {
         private final Object owner;
@@ -43,9 +48,47 @@ public final class ChatInput implements Listener {
         }
     }
 
-    public ChatInput(TaskTracker tasks, Messages messages) {
+    /**
+     * The short time after an answer in which further chat from the same player
+     * is still taken as part of that answer. Entries are only ever added for
+     * online players and are dropped when they expire or the player leaves.
+     */
+    static final class GraceWindow {
+        private final Map<UUID, Long> ends = new ConcurrentHashMap<>();
+        private final LongSupplier nanos;
+
+        GraceWindow(LongSupplier nanos) {
+            this.nanos = nanos;
+        }
+
+        void open(UUID viewer, int millis) {
+            if (millis > 0) {
+                ends.put(viewer, nanos.getAsLong() + TimeUnit.MILLISECONDS.toNanos(millis));
+            }
+        }
+
+        boolean holds(UUID viewer) {
+            Long end = ends.get(viewer);
+            if (end == null) {
+                return false;
+            }
+            if (nanos.getAsLong() - end < 0) {
+                return true;
+            }
+            ends.remove(viewer, end);
+            return false;
+        }
+
+        void forget(UUID viewer) {
+            ends.remove(viewer);
+        }
+    }
+
+    public ChatInput(TaskTracker tasks, Messages messages, IntSupplier graceMillis) {
         this.tasks = tasks;
         this.messages = messages;
+        this.graceMillis = graceMillis;
+        this.answered = new GraceWindow(System::nanoTime);
     }
 
     public void request(Player viewer, Object owner, Component prompt, int seconds, Consumer<String> answer) {
@@ -81,6 +124,7 @@ public final class ChatInput implements Listener {
     @EventHandler(priority = EventPriority.MONITOR)
     public void onQuit(PlayerQuitEvent event) {
         cancelViewer(event.getPlayer().getUniqueId());
+        answered.forget(event.getPlayer().getUniqueId());
     }
 
     public void cancelViewer(UUID viewer) {
@@ -101,20 +145,25 @@ public final class ChatInput implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onChat(AsyncChatEvent event) {
         Player viewer = event.getPlayer();
-        Pending prompt = pending.get(viewer.getUniqueId());
-        if (prompt == null) {
+        UUID id = viewer.getUniqueId();
+        Pending prompt = pending.get(id);
+        if (prompt == null && !answered.holds(id)) {
             return;
         }
-        // every message sent while the prompt is open stays private; only the first one answers it
+        // every message sent while the prompt is open, or just after its answer, stays private;
+        // only the first one answers it
         event.setCancelled(true);
         event.viewers().clear();
-        if (!prompt.captured.compareAndSet(false, true)) {
+        if (prompt == null || !prompt.captured.compareAndSet(false, true)) {
+            messages.send(viewer, "menu.input-received");
             return;
         }
+        // opened here, on the chat thread, so no message can slip out before the answer is handled
+        answered.open(id, graceMillis.getAsInt());
         String text = PlainTextComponentSerializer.plainText().serialize(event.message());
         tasks.runOnMain(() -> {
             tasks.cancel(prompt.timeout);
-            if (pending.remove(viewer.getUniqueId(), prompt) && viewer.isOnline()) {
+            if (pending.remove(id, prompt) && viewer.isOnline()) {
                 prompt.answer.accept(text);
             }
         });
