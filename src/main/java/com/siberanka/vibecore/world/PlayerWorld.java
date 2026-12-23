@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.world;
 
 import com.siberanka.vibecore.core.text.Messages;
+import com.siberanka.vibecore.integration.chat.ChatProfiles;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.integration.economy.Economies;
 import com.siberanka.vibecore.integration.economy.EconomyProvider;
@@ -123,8 +124,16 @@ public final class PlayerWorld implements Facts, SideEffects {
             case "time" -> VariableValue.number(player.getWorld().getTime());
             case "flying" -> VariableValue.bool(player.isFlying());
             case "sneaking" -> VariableValue.bool(player.isSneaking());
+            case "balance" -> economy().map(provider -> VariableValue.number(provider.balance(player).doubleValue()))
+                    .orElse(null);
+            case "group" -> VariableValue.text(ChatProfiles.plain(ChatProfiles.of(player).group()));
+            case "prefix" -> VariableValue.text(ChatProfiles.plain(ChatProfiles.of(player).prefix()));
+            case "suffix" -> VariableValue.text(ChatProfiles.plain(ChatProfiles.of(player).suffix()));
             default -> null;
         };
+        if (value == null && name.equals("balance")) {
+            return Result.rejected("data", "economy-missing", "no economy is available for data 'balance'");
+        }
         return value == null ? Facts.super.data(name) : Result.accepted(value);
     }
 

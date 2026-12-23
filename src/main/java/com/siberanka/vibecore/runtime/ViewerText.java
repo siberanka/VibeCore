@@ -3,6 +3,7 @@ package com.siberanka.vibecore.runtime;
 import com.siberanka.vibecore.admin.PanelTags;
 import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.integration.chat.ChatProfiles;
 import com.siberanka.vibecore.integration.placeholder.PlaceholderApi;
 import com.siberanka.vibecore.pack.GlyphIndex;
 import com.siberanka.vibecore.project.Identifier;
@@ -22,11 +23,14 @@ import org.bukkit.entity.Player;
 /**
  * Renders owner-written MiniMessage text for one viewer. Besides formatting
  * it resolves {@code <player>}, {@code <var:key>}, {@code <data:name>},
- * {@code <papi:identifier>}, {@code <glyph:id>} and {@code <space:pixels>}. Every inserted value is
+ * {@code <papi:identifier>}, {@code <glyph:id>}, {@code <space:pixels>} and the chat plugin's
+ * {@code <prefix>} and {@code <suffix>}. Every inserted value is
  * plain text, so values can never add click, hover or other tags.
  */
 public final class ViewerText {
 
+    private static final LegacyComponentSerializer CHAT_TEXT = LegacyComponentSerializer.builder()
+            .character('&').hexColors().useUnusualXRepeatedCharacterHexFormat().build();
     private final MiniMessage miniMessage = MiniMessage.miniMessage();
     private final VariableService variables;
     private final GlyphIndex glyphs;
@@ -46,6 +50,11 @@ public final class ViewerText {
             text.append(text.isEmpty() ? "" : ":").append(arguments.pop().value());
         }
         return text.toString();
+    }
+
+    /** Colour codes as chat plugins write them; legacy text cannot carry click or hover actions. */
+    static Component legacy(String text) {
+        return CHAT_TEXT.deserialize(text.replace('\u00a7', '&'));
     }
 
     /**
@@ -80,7 +89,11 @@ public final class ViewerText {
             return Tag.selfClosingInserting(pixels.matches("-?[0-9]{1,4}")
                     ? glyphs.space(Integer.parseInt(pixels)) : Component.empty());
         });
-        return miniMessage.deserialize(template, variable, data, papi, glyph, space,
+        TagResolver prefix = TagResolver.resolver("prefix", (arguments, ignored) -> Tag.selfClosingInserting(
+                legacy(ChatProfiles.of(viewer).prefix())));
+        TagResolver suffix = TagResolver.resolver("suffix", (arguments, ignored) -> Tag.selfClosingInserting(
+                legacy(ChatProfiles.of(viewer).suffix())));
+        return miniMessage.deserialize(template, variable, data, papi, glyph, space, prefix, suffix,
                 Placeholder.unparsed("player", viewer.getName()),
                 PanelTags.render(panel, viewer), extra);
     }

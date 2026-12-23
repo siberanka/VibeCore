@@ -12,7 +12,8 @@ import java.util.Map;
 @FunctionalInterface
 public interface Facts {
 
-    /** Built-in data names and their types. Units: health in half hearts, air in ticks, coordinates in blocks. */
+    /** Built-in data names and their types. Units: health in half hearts, air in ticks, coordinates in blocks;
+     * balance is the server economy's, group, prefix and suffix come from the permission plugin (empty without one). */
     Map<String, VariableType> DATA = Map.ofEntries(
             Map.entry("name", VariableType.TEXT),
             Map.entry("uuid", VariableType.TEXT),
@@ -34,7 +35,11 @@ public interface Facts {
             Map.entry("online", VariableType.NUMBER),
             Map.entry("time", VariableType.NUMBER),
             Map.entry("flying", VariableType.BOOLEAN),
-            Map.entry("sneaking", VariableType.BOOLEAN));
+            Map.entry("sneaking", VariableType.BOOLEAN),
+            Map.entry("balance", VariableType.NUMBER),
+            Map.entry("group", VariableType.TEXT),
+            Map.entry("prefix", VariableType.TEXT),
+            Map.entry("suffix", VariableType.TEXT));
 
     /** Rejects every fact and value; used where no outside world is available. */
     Facts NONE = fact -> Result.rejected("condition", "unsupported-fact", "'" + fact.type() + "' is not available here");
