@@ -45,6 +45,7 @@ final class CursorSession {
     private static final double LAYER_DEPTH = 0.002;
     private static final Color TRANSPARENT = Color.fromARGB(0);
     private static final Color MODAL_BACKGROUND = Color.fromARGB(0xFF182431);
+    private static final double TOOLTIP_SCALE = 0.6;
     private static final Color TOOLTIP_BACKGROUND = Color.fromARGB(250, 8, 12, 20);
     static final int BAR_CELLS = 12;
     private final ModuleContext context;
@@ -487,7 +488,7 @@ final class CursorSession {
             return;
         }
         var fit = TextFit.fit(PlainTextComponentSerializer.plainText().serialize(label.text), bold(label.text),
-                screen.width() * 0.96, screen.height() * 0.4, TextFit.LIST_MIN_SCALE);
+                screen.width() * 0.96, screen.height() * 0.4, TOOLTIP_SCALE);
         Component shown = fit.shortened() || fit.breakSpace() > 0
                 ? Component.text(fit.text()).color(color(label.text)) : label.text;
         double halfWidth = TextFit.widest(fit.lines(), bold(label.text)) * TextFit.PIXEL * fit.scale()

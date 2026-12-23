@@ -1,9 +1,11 @@
 package com.siberanka.vibecore.cursor;
 
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 class TextFitTest {
@@ -106,7 +108,8 @@ class TextFitTest {
         assertTrue(shrunk.scale() < TextFit.LIST_MIN_SCALE);
         assertEquals(TextFit.LIST_MIN_SCALE, floored.scale(), 1e-6);
         assertTrue(floored.shortened());
-        assertTrue(floored.text().endsWith("..."), floored.text());
+        assertTrue(floored.text().endsWith("/diamonds"), floored.text());
+        assertTrue(floored.text().startsWith("vibecore:"), floored.text());
         assertTrue(TextFit.width(floored.text(), false) * TextFit.PIXEL * floored.scale() <= 1.58);
     }
 
@@ -123,13 +126,39 @@ class TextFitTest {
                 TextFit.LIST_MIN_SCALE);
         assertEquals(2, fit.lines().size());
         assertEquals("Menu", fit.lines().getFirst());
-        assertTrue(fit.lines().get(1).endsWith("..."), fit.text());
+        assertTrue(fit.lines().get(1).endsWith("/diamonds"), fit.text());
     }
 
     @Test
     void theFloorYieldsToALowCell() {
-        var fit = TextFit.fit("Menu", false, 2, 0.12, TextFit.MAX_SCALE, TextFit.LIST_MIN_SCALE);
+        var fit = TextFit.fit("Menu", false, 2, 0.1, TextFit.MAX_SCALE, TextFit.LIST_MIN_SCALE);
         assertEquals("Menu", fit.text());
         assertTrue(fit.scale() < TextFit.LIST_MIN_SCALE);
+    }
+
+    @Test
+    void idsThatShareAStartStayDifferentAfterShortening() {
+        var first = TextFit.fit("vibecore:shops/example", false, 0.9, 0.2, TextFit.MAX_SCALE, 0.5);
+        var second = TextFit.fit("vibecore:shops/example/diamond", false, 0.9, 0.2, TextFit.MAX_SCALE, 0.5);
+        assertTrue(first.text().contains("..."), first.text());
+        assertTrue(second.text().endsWith("/diamond"), second.text());
+        assertNotEquals(first.text(), second.text());
+        for (var fit : List.of(first, second)) {
+            assertTrue(TextFit.width(fit.text(), false) * TextFit.PIXEL * fit.scale() <= 0.9, fit.text());
+        }
+    }
+
+    @Test
+    void anIdWithoutRoomForItsLastSegmentKeepsBothEnds() {
+        String text = TextFit.fit("vibecore:averyveryveryveryverylongname", false, 0.6, 0.2, TextFit.MAX_SCALE, 0.5).text();
+        assertTrue(text.startsWith("vi"), text);
+        assertTrue(text.endsWith("ame"), text);
+        assertTrue(TextFit.width(text, false) * TextFit.PIXEL * 0.5 <= 0.6, text);
+    }
+
+    @Test
+    void sentencesStillLoseTheirEnd() {
+        var fit = TextFit.fit("Level: ninety-nine-thousand-and-more", false, 0.5, 0.14, TextFit.MAX_SCALE, 0.5);
+        assertTrue(fit.text().endsWith("..."), fit.text());
     }
 }

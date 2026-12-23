@@ -2,6 +2,7 @@ package com.siberanka.vibecore.cursor;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Pattern;
 
 /**
  * Pure text metrics and fitting for text displays, measured against the 1.21.4 client.
@@ -30,7 +31,7 @@ public final class TextFit {
     /** Smallest scale at which text is still comfortably readable. */
     public static final double MIN_SCALE = 0.4;
     /** Default floor of scroll list rows: longer rows are shortened and shown in full on hover. */
-    public static final double LIST_MIN_SCALE = 0.6;
+    public static final double LIST_MIN_SCALE = 0.5;
     public static final double MAX_SCALE = 1.0;
     /** Safety margin on estimated widths, in font pixels per line. */
     private static final int SLACK = 2;
@@ -176,7 +177,14 @@ public final class TextFit {
         return new Result(List.copyOf(lines), (float) scale, lineWidth, shortened, shortened ? -1 : breakSpace);
     }
 
+    /** Namespaced ids and paths, which differ at their end more often than at their start. */
+    private static final Pattern ID_LIKE = Pattern.compile("\\S*[:/]\\S+");
+
+    /** Shortens an id from the middle, keeping its last segment; other text loses its end. */
     private static String truncate(String line, boolean bold, int limit) {
+        if (ID_LIKE.matcher(line).matches()) {
+            return truncateMiddle(line, bold, limit);
+        }
         int budget = limit - width(ELLIPSIS, bold);
         StringBuilder out = new StringBuilder();
         int used = SLACK;
@@ -189,6 +197,31 @@ public final class TextFit {
             used += next;
         }
         return out.toString().stripTrailing() + ELLIPSIS;
+    }
+
+    private static String truncateMiddle(String line, boolean bold, int limit) {
+        int budget = limit - width(ELLIPSIS, bold) - SLACK;
+        int[] points = line.codePoints().toArray();
+        int segment = Math.max(line.lastIndexOf('/'), line.lastIndexOf(':'));
+        int start = line.codePointCount(0, Math.max(0, segment));
+        int wanted = 0;
+        for (int i = start; i < points.length; i++) {
+            wanted += advance(points[i], bold);
+        }
+        // the last segment with its separator; if that leaves hardly any start, share the room instead
+        int room = segment >= 0 && wanted <= budget * 4 / 5 ? wanted : budget * 3 / 5;
+        int tail = points.length;
+        int tailWidth = 0;
+        while (tail > 0 && tailWidth + advance(points[tail - 1], bold) <= room) {
+            tailWidth += advance(points[--tail], bold);
+        }
+        int head = 0;
+        int headWidth = 0;
+        while (head < tail && headWidth + advance(points[head], bold) <= budget - tailWidth) {
+            headWidth += advance(points[head], bold);
+            head++;
+        }
+        return new String(points, 0, head) + ELLIPSIS + new String(points, tail, points.length - tail);
     }
 
     /** Scale and offsets that make a background quad cover exactly a rectangle centred on the entity. */

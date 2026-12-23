@@ -32,7 +32,7 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 | --- | --- | --- |
 | Cursor screens and widgets | 18 | Hover and click on the rendered screen, counter updates, list wheel scrolling with the held slot kept, slider click and wheel, modal open and outside dismiss, close and entity cleanup |
 | Admin panel | 3 | Opening the panel and toggling a module from it |
-| Cursor layout | 106 | Admin panel in English and Turkish, the example screen and a screen with tabs and text inputs, at GUI scales 2 and 4: texts inside the panel, no overlaps or unintended wrapping, at least 11 px line height, backdrop matching the panel, one text size across list rows, module cells and tabs, list rows at a scale of 0.6 or more |
+| Cursor layout | 106 | Admin panel in English and Turkish, the example screen and a screen with tabs and text inputs, at GUI scales 2 and 4: texts inside the panel, no overlaps or unintended wrapping, at least 11 px line height, backdrop matching the panel, one text size across list rows, module cells and tabs, list rows at a scale of 0.5 or more |
 | List tooltips | 20 | Long rows shortened with an ellipsis, the full text shown in a tooltip inside the panel while hovered and removed afterwards, in English and Turkish at GUI scales 2 and 4 |
 | GUI scale and FOV matrix | 16 | Aim, hover and click on the example screen at GUI scales 2 and 4 with fields of view 70 and 110 |
 | Tabs and text input | 18 | Tab click and wheel switching with the held slot kept, hidden widgets not hit-testable, chat prompt, typed value rendered and stored, the answer cancelled on the server and never shown in chat, ordinary chat public afterwards |
