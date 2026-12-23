@@ -26,14 +26,14 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 
 ### Real client
 
-Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 230 checks:
+Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 265 checks:
 
 | Area | Checks | What is covered |
 | --- | --- | --- |
 | Cursor screens and widgets | 18 | Hover and click on the rendered screen, counter updates, list wheel scrolling with the held slot kept, slider click and wheel, modal open and outside dismiss, close and entity cleanup |
 | Admin panel | 3 | Opening the panel and toggling a module from it |
 | Cursor layout | 106 | Admin panel in English and Turkish, the example screen and a screen with tabs and text inputs, at GUI scales 2 and 4: texts inside the panel, no overlaps or unintended wrapping, at least 11 px line height, backdrop matching the panel, one text size across list rows, module cells and tabs, list rows at a scale of 0.5 or more |
-| List tooltips | 20 | Long rows shortened with an ellipsis, the full text shown in a tooltip inside the panel while hovered and removed afterwards, in English and Turkish at GUI scales 2 and 4 |
+| List tooltips | 24 | Long rows shortened with an ellipsis (ids in the middle, so no two rows read the same), the full text shown in a tooltip inside the panel while hovered and removed afterwards, in English and Turkish at GUI scales 2 and 4 |
 | GUI scale and FOV matrix | 16 | Aim, hover and click on the example screen at GUI scales 2 and 4 with fields of view 70 and 110 |
 | Tabs and text input | 18 | Tab click and wheel switching with the held slot kept, hidden widgets not hit-testable, chat prompt, typed value rendered and stored, the answer cancelled on the server and never shown in chat, ordinary chat public afterwards |
 | Item and block hologram lines | 12 | Item, block state and text rendered together, following the float animation with client interpolation, item spin, removal |
@@ -43,14 +43,18 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 | Resource pack | 4 | The client accepts, downloads and loads the built pack |
 | Menu backgrounds | 4 | A `panel6` background sits exactly on the slot grid at GUI scales 2 and 4 |
 | Drawn badges | 5 | With `default-font: true`, `%vibecore_badge_vip%` in chat is drawn pixel for pixel at GUI scales 2 and 4; the setting restored afterwards |
+| Slot highlight | 18 | A recoloured, a hidden and a replaced hover highlight sampled on an inventory at GUI scales 2 and 4, then the original pack restored |
+| Merged packs | 4 | A third-party font and texture merged into the pack and drawn in chat at GUI scales 2 and 4 |
+| Layered badges | 6 | Frame, half-transparent painting and translucent shadow: colours sampled from the built picture and from chat at GUI scales 2 and 4 |
+| Link effect | 3 | Clicking the chat link opens the client's confirm-link screen, which is only closed |
 | Sidebar | 4 | Title and lines in order with placeholders, a conditional line appearing and disappearing, the previous sidebar restored on hide |
 | Setup | 3 | Client and server connection and starting state |
 
-A text prompt keeps private the answer and, for `chat-input.grace-millis` after it (1.5 s by default), any further chat from that player, who is told the answer was already received; chat typed later is ordinary chat, so a correction sent after the window is public. The window is covered by unit tests and the protocol-level client; the real-client run predates it.
+A text prompt keeps private the answer and, for `chat-input.grace-millis` after it (1.5 s by default), any further chat from that player, who is told the answer was already received; chat typed later is ordinary chat, so a correction sent after the window is public. The window is covered by unit tests and the protocol-level client; the real client checks only that chat sent after the window is public.
 
 ## Not yet checked
 
-- In a real client: custom pack assets (own glyphs, item models, menu icons), light and three-row backgrounds, merged packs, the replaced slot highlight, badges in the tab list and name tags, keyframe loops, and cursor feel and animation smoothness as judged by a person.
+- In a real client: custom pack assets (own glyphs, item models, menu icons), light and three-row backgrounds, merged packs beyond one bitmap font, badges in the tab list and name tags, keyframe loops, and cursor feel and animation smoothness as judged by a person.
 - A transfer through a real BungeeCord or Velocity proxy (only the plugin message was checked).
 - Bedrock clients, high latency, multi-player load and performance on recorded hardware.
 - Paper builds other than 1.21.4.

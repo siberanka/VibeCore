@@ -30,10 +30,10 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; smoothness in a real client not yet checked |
 | Hologram item and block media, cursor tabs and text input, custom shop currencies (variable backing checked live; item backing unit tested) | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; rendering in a real client not yet checked |
 | Hologram images and animated media, Bedrock fallback | Planned |
-| Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; not yet checked in a client |
+| Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; a drawn badge in chat checked in a real client |
 | Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
-| Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; not yet checked in a client |
-| Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer is checked live; download and apply in a real client not yet checked |
+| Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; loading, backgrounds, slot highlight and a merged pack checked in a real client; own glyphs and item models not yet |
+| Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer, download and apply checked in a real client |
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
 | Bedrock pack | Planned |
 | Visual editor and deployment | Planned |

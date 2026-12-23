@@ -24,10 +24,10 @@ VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bi
 | Hologram animasyonu (hazır ayarlar ve anahtar kareler) ve yerleştirme asası | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi; gerçek istemcide akıcılık henüz denenmedi |
 | Hologram eşya ve blok satırları, imleç sekmeleri ve metin girişi, özel para birimleri (değişken destekli olan canlı denendi; eşya destekli olan birim testli) | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi; gerçek istemcide görünüm henüz denenmedi |
 | Hologram görselleri ve hareketli medya, Bedrock yedeği | Planlandı |
-| Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; henüz istemcide denenmedi |
+| Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; sohbette çizilmiş rozet gerçek istemcide denendi |
 | Rozet piksel stüdyosu, metin rasterleştirme, Bedrock rozet fontları | Planlandı |
-| Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; henüz istemcide denenmedi |
-| Paket dağıtımı: girişte veya komutla sunma, yanıt takibi, tut ya da at politikası | Uygulandı; paket teklifi canlı denendi; gerçek istemcide indirme ve uygulama henüz denenmedi |
+| Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; yükleme, arka planlar, yuva vurgusu ve birleştirilmiş paket gerçek istemcide denendi; özel glifler ve eşya modelleri henüz denenmedi |
+| Paket dağıtımı: girişte veya komutla sunma, yanıt takibi, tut ya da at politikası | Uygulandı; paket teklifi, indirme ve uygulama gerçek istemcide denendi |
 | Dahili paket barındırma: yalnız güncel paket, hash ile, hız sınırlı, varsayılan kapalı | Uygulandı, birim testleri var; HTTP davranışı Paper 1.21.4 üzerinde canlı denendi |
 | Bedrock paketi | Planlandı |
 | Görsel editör ve dağıtım | Planlandı |
