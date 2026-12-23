@@ -14,6 +14,7 @@ import com.siberanka.vibecore.variable.VariableValue;
 import com.siberanka.vibecore.world.PlayerWorld;
 import java.time.Duration;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -35,7 +36,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitTask;
 
 /**
- * Persistent HUDs on the action bar and boss bar, and queued popups.
+ * Persistent HUDs on the action bar, boss bar and sidebar, and queued popups.
  *
  * <p>Each player sees the first HUD whose condition holds, re-evaluated at
  * the HUD's refresh rate, unless an operator chose one manually. Text is only
@@ -60,6 +61,9 @@ public final class HudModule implements VibeModule, Listener {
         Component actionbar;
         long actionbarSentAt = Long.MIN_VALUE;
         BossBar bar;
+        SidebarView sidebar;
+        /** The HUD whose sidebar was created; a sidebar replaced by another plugin is not taken back. */
+        Identifier sidebarHud;
         long nextRefresh;
         final Deque<PopupDefinition> popups = new ArrayDeque<>();
         PopupDefinition popup;
@@ -273,6 +277,44 @@ public final class HudModule implements VibeModule, Listener {
         }
         viewer.actionbar = actionbar;
         updateBar(player, viewer, hud.map(HudDefinition::bossbar).orElse(null), world);
+        updateSidebar(player, viewer, hud.orElse(null), world);
+    }
+
+    private void updateSidebar(Player player, Viewer viewer, HudDefinition hud, PlayerWorld world) {
+        HudDefinition.Sidebar definition = hud == null ? null : hud.sidebar();
+        if (definition == null) {
+            removeSidebar(viewer);
+            return;
+        }
+        if (viewer.sidebar != null && !hud.id().equals(viewer.sidebarHud)) {
+            removeSidebar(viewer);
+        }
+        Component title = context.text().render(definition.title(), player, world, null);
+        if (viewer.sidebar == null) {
+            viewer.sidebar = new SidebarView(player, title);
+            viewer.sidebarHud = hud.id();
+        }
+        VariableContext variables = VariableContext.player(player.getUniqueId());
+        List<Component> lines = new ArrayList<>();
+        for (HudDefinition.Line line : definition.lines()) {
+            if (line.when() != null) {
+                Result<Boolean> shown = context.variables().engine().test(line.when(), variables,
+                        LogicEngine.Limits.DEFAULT, world);
+                if (!shown.isAccepted() || !shown.orThrow()) {
+                    continue;
+                }
+            }
+            lines.add(context.text().render(line.text(), player, world, null));
+        }
+        viewer.sidebar.update(title, lines);
+    }
+
+    private static void removeSidebar(Viewer viewer) {
+        if (viewer.sidebar != null) {
+            viewer.sidebar.close();
+            viewer.sidebar = null;
+            viewer.sidebarHud = null;
+        }
     }
 
     private void updateBar(Player player, Viewer viewer, HudDefinition.Bar definition, PlayerWorld world) {
@@ -322,6 +364,7 @@ public final class HudModule implements VibeModule, Listener {
     }
 
     private void clear(Player player, Viewer viewer) {
+        removeSidebar(viewer);
         if (viewer.bar != null) {
             player.hideBossBar(viewer.bar);
         }

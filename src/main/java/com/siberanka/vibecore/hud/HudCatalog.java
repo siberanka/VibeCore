@@ -40,6 +40,12 @@ import java.util.function.Predicate;
  *   overlay: progress                   # progress, notched_6, notched_10, notched_12, notched_20
  *   value: {var: quest/done}
  *   max: 10
+ * sidebar:
+ *   title: "&lt;gold&gt;My server"
+ *   lines:                                   # at most 15
+ *     - "&lt;gray&gt;Money: &lt;white&gt;&lt;data:balance&gt;"
+ *     - ""
+ *     - {text: "&lt;red&gt;Low health!", when: {compare: {left: {data: health}, op: "&lt;", right: 6}}}
  * </pre>
  */
 public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefinition> popups) {
@@ -79,6 +85,9 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
             if (hud != null) {
                 Set<String> traded = new HashSet<>();
                 LogicReferences.currencies(hud.when(), traded);
+                if (hud.sidebar() != null) {
+                    hud.sidebar().lines().forEach(line -> LogicReferences.currencies(line.when(), traded));
+                }
                 traded.stream().filter(id -> !id.equals(ShopCurrency.DEFAULT_ID) && !currencies.contains(id)).sorted()
                         .forEach(id -> problems.addAll(DefinitionFiles.label("huds", entry.getKey(), List.of(
                                 new Problem("when", "unknown-currency", id + " is not declared in config.yml")))));
@@ -116,7 +125,7 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
         }
         MapReader reader = MapReader.root(document);
         reader.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "priority", "when", "refresh-ticks",
-                "actionbar", "bossbar"));
+                "actionbar", "bossbar", "sidebar"));
         int priority = reader.integer("priority", 0, -1000, 1000);
         int refresh = reader.integer("refresh-ticks", 20, 5, 200);
         String actionbar = reader.text("actionbar", MAX_TEXT).orElse(null);
@@ -145,11 +154,57 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
             Operand max = operand("bossbar.max", fields.get("max"), 1, problems, variables);
             bar = new HudDefinition.Bar(text, color, overlay, value, max);
         }
+        HudDefinition.Sidebar sidebar = sidebar(document.get("sidebar"), problems, variables, materials);
         problems.addAll(reader.problems());
-        if (actionbar == null && bar == null) {
-            problems.add(new Problem("", "empty", "a HUD needs an actionbar, a bossbar or both"));
+        if (actionbar == null && bar == null && !document.containsKey("sidebar")) {
+            problems.add(new Problem("", "empty", "a HUD needs an actionbar, a bossbar or a sidebar"));
         }
-        return problems.isEmpty() ? new HudDefinition(id, priority, when, refresh, actionbar, bar) : null;
+        return problems.isEmpty() ? new HudDefinition(id, priority, when, refresh, actionbar, bar, sidebar) : null;
+    }
+
+    private static HudDefinition.Sidebar sidebar(Object raw, List<Problem> problems, Set<Identifier> variables,
+                                                 Set<String> materials) {
+        if (raw == null) {
+            return null;
+        }
+        if (!(raw instanceof Map<?, ?> map)) {
+            problems.add(new Problem("sidebar", "type", "expected a section with title and lines"));
+            return null;
+        }
+        map.keySet().stream().map(String::valueOf).filter(key -> !key.equals("title") && !key.equals("lines"))
+                .forEach(key -> problems.add(new Problem("sidebar." + key, "unknown-key", "unknown setting")));
+        String title = map.get("title") instanceof String text && text.length() <= MAX_TEXT ? text : null;
+        if (title == null) {
+            problems.add(new Problem("sidebar.title", "format", "expected a title of at most " + MAX_TEXT
+                    + " characters"));
+        }
+        if (!(map.get("lines") instanceof List<?> entries) || entries.isEmpty()
+                || entries.size() > HudDefinition.MAX_LINES) {
+            problems.add(new Problem("sidebar.lines", "size-limit", "expected 1 to " + HudDefinition.MAX_LINES
+                    + " lines"));
+            return null;
+        }
+        List<HudDefinition.Line> lines = new ArrayList<>();
+        for (int index = 0; index < entries.size(); index++) {
+            String path = "sidebar.lines[" + index + "]";
+            Object entry = entries.get(index);
+            Map<?, ?> fields = entry instanceof Map<?, ?> section ? section : null;
+            Object text = fields == null ? entry : fields.get("text");
+            if (!(text instanceof String value) || value.length() > MAX_TEXT || (fields != null
+                    && !Set.of("text", "when").containsAll(fields.keySet()))) {
+                problems.add(new Problem(path, "format", "expected text, or a section with text and when"));
+                continue;
+            }
+            Condition when = null;
+            if (fields != null && fields.get("when") != null) {
+                Result<Condition> parsed = LogicParser.condition(path + ".when", fields.get("when"));
+                problems.addAll(parsed.problems());
+                when = parsed.isAccepted() ? parsed.orThrow() : null;
+                LogicReferences.collect(when, variables, materials);
+            }
+            lines.add(new HudDefinition.Line(value, when));
+        }
+        return title == null ? null : new HudDefinition.Sidebar(title, lines);
     }
 
     private static Operand operand(String path, Object raw, double fallback, List<Problem> problems,

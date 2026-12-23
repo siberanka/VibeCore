@@ -90,4 +90,34 @@ class HudCatalogTest {
         assertTrue(codes.containsAll(List.of("empty", "format", "range", "unknown-variable", "unknown-material",
                 "missing")), codes.toString());
     }
+
+    @Test
+    void sidebarsAreValidatedLineByLine() throws IOException {
+        write("huds/side.yml", """
+                schema-version: 1
+                priority: 5
+                sidebar:
+                  title: "<gold>Server"
+                  lines:
+                    - "<player>"
+                    - ""
+                    - {text: "low", when: {compare: {left: {data: health}, op: "<", right: 6}}}
+                """);
+        HudDefinition.Sidebar sidebar = load().orThrow()
+                .hud(Identifier.parse("t", "side").orThrow()).orElseThrow().sidebar();
+        assertEquals(3, sidebar.lines().size());
+        assertTrue(sidebar.lines().get(2).when() != null);
+
+        write("huds/side.yml", """
+                schema-version: 1
+                sidebar:
+                  title: T
+                  footer: x
+                  lines: [{when: true}, 5]
+                """);
+        List<String> found = codes();
+        assertTrue(found.containsAll(List.of("unknown-key", "format")), found.toString());
+        write("huds/side.yml", "schema-version: 1\nsidebar: {title: T, lines: [" + "a, ".repeat(15) + "a]}\n");
+        assertTrue(codes().contains("size-limit"), codes().toString());
+    }
 }

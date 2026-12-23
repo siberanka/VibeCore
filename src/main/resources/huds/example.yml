@@ -10,3 +10,13 @@ bossbar:
   overlay: notched_10
   value: {var: example/clicks}
   max: 100
+
+# A sidebar (the list on the right) with up to 15 lines. Remove the leading
+# "# " to use it; the player's previous scoreboard returns when it is hidden.
+# sidebar:
+#   title: "<gold><bold>My Server"
+#   lines:
+#     - "<gray>Name: <white><player>"
+#     - "<gray>Online: <white><data:online>"
+#     - ""
+#     - {text: "<red>Low health!", when: {compare: {left: {data: health}, op: "<", right: 6}}}

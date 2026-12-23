@@ -202,7 +202,7 @@ Kaydırıcı aralığı sonludur ve en çok 1.000 adım içerir. Son aralık `st
 
 ### HUD ve popup'lar
 
-`modules.hud: true` ile açılır. HUD'lar `huds/`, popup'lar `popups/` klasöründeki YAML dosyalarıdır. Her oyuncu, en yüksek `priority` ve sonra ada göre `when` koşulu tutan ilk HUD'u görür; HUD actionbar metni, bossbar (metin, renk, görünüm ve `value`/`max` ilerlemesi) ya da ikisini birden içerir ve `refresh-ticks` aralığıyla yenilenir. `/vibecore hud show|hide|reset|who` oyuncu çıkana kadar seçimi değiştirir veya açıklar. `/vibecore popup <popup> <oyuncu|*>` 0,5–600 saniyelik başlık veya actionbar popup'ını oyuncu başına 8'lik sıraya ekler.
+`modules.hud: true` ile açılır. HUD'lar `huds/`, popup'lar `popups/` klasöründeki YAML dosyalarıdır. Her oyuncu, en yüksek `priority` ve sonra ada göre `when` koşulu tutan ilk HUD'u görür; HUD actionbar metni, bossbar (metin, renk, görünüm ve `value`/`max` ilerlemesi), sidebar (sağdaki liste) veya bunların herhangi bir karışımını içerir ve `refresh-ticks` aralığıyla yenilenir. `sidebar` bir `title` ve 1-15 `lines` alır; satır metin veya `{text, when}` olabilir (koşul tutmazken gizlenir), `""` boş satırdır ve skor sayıları gizlidir. Her oyuncu için ayrı bir scoreboard kullanılır; HUD gizlenince, değişince veya modül durunca önceki geri verilir, başka bir eklenti oyuncuya farklı bir scoreboard verirse ona dokunulmaz. Sidebar açıkken ana scoreboard'daki isim etiketi takımları o oyuncuya uygulanmaz. Can, açlık, zırh, deneyim ve hotbar sunucudan oyuncu bazında gizlenemez. `/vibecore hud show|hide|reset|who` oyuncu çıkana kadar seçimi değiştirir veya açıklar. `/vibecore popup <popup> <oyuncu|*>` 0,5–600 saniyelik başlık veya actionbar popup'ını oyuncu başına 8'lik sıraya ekler.
 
 ### Hologramlar
 

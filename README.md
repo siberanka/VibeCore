@@ -257,7 +257,17 @@ A `text-input` widget uses `var` to bind a player or session text variable. Set 
 Enable the module with `modules.hud: true`. HUDs are YAML files in `huds/` and popups in `popups/`; the bundled examples show both.
 
 - Each player sees the first HUD, by highest `priority` and then name, whose `when` condition holds. Conditions and text use the same variables, data, PlaceholderAPI and glyph tags as menus.
-- A HUD has an `actionbar` text, a `bossbar` (text, colour, overlay and progress as `value`/`max`) or both, refreshed every `refresh-ticks` (5 to 200). Text is only re-sent when it changed or the action bar is about to fade.
+- A HUD has an `actionbar` text, a `bossbar` (text, colour, overlay and progress as `value`/`max`), a `sidebar` or any mix of them, refreshed every `refresh-ticks` (5 to 200). Text is only re-sent when it changed or the action bar is about to fade.
+- A `sidebar` has a `title` and 1 to 15 `lines`; a line is text or `{text, when}` (left out while the condition fails), and `""` is a blank line. Score numbers are hidden. It uses a scoreboard of its own for each player and puts the previous one back when the HUD hides it, changes or the module stops. If another plugin gives the player a different scoreboard, that one is left alone. While the sidebar is shown, name-tag teams of the server's main scoreboard do not apply to that player, so do not combine it with a plugin that relies on them. Health, hunger, armour, experience and hotbar cannot be hidden per player by a server.
+
+```yaml
+sidebar:
+  title: "<gold><bold>My Server"
+  lines:
+    - "<gray>Online: <white><data:online>"
+    - ""
+    - {text: "<red>Low health!", when: {compare: {left: {data: health}, op: "<", right: 6}}}
+```
 - `/vibecore hud show <hud>`, `hide`, `reset` and `who` change or explain a player's HUD until they leave; acting on others needs `vibecore.hud.others`.
 - `/vibecore popup <popup> <player|*>` queues a title or action-bar popup for 0.5 to 600 seconds. Each player has a queue of 8; an action-bar popup takes the action bar while it is shown.
 
