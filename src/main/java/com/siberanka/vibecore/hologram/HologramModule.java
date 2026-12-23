@@ -1,6 +1,6 @@
 package com.siberanka.vibecore.hologram;
 
-import com.siberanka.vibecore.core.io.AtomicFiles;
+import com.siberanka.vibecore.core.io.LatestWriter;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.VibeModule;
 import com.siberanka.vibecore.core.validation.Problem;
@@ -64,6 +64,8 @@ public final class HologramModule implements VibeModule, Listener {
 
     private final ModuleContext context;
     private final Path placementsFile;
+    /** Saves run on several workers; the writer keeps an older one from landing last. */
+    private final LatestWriter writer;
     private final Map<String, Map<UUID, Shown>> shown = new HashMap<>();
     private final SequencedSet<Part> animatedParts = new LinkedHashSet<>();
     private volatile HologramCatalog catalog;
@@ -115,6 +117,7 @@ public final class HologramModule implements VibeModule, Listener {
     public HologramModule(ModuleContext context) {
         this.context = context;
         this.placementsFile = context.plugin().getDataFolder().toPath().resolve("data").resolve("holograms.txt");
+        this.writer = new LatestWriter(placementsFile);
     }
 
     @Override
@@ -171,10 +174,10 @@ public final class HologramModule implements VibeModule, Listener {
             HandlerList.unregisterAll(wand);
             wand = null;
         }
-        if (savePending) {
+        if (savePending || writer.behind()) {
             savePending = false;
             try {
-                AtomicFiles.writeString(placementsFile, placements.serialize());
+                writer.write(writer.stamp(), placements.serialize());
             } catch (IOException failure) {
                 context.plugin().getLogger().severe("Could not save holograms: " + failure.getMessage());
             }
@@ -330,13 +333,14 @@ public final class HologramModule implements VibeModule, Listener {
 
     private void save() {
         String text = placements.serialize();
+        long stamp = writer.stamp();
         var submitted = context.workers().trySubmit(() -> {
-            AtomicFiles.writeString(placementsFile, text);
+            writer.write(stamp, text);
             return null;
         });
         if (submitted.isEmpty()) {
             try {
-                AtomicFiles.writeString(placementsFile, text);
+                writer.write(stamp, text);
             } catch (IOException failure) {
                 context.plugin().getLogger().severe("Could not save holograms: " + failure.getMessage());
             }
