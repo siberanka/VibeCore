@@ -2,6 +2,7 @@ package com.siberanka.vibecore.pack;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -157,5 +158,93 @@ class PackHostTest {
             var settings = new CoreSettings.PackHost(true, "127.0.0.1", taken.getLocalPort(), "http://127.0.0.1", 10, 2, 30);
             assertThrows(IOException.class, () -> PackHost.start(settings, System::nanoTime));
         }
+    }
+
+    @Test
+    void halfSentRequestsDoNotHoldTheHostForLong() throws Exception {
+        host = PackHost.start(new CoreSettings.PackHost(true, "127.0.0.1", 0, "http://127.0.0.1", 100, 2, 2),
+                new AtomicLong()::get);
+        host.serve(HASH, CONTENT);
+        java.util.List<Socket> stalled = new java.util.ArrayList<>();
+        try {
+            for (int index = 0; index < 3; index++) {
+                Socket socket = new Socket(InetAddress.getLoopbackAddress(), host.address().getPort());
+                stalled.add(socket);
+                // an unfinished request line; a few bytes are enough to occupy a request thread
+                socket.getOutputStream().write('G');
+                socket.getOutputStream().flush();
+            }
+            Thread.sleep(500);
+            try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), host.address().getPort())) {
+                socket.setSoTimeout(15_000);
+                socket.getOutputStream().write(("HEAD /" + HASH + ".zip HTTP/1.1\r\nHost: x\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                byte[] answer = socket.getInputStream().readNBytes(12);
+                assertEquals("HTTP/1.1 200", new String(answer, StandardCharsets.US_ASCII));
+            }
+        } finally {
+            for (Socket socket : stalled) {
+                socket.close();
+            }
+        }
+    }
+
+    @Test
+    void connectionsBeyondTheQueueAreClosed() throws Exception {
+        host = PackHost.start(new CoreSettings.PackHost(true, "127.0.0.1", 0, "http://127.0.0.1", 100, 1, 30),
+                new AtomicLong()::get);
+        java.util.List<Socket> sockets = new java.util.ArrayList<>();
+        try {
+            for (int index = 0; index < 3; index++) {
+                Socket socket = new Socket(InetAddress.getLoopbackAddress(), host.address().getPort());
+                sockets.add(socket);
+                socket.getOutputStream().write('G');
+                Thread.sleep(200);
+            }
+            Socket last = sockets.getLast();
+            last.setSoTimeout(5_000);
+            int read;
+            try {
+                read = last.getInputStream().read();
+            } catch (java.net.SocketException reset) {
+                read = -1;
+            }
+            assertEquals(-1, read);
+            assertEquals(1, host.stats().busy());
+        } finally {
+            for (Socket socket : sockets) {
+                socket.close();
+            }
+        }
+    }
+
+    @Test
+    void aDownloadThatIsNotReadFreesItsThread() throws Exception {
+        host = PackHost.start(new CoreSettings.PackHost(true, "127.0.0.1", 0, "http://127.0.0.1", 100, 1, 2),
+                new AtomicLong()::get);
+        host.serve(HASH, new byte[64 * 1024 * 1024]);
+        try (Socket stalled = new Socket()) {
+            stalled.setReceiveBufferSize(4096);
+            stalled.connect(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(), host.address().getPort()));
+            stalled.getOutputStream().write(("GET /" + HASH + ".zip HTTP/1.1\r\nHost: x\r\n\r\n")
+                    .getBytes(StandardCharsets.US_ASCII));
+            Thread.sleep(500);
+            try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), host.address().getPort())) {
+                socket.setSoTimeout(15_000);
+                socket.getOutputStream().write(("HEAD /" + HASH + ".zip HTTP/1.1\r\nHost: x\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                assertEquals("HTTP/1.1 200",
+                        new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII));
+            }
+        }
+    }
+
+    @Test
+    void addressesOfOneIpv6NetworkShareOneLimit() throws Exception {
+        assertEquals(PackHost.clientKey(InetAddress.getByName("2001:db8:1:2::1")),
+                PackHost.clientKey(InetAddress.getByName("2001:db8:1:2:ffff::9")));
+        assertNotEquals(PackHost.clientKey(InetAddress.getByName("2001:db8:1:2::1")),
+                PackHost.clientKey(InetAddress.getByName("2001:db8:1:3::1")));
+        assertEquals("192.0.2.7", PackHost.clientKey(InetAddress.getByName("192.0.2.7")));
     }
 }

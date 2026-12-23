@@ -7,13 +7,14 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.util.HexFormat;
 import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.Executor;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -26,7 +27,8 @@ import java.util.function.LongSupplier;
  * It answers GET and HEAD for {@code /<sha1>.zip} of the pack currently
  * served and nothing else; the request path is only ever compared with that
  * string and never mapped to a file. Work runs on a small bounded pool, each
- * client address is throttled, and a watchdog closes slow transfers.
+ * client address is throttled, and a watchdog interrupts requests that do not
+ * arrive or transfers that do not finish in time, which closes the connection.
  */
 public final class PackHost {
 
@@ -46,6 +48,10 @@ public final class PackHost {
     private final long timeoutSeconds;
     private volatile Served current;
     private volatile boolean stopped;
+
+    /** How long a client may take to send its request. */
+    private static final long REQUEST_SECONDS = 10;
+    private final ThreadLocal<Deadline> deadline = new ThreadLocal<>();
 
     private final LongAdder requests = new LongAdder();
     private final LongAdder served = new LongAdder();
@@ -70,7 +76,8 @@ public final class PackHost {
                 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(settings.maxConcurrent()),
                 daemons("VibeCore-PackHost-"), new ThreadPoolExecutor.AbortPolicy());
         pool.allowCoreThreadTimeOut(true);
-        ScheduledExecutorService watchdog = Executors.newSingleThreadScheduledExecutor(daemons("VibeCore-PackHost-Watchdog-"));
+        ScheduledThreadPoolExecutor watchdog = new ScheduledThreadPoolExecutor(1, daemons("VibeCore-PackHost-Watchdog-"));
+        watchdog.setRemoveOnCancelPolicy(true);
         HttpServer server;
         try {
             server = HttpServer.create(new InetSocketAddress(InetAddress.getByName(settings.bind()), settings.port()), 64);
@@ -83,15 +90,79 @@ public final class PackHost {
                 settings.timeoutSeconds());
         Executor bounded = task -> {
             try {
-                pool.execute(task);
+                pool.execute(() -> host.timed(task));
             } catch (RejectedExecutionException full) {
                 host.busy.increment();
+                // the server closes the connection of a task it could not hand over
+                throw full;
             }
         };
         server.setExecutor(bounded);
         server.createContext("/", host::handle);
         server.start();
         return host;
+    }
+
+    /** Runs one connection's work with a deadline, from the first byte of the request to the last of the answer. */
+    private void timed(Runnable task) {
+        Deadline limit = new Deadline(Thread.currentThread());
+        deadline.set(limit);
+        try {
+            limit.expireIn(Math.min(REQUEST_SECONDS, timeoutSeconds));
+            task.run();
+        } finally {
+            limit.finish();
+            deadline.remove();
+        }
+    }
+
+    /**
+     * Interrupts one worker thread when its time is up. A blocking read or write of a socket channel
+     * ends with the connection closed when its thread is interrupted.
+     */
+    private final class Deadline {
+
+        private final Thread worker;
+        private ScheduledFuture<?> alarm;
+        private int generation;
+
+        private Deadline(Thread worker) {
+            this.worker = worker;
+        }
+
+        synchronized void expireIn(long seconds) {
+            cancel();
+            int armed = generation;
+            alarm = watchdog.schedule(() -> expire(armed), seconds, TimeUnit.SECONDS);
+        }
+
+        private synchronized void expire(int armed) {
+            if (armed == generation) {
+                worker.interrupt();
+            }
+        }
+
+        private void cancel() {
+            generation++;
+            if (alarm != null) {
+                alarm.cancel(false);
+            }
+        }
+
+        synchronized void finish() {
+            cancel();
+            // an interrupt that came too late must not reach the next task of this thread
+            Thread.interrupted();
+        }
+    }
+
+    /**
+     * The key requests are counted under. One IPv6 subscriber usually holds a whole /64, so such
+     * addresses are counted together and cannot fill the limiter's table on their own.
+     */
+    static String clientKey(InetAddress address) {
+        byte[] bytes = address.getAddress();
+        return bytes.length == 16 ? HexFormat.of().formatHex(bytes, 0, 8) + "/64" : address.getHostAddress();
     }
 
     private static ThreadFactory daemons(String prefix) {
@@ -139,10 +210,13 @@ public final class PackHost {
 
     private void handle(HttpExchange exchange) throws IOException {
         requests.increment();
-        ScheduledFuture<?> guard = null;
         try {
-            guard = watchdog.schedule(exchange::close, timeoutSeconds, TimeUnit.SECONDS);
-            String client = exchange.getRemoteAddress().getAddress().getHostAddress();
+            // the request has arrived; the answer gets the configured transfer time
+            Deadline limit = deadline.get();
+            if (limit != null) {
+                limit.expireIn(timeoutSeconds);
+            }
+            String client = clientKey(exchange.getRemoteAddress().getAddress());
             if (!limiter.tryAcquire(client)) {
                 throttled.increment();
                 exchange.getResponseHeaders().set("Retry-After", "60");
@@ -180,9 +254,6 @@ public final class PackHost {
         } catch (IOException | RuntimeException failure) {
             // client went away, timed out or sent garbage: nothing to answer
         } finally {
-            if (guard != null) {
-                guard.cancel(false);
-            }
             exchange.close();
         }
     }
