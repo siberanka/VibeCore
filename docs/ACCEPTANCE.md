@@ -1,8 +1,10 @@
 # Acceptance plan
 
-Unit tests cover the logic of every module. Live checks run on a local Paper server with a protocol-level test client; they exercise the server side of every feature but do not see what a real game client renders. Each item below must be checked on recorded server and client versions before the related feature is described as supported.
+Unit tests cover the logic of every module. Live checks run on a local Paper server, first with a protocol-level test client, which exercises the server side of every feature, and then with a real Java client, which shows what is actually rendered. Each item below must be checked on recorded server and client versions before the related feature is described as supported.
 
 ## Recorded live results
+
+### Protocol-level client
 
 Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test client. Economy checks use Vault 1.7.3 with EssentialsX 2.22.1; placeholder checks use PlaceholderAPI 2.12.3 with the expansion from `extensions/placeholderapi`.
 
@@ -19,22 +21,36 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 | Admin panel | 13 | Chat fallback, module and setting changes from console and panel with comments and line endings kept, whitelist and not-implemented refusals, locale switch, cursor panel toggle, permission refusals |
 | Tabs, text input, item and block holograms, custom currency | 29 | Tab hover, click, wheel and action switching, hidden widgets inert, private chat answers including a quick second message, pattern refusal, cancel word, prompt ended on screen close, per-viewer item and block displays with spin and cleanup, buy, sell and sell-all in a variable-backed currency, shop log |
 
+### Real client
+
+Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 154 checks:
+
+| Area | Checks | What is covered |
+| --- | --- | --- |
+| Cursor screens and widgets | 18 | Hover and click on the rendered screen, counter updates, list wheel scrolling with the held slot kept, slider click and wheel, modal open and outside dismiss, close and entity cleanup |
+| Admin panel | 3 | Opening the panel and toggling a module from it |
+| Cursor layout | 98 | Admin panel in English and Turkish, the example screen and a screen with tabs and text inputs, at GUI scales 2 and 4: texts inside the panel, no overlaps or unintended wrapping, at least 11 px line height, backdrop matching the panel, one text size across list rows, module cells and tabs |
+| GUI scale and FOV matrix | 16 | Aim, hover and click on the example screen at GUI scales 2 and 4 with fields of view 70 and 110 |
+| Shop | 7 | `/vcfarmshop` title and lore, left-click buy, right-click sell, page changes, closing |
+| Hologram animation | 5 | Animated hologram displayed, transformation changing on the client with interpolation |
+| Resource pack | 4 | The client accepts, downloads and loads the built pack |
+| Setup | 3 | Client and server connection and starting state |
+
 ## Not yet checked
 
-- Rendering in a real game client: text display scale and alignment, cursor feel, GUI scale and field of view, custom glyphs, and pack download and application.
+- In a real client: custom glyphs, badges and menu icons from the pack, item and block hologram lines, keyframe loops and cursor feel as judged by a person.
 - Bedrock clients, high latency, multi-player load and performance on recorded hardware.
 - Paper builds other than 1.21.4.
 
 ## Manual client checklist
 
-Use a real Java client on the recorded version with the resource pack applied:
+These still need a person at a real Java client on the recorded version with the resource pack applied:
 
-1. Open `/vibecore screen open example` at GUI scales 2 and 4 and at fields of view 70 and 110; the cursor marker must track the crosshair and every element must be readable and clickable at its edges.
-2. Scroll the list and move the slider with the mouse wheel; the held hotbar slot must not change while a widget is hovered.
-3. Open `/vibecore panel`, toggle a module, and confirm `config.yml` keeps its comments.
-4. Open `/vcfarmshop`, page through it, and buy and sell with every click type; the title must show the right page.
-5. Place `animated` and `keyframes` holograms; motion must be smooth with no jumps when the loop restarts.
-6. Build and send the pack; check badges, glyphs and menu icons in chat, tab list and menus.
+1. On `/vibecore screen open example`, confirm that the cursor feels accurate, including near element edges.
+2. Buy and sell in `/vcfarmshop` with the shift-click types.
+3. Watch `animated` and `keyframes` holograms; motion must be smooth with no jumps when the loop restarts.
+4. Place item and block hologram lines and check their size and spin.
+5. Build and send a pack with custom assets; check badges, glyphs and menu icons in chat, tab list and menus.
 
 ## Ongoing checks
 
