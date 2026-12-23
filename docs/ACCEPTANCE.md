@@ -25,22 +25,31 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 
 ### Real client
 
-Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 154 checks:
+Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 230 checks:
 
 | Area | Checks | What is covered |
 | --- | --- | --- |
 | Cursor screens and widgets | 18 | Hover and click on the rendered screen, counter updates, list wheel scrolling with the held slot kept, slider click and wheel, modal open and outside dismiss, close and entity cleanup |
 | Admin panel | 3 | Opening the panel and toggling a module from it |
-| Cursor layout | 98 | Admin panel in English and Turkish, the example screen and a screen with tabs and text inputs, at GUI scales 2 and 4: texts inside the panel, no overlaps or unintended wrapping, at least 11 px line height, backdrop matching the panel, one text size across list rows, module cells and tabs |
+| Cursor layout | 106 | Admin panel in English and Turkish, the example screen and a screen with tabs and text inputs, at GUI scales 2 and 4: texts inside the panel, no overlaps or unintended wrapping, at least 11 px line height, backdrop matching the panel, one text size across list rows, module cells and tabs, list rows at a scale of 0.6 or more |
+| List tooltips | 20 | Long rows shortened with an ellipsis, the full text shown in a tooltip inside the panel while hovered and removed afterwards, in English and Turkish at GUI scales 2 and 4 |
 | GUI scale and FOV matrix | 16 | Aim, hover and click on the example screen at GUI scales 2 and 4 with fields of view 70 and 110 |
+| Tabs and text input | 18 | Tab click and wheel switching with the held slot kept, hidden widgets not hit-testable, chat prompt, typed value rendered and stored, the answer cancelled on the server and never shown in chat, ordinary chat public afterwards |
+| Item and block hologram lines | 12 | Item, block state and text rendered together, following the float animation with client interpolation, item spin, removal |
+| Custom currency shop | 5 | Title and price format of a variable-backed currency, refusal without balance, selling and buying |
 | Shop | 7 | `/vcfarmshop` title and lore, left-click buy, right-click sell, page changes, closing |
 | Hologram animation | 5 | Animated hologram displayed, transformation changing on the client with interpolation |
 | Resource pack | 4 | The client accepts, downloads and loads the built pack |
+| Menu backgrounds | 4 | A `panel6` background sits exactly on the slot grid at GUI scales 2 and 4 |
+| Drawn badges | 5 | With `default-font: true`, `%vibecore_badge_vip%` in chat is drawn pixel for pixel at GUI scales 2 and 4; the setting restored afterwards |
+| Sidebar | 4 | Title and lines in order with placeholders, a conditional line appearing and disappearing, the previous sidebar restored on hide |
 | Setup | 3 | Client and server connection and starting state |
+
+A text prompt keeps private every message that arrives before its answer is processed (within the same server tick); what is typed after that is ordinary chat.
 
 ## Not yet checked
 
-- In a real client: custom glyphs, badges, menu icons and screen backgrounds from the pack, the HUD sidebar, the replaced slot highlight, merged packs, item and block hologram lines, keyframe loops and cursor feel as judged by a person.
+- In a real client: custom pack assets (own glyphs, item models, menu icons), light and three-row backgrounds, merged packs, the replaced slot highlight, badges in the tab list and name tags, keyframe loops, and cursor feel and animation smoothness as judged by a person.
 - A transfer through a real BungeeCord or Velocity proxy (only the plugin message was checked).
 - Bedrock clients, high latency, multi-player load and performance on recorded hardware.
 - Paper builds other than 1.21.4.
@@ -51,11 +60,10 @@ These still need a person at a real Java client on the recorded version with the
 
 1. On `/vibecore screen open example`, confirm that the cursor feels accurate, including near element edges.
 2. Buy and sell in `/vcfarmshop` with the shift-click types.
-3. Watch `animated` and `keyframes` holograms; motion must be smooth with no jumps when the loop restarts.
-4. Place item and block hologram lines and check their size and spin.
-5. Build and send a pack with custom assets; check badges, glyphs and menu icons in chat, tab list and menus.
-6. Open a `panel6` menu and shop at GUI scales 2 and 4; the drawn frames must line up with the slots and the title must stay readable.
-7. With `default-font: true`, check a badge written by another plugin through `%vibecore_badge_vip%` in chat and tab list.
+3. Watch `animated` and `keyframes` holograms and item and block lines; motion must be smooth with no jumps when a loop restarts.
+4. Build and send a pack with custom assets; check glyphs and menu icons in chat, tab list and menus.
+5. Open the light and three-row backgrounds in menus and shops; titles must stay readable.
+6. Check a badge written by another plugin through `%vibecore_badge_vip%` in the tab list and name tags.
 
 ## Ongoing checks
 
