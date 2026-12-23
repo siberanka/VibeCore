@@ -441,7 +441,7 @@ VibeCore has no hard dependency on Floodgate or Geyser. With [Floodgate](https:/
 
 ## Development
 
-Read [CONTRIBUTING.md](CONTRIBUTING.md), [the architecture](docs/ARCHITECTURE.md), [the roadmap](docs/ROADMAP.md) and [the acceptance plan](docs/ACCEPTANCE.md). Report problems on [GitHub](https://github.com/siberanka/VibeCore/issues) or [GitLab](https://gitlab.com/siberanka/vibecore/-/issues) and security issues as described in [SECURITY.md](SECURITY.md).
+Read [CONTRIBUTING.md](CONTRIBUTING.md), [the architecture](docs/ARCHITECTURE.md), [the roadmap](docs/ROADMAP.md), [the acceptance plan](docs/ACCEPTANCE.md) and [the upgrade notes](docs/UPGRADING.md). Report problems on [GitHub](https://github.com/siberanka/VibeCore/issues) or [GitLab](https://gitlab.com/siberanka/vibecore/-/issues) and security issues as described in [SECURITY.md](SECURITY.md).
 
 ## License
 
