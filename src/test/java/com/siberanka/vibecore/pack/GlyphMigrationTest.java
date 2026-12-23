@@ -116,6 +116,18 @@ class GlyphMigrationTest {
     }
 
     @Test
+    void aRegistryOverOrdinaryCharactersIsNotAppliedToTheFiles() throws IOException {
+        // the factory refuses such a range, a file edited by hand can still say it
+        String damaged = oldRegistry().serialize().replaceFirst(" 57344 ", " 0 ").replaceFirst("57344 vibecore", "97 vibecore");
+        assertTrue(StableIdRegistry.deserialize(damaged).isAccepted(), damaged);
+        write("data/glyphs.txt", damaged);
+        write("menus/a.yml", "title: 'a banana'\n");
+        assertThrows(IOException.class, () -> GlyphMigration.run(folder));
+        assertEquals("title: 'a banana'\n", read("menus/a.yml"));
+        assertEquals(damaged, read("data/glyphs.txt"));
+    }
+
+    @Test
     void doesNothingForAFreshOrUnreadableRegistry() throws IOException {
         assertTrue(GlyphMigration.run(folder).isEmpty());
         write("data/glyphs.txt", "broken");

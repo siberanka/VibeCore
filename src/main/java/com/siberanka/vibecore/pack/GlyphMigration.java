@@ -34,6 +34,7 @@ public final class GlyphMigration {
     public static final int FIRST_CODE_POINT = 0xE200;
     public static final int LAST_CODE_POINT = 0xF8FF;
 
+    private static final int PRIVATE_USE = 0xE000;
     private static final long MAX_FILE_BYTES = 4L * 1024 * 1024;
     private static final Pattern ESCAPE = Pattern.compile("(\\\\u|\\\\U0000)([0-9A-Fa-f]{4})");
     private static final Pattern PINNED = Pattern.compile(
@@ -74,6 +75,10 @@ public final class GlyphMigration {
         // an unreadable registry is left to the pack module, which reports it and changes nothing
         if (!loaded.isAccepted() || loaded.orThrow().first() >= FIRST_CODE_POINT) {
             return Optional.empty();
+        }
+        // every character found in the files is replaced, so only ones from the private use area may move
+        if (loaded.orThrow().first() < PRIVATE_USE) {
+            throw new IOException("data/glyphs.txt hands out ordinary characters, which VibeCore never wrote");
         }
         StableIdRegistry.Raised raised = loaded.orThrow().raised(FIRST_CODE_POINT, LAST_CODE_POINT)
                 .orThrow();
