@@ -10,6 +10,6 @@ The baseline is Paper 1.21.4. VibeCore is built with JDK 25 and compiled to Java
 | Newer Paper releases | Per-version acceptance | Not verified |
 | Folia | Separate scheduler investigation | No support commitment |
 | Java clients | Per-version pack/render profiles | Planned |
-| Bedrock clients | Optional bridge and separate packs/adapters | Planned; feature differences expected |
+| Bedrock players | Floodgate on this server (checked with 2.2.5 build 141); menus and shops as forms, other surfaces hidden | Experimental; not yet checked with a Bedrock device; no Bedrock pack |
 
 Record exact server/client builds, Java version, integrations and pack hashes with future acceptance results. A `1.21.4+` target does not establish unlimited forward compatibility.

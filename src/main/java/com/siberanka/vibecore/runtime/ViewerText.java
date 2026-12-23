@@ -12,6 +12,7 @@ import com.siberanka.vibecore.variable.VariableContext;
 import com.siberanka.vibecore.variable.VariableValue;
 import com.siberanka.vibecore.world.PlayerWorld;
 import java.util.UUID;
+import java.util.function.Predicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
 import net.kyori.adventure.text.minimessage.tag.Tag;
@@ -38,7 +39,14 @@ public final class ViewerText {
     private final PlaceholderApi placeholders;
     private final AdminPanel panel;
 
-    public ViewerText(VariableService variables, GlyphIndex glyphs, PlaceholderApi placeholders, AdminPanel panel) {
+    private final Predicate<UUID> withoutFont;
+
+    /**
+     * @param withoutFont viewers whose client cannot draw the pack's characters at all
+     */
+    public ViewerText(VariableService variables, GlyphIndex glyphs, PlaceholderApi placeholders, AdminPanel panel,
+                      Predicate<UUID> withoutFont) {
+        this.withoutFont = withoutFont;
         this.variables = variables;
         this.glyphs = glyphs;
         this.placeholders = placeholders;
@@ -84,10 +92,11 @@ public final class ViewerText {
                 LegacyComponentSerializer.legacySection().deserialize(
                         placeholders.expand(viewer, joined(arguments)).orElse(""))));
         TagResolver glyph = TagResolver.resolver("glyph", (arguments, ignored) -> Tag.selfClosingInserting(
-                glyphs.component(joined(arguments)).orElse(Component.empty())));
+                withoutFont.test(viewer.getUniqueId()) ? Component.empty()
+                        : glyphs.component(joined(arguments)).orElse(Component.empty())));
         TagResolver space = TagResolver.resolver("space", (arguments, ignored) -> {
             String pixels = joined(arguments);
-            return Tag.selfClosingInserting(pixels.matches("-?[0-9]{1,4}")
+            return Tag.selfClosingInserting(pixels.matches("-?[0-9]{1,4}") && !withoutFont.test(viewer.getUniqueId())
                     ? glyphs.space(Integer.parseInt(pixels)) : Component.empty());
         });
         TagResolver prefix = TagResolver.resolver("prefix", (arguments, ignored) -> Tag.selfClosingInserting(

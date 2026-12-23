@@ -34,6 +34,7 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.logging.Level;
 import net.kyori.adventure.resource.ResourcePackInfo;
@@ -79,6 +80,7 @@ public final class PackModule implements VibeModule, Listener {
 
     private final Messages messages;
     private final Supplier<CoreSettings.PackDelivery> delivery;
+    private final Predicate<UUID> withoutJavaPacks;
     /** Final client answers meaning the pack is not in use. */
     private static final Set<PlayerResourcePackStatusEvent.Status> NOT_LOADED = EnumSet.of(
             PlayerResourcePackStatusEvent.Status.DECLINED, PlayerResourcePackStatusEvent.Status.FAILED_DOWNLOAD,
@@ -87,7 +89,9 @@ public final class PackModule implements VibeModule, Listener {
     private final Map<UUID, PlayerResourcePackStatusEvent.Status> statuses = new ConcurrentHashMap<>();
 
     public PackModule(JavaPlugin plugin, TaskTracker tasks, BoundedWorkers workers, GlyphIndex glyphs,
-                      Messages messages, Supplier<CoreSettings.PackDelivery> delivery) {
+                      Messages messages, Supplier<CoreSettings.PackDelivery> delivery,
+                      Predicate<UUID> withoutJavaPacks) {
+        this.withoutJavaPacks = withoutJavaPacks;
         this.messages = messages;
         this.delivery = delivery;
         this.plugin = plugin;
@@ -141,6 +145,9 @@ public final class PackModule implements VibeModule, Listener {
     public Result<String> offer(Player player) {
         Build build = lastBuild;
         CoreSettings.PackDelivery settings = delivery.get();
+        if (withoutJavaPacks.test(player.getUniqueId())) {
+            return Result.rejected("pack", "bedrock", "a Java resource pack cannot be offered to a Bedrock player");
+        }
         if (build == null) {
             return Result.rejected("pack", "no-build", "no pack has been built");
         }
@@ -169,7 +176,7 @@ public final class PackModule implements VibeModule, Listener {
         if (delivery.get().sendOnJoin() && joined != null && !deliveryUrl(delivery.get(), joined).isEmpty()) {
             Player player = event.getPlayer();
             tasks.runLater(() -> {
-                if (player.isOnline()) {
+                if (player.isOnline() && !withoutJavaPacks.test(player.getUniqueId())) {
                     offer(player);
                 }
             }, 20);

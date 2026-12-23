@@ -11,8 +11,8 @@ The core foundation and the first versions of the menu, shop, cursor, HUD, holog
 | Holograms | Text designs, per-viewer slides, placements, preset and keyframe animation, the placement wand and item and block lines checked live; animation interpolation checked in a real client | Images and animated media; smoothness and item and block lines checked by a person; performance measurements |
 | HUD | Action bar, boss bar and per-player sidebar HUDs and popups checked live, sidebar lines checked in a real client | Bedrock behaviour |
 | Rank badges | Named pack glyphs with search and click-to-copy, and badges drawn from configuration checked live, a drawn badge in chat checked in a real client | Badges in the tab list and name tags; a graphical editor (badges are layered and painted from files today) |
-| Integrations | Vault economy and PlaceholderAPI (text and a separate expansion), Vault permission and chat data, merging of other packs and the proxy message checked live | A real proxy run; store fulfilment after a separate design; Bedrock bridge |
-| Bedrock access | Planned | Optional forms and capability-aware navigation; Java and Bedrock acceptance runs |
+| Integrations | Vault economy and PlaceholderAPI (text and a separate expansion), Vault permission and chat data, merging of other packs and the proxy message checked live | A real proxy run; store fulfilment after a separate design |
+| Bedrock access | Experimental: menus and shops as forms through Floodgate, other surfaces hidden, checked with a protocol-level client | A real Bedrock device, cursor screen and HUD alternatives, a Bedrock pack |
 | Editing | Planned | Authenticated editing, previews, validation and controlled persistence after a threat review |
 
 Each stage requires documentation, permission review and checks on the supported Paper and client versions.

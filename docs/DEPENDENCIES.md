@@ -7,6 +7,7 @@
 | Paper API (`io.papermc.paper:paper-api`), including Adventure and MiniMessage | `1.21.4-R0.1-SNAPSHOT` | Provided by the server | No | Own licenses |
 | VaultAPI (`com.github.MilkBowl:VaultAPI`), optional economy, permission and chat bridge | `1.7.1` | Provided by the Vault plugin when installed | No | LGPL-3.0 |
 | PlaceholderAPI, optional text placeholders | any version providing `PlaceholderAPI.setPlaceholders(OfflinePlayer, String)` | Looked up at run time when installed; not a build dependency | No | GPL-3.0 (not linked or bundled) |
+| Floodgate and its Cumulus form library, optional Bedrock players | checked with Floodgate 2.2.5 build 141 | Looked up at run time when installed; not a build dependency | No | MIT (not linked or bundled) |
 | PlaceholderAPI (`me.clip:placeholderapi`), for the separate expansion only | `2.11.6` | Build dependency of `extensions/placeholderapi` only, provided by PlaceholderAPI at runtime | No | GPL-3.0; the expansion is GPL-3.0-or-later |
 | JUnit Jupiter | `5.11.4` | Tests only | No | EPL-2.0 |
 

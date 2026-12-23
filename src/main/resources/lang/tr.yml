@@ -84,6 +84,7 @@ pack:
   history-none: "<yellow>Gidilecek bir sürüm yok.</yellow>"
   history-failed: "<red>Tasarım geçmişi okunamadı veya geri yüklenemedi; konsola bakın.</red>"
   restored: "<green><white><number></white> numaralı tasarım sürümü geri yüklendi.</green> <gray>Yeniden yükleniyor…</gray>"
+  bedrock: "<yellow>Java kaynak paketi Bedrock oyuncusuna gönderilemez.</yellow>"
   building: "<gray>Kaynak paketi oluşturuluyor…</gray>"
   built: "<green>Kaynak paketi oluşturuldu.</green> <gray>SHA-1 <white><hash></white>, <white><size></white> bayt, <white><glyphs></white> glyph, <white><items></white> item modeli.</gray>"
   rejected: "<red>Kaynak paketi oluşturulmadı: <count> sorun.</red> <gray>Önceki paket yerinde kalır.</gray>"
@@ -258,3 +259,14 @@ panel:
   current-locale: "<gray>Varsayılan dil</gray> <white><value></white>"
   summary: "<gray>Sürüm numarası</gray> <white><revision></white>\n<gray>Modüller</gray> <white><modules></white>\n<gray>Zamanlanan görevler</gray> <white><tasks></white>"
   usage: "<gray>/vibecore panel [chat | module ID on/off/toggle | setting KEY on/off/toggle | locale en/tr | reload | pack-build | pack-send-all | diagnostics]</gray>"
+bedrock:
+  click:
+    left: "Sol tık"
+    right: "Sağ tık"
+    shift-left: "Eğilerek sol tık"
+    shift-right: "Eğilerek sağ tık"
+    middle: "Orta tık"
+  back: "Geri"
+  screen-unavailable: "<yellow>İmleç ekranları Bedrock'ta kullanılamaz.</yellow>"
+  form-expired: "<gray>Bu form artık geçerli değil. Menüyü yeniden açın.</gray>"
+  form-failed: "<red>Menü gösterilemedi.</red>"

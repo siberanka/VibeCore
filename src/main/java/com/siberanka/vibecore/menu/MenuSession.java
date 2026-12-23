@@ -40,6 +40,8 @@ public final class MenuSession implements InventoryHolder {
     private boolean busy;
     private boolean reopening;
     private boolean closed;
+    private boolean form;
+    private int formNumber;
 
     /** Creates the session; the inventory is attached once the first title can be rendered. */
     MenuSession(UUID viewer, MenuDefinition menu, MenuArguments arguments, Origin origin) {
@@ -212,5 +214,24 @@ public final class MenuSession implements InventoryHolder {
 
     boolean isClosed() {
         return closed;
+    }
+
+    /** Whether the menu is shown as a Bedrock form instead of an inventory. */
+    boolean form() {
+        return form;
+    }
+
+    void showAsForm() {
+        form = true;
+    }
+
+    /** Numbers a new form, which makes every earlier one of this session stale. */
+    int nextForm() {
+        return ++formNumber;
+    }
+
+    /** Whether an answer belongs to the latest form of an open session. */
+    boolean awaits(int number) {
+        return !closed && number == formNumber;
     }
 }

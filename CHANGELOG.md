@@ -4,6 +4,7 @@
 
 ### Added
 
+- Experimental `bedrock` module: with Floodgate installed, Bedrock players get menus and shops as button forms that run the same checks as inventory clicks; cursor screens, holograms, the Java resource pack and pack characters are not sent to them. No hard dependency and nothing bundled.
 - Badge styles take `layers` (frame, highlight, shadow, text, icon, image and painting, with order, visibility and opacity), file-based pixel tools (pencil, eraser, line, rectangle, ellipse, fill, shade, eyedropper, brush, pixel-perfect, mirroring, rectangle, lasso and magic-wand selection, move), plus `width`, `left-spacing`, `hue` and a fixed `codepoint`; glyphs and badges can record their artwork `source`.
 - Other Java resource packs in `assets/packs/` can be merged into the built pack: font providers are appended, conflicts reject the build or are recorded with `keep-first`, and imported licences are listed.
 - `slot-highlight` in `assets/pack.yml` tints, hides or replaces the client's inventory hover highlight.

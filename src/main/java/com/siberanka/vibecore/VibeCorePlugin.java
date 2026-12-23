@@ -3,6 +3,8 @@ package com.siberanka.vibecore;
 import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.badge.BadgeModule;
+import com.siberanka.vibecore.bedrock.Bedrock;
+import com.siberanka.vibecore.bedrock.BedrockModule;
 import com.siberanka.vibecore.command.VibeCoreCommand;
 import com.siberanka.vibecore.core.config.ActiveState;
 import com.siberanka.vibecore.core.config.CoreSettings;
@@ -104,11 +106,12 @@ public final class VibeCorePlugin extends JavaPlugin {
         startVariables();
         GlyphIndex glyphs = new GlyphIndex();
         panel = new AdminPanel(this, messages, loader);
-        ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel);
+        Bedrock bedrock = new Bedrock(getLogger());
+        ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel, bedrock::player);
         var chatInput = new ChatInput(tasks, messages, () -> state.get().settings().inputGraceMillis());
         getServer().getPluginManager().registerEvents(chatInput, this);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
-                () -> state.get().settings().shop().currencies());
+                () -> state.get().settings().shop().currencies(), bedrock);
         modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands(),
                 () -> state.get().settings().shop().zone(), () -> state.get().settings().shop().currencies()));
         modules.register(new CursorModule(context, () -> state.get().settings().allowedCommands(),
@@ -117,7 +120,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         modules.register(new HologramModule(context));
         modules.register(new BadgeModule(context));
         modules.register(new PackModule(this, tasks, workers, glyphs, messages,
-                () -> state.get().settings().packDelivery()));
+                () -> state.get().settings().packDelivery(), bedrock::player));
+        modules.register(new BedrockModule(this, bedrock));
         modules.apply(state.get().settings().enabledModules());
         placeholderValues = new PlaceholderValues(
                 variables::store, glyphs,

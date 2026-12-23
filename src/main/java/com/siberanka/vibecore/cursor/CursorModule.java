@@ -163,6 +163,11 @@ public final class CursorModule implements VibeModule, Listener {
         if (!viewer.isOnline() || viewer.isDead() || !mayOpen(viewer, screen)) {
             return false;
         }
+        if (context.bedrock().player(viewer.getUniqueId())) {
+            // cursor screens need a mouse, which a form cannot stand in for
+            context.messages().send(viewer, "bedrock.screen-unavailable");
+            return false;
+        }
         context.chatInput().cancelViewer(viewer.getUniqueId());
         viewer.closeInventory();
         close(viewer);

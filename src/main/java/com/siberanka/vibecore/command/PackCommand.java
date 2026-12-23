@@ -108,6 +108,10 @@ Map<String, Integer> counts = module.deliveryCounts();
         for (Player target : targets) {
             var result = module.offer(target);
             if (!result.isAccepted()) {
+                // one Bedrock player must not keep the rest of a "send to all" from getting the pack
+                if (targets.size() > 1 && result.problems().getFirst().code().equals("bedrock")) {
+                    continue;
+                }
                 messages.send(sender, "pack." + result.problems().getFirst().code());
                 return;
             }

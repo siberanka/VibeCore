@@ -23,7 +23,7 @@ VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bi
 | Metin hologramları: süreli slaytlı tasarımlar, izleyiciye özel metin ve görünürlük, yerleşimler | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | Hologram animasyonu (hazır ayarlar ve anahtar kareler) ve yerleştirme asası | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi; gerçek istemcide akıcılık henüz denenmedi |
 | Hologram eşya ve blok satırları, imleç sekmeleri ve metin girişi, özel para birimleri (değişken destekli olan canlı denendi; eşya destekli olan birim testli) | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi; gerçek istemcide görünüm henüz denenmedi |
-| Hologram görselleri ve hareketli medya, Bedrock yedeği | Planlandı |
+| Hologram görselleri ve hareketli medya | Planlandı |
 | Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; sohbette çizilmiş rozet gerçek istemcide denendi |
 | Rozet piksel stüdyosu, metin rasterleştirme, Bedrock rozet fontları | Planlandı |
 | Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; yükleme, arka planlar, yuva vurgusu ve birleştirilmiş paket gerçek istemcide denendi; özel glifler ve eşya modelleri henüz denenmedi |
@@ -31,7 +31,7 @@ VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bi
 | Dahili paket barındırma: yalnız güncel paket, hash ile, hız sınırlı, varsayılan kapalı | Uygulandı, birim testleri var; HTTP davranışı Paper 1.21.4 üzerinde canlı denendi |
 | Bedrock paketi | Planlandı |
 | Görsel editör ve dağıtım | Planlandı |
-| İsteğe bağlı köprüyle Bedrock erişimi | Planlandı |
+| Floodgate ile Bedrock erişimi: menüler ve mağazalar form olarak; diğer yüzeyler gizli | Deneysel; birim testleri var, gerçek Floodgate kurulu canlı sunucuda Geyser oyuncusu gibi davranan protokol istemcisiyle denendi; Bedrock cihazında henüz denenmedi |
 
 Planlanan bir modül `config.yml` içinde açılırsa `/vibecore status` onu `not-implemented` (henüz uygulanmadı) olarak gösterir; hiçbir özellik çalışmadan çalışıyormuş gibi sunulmaz. Ayrıntılar için [yol haritası](docs/ROADMAP.md).
 
@@ -336,6 +336,15 @@ backgrounds:
 Paketi dağıtmak için her derlemeden sonra `packs/vibecore-java.zip` dosyasını kontrol ettiğin bir HTTPS adresine yükle ve `config.yml` içindeki `pack.url` değerini ayarla; istemci dosyayı derlemenin SHA-1 değeriyle doğrular. `pack.send-on-join` girişte, `/vibecore pack send [oyuncu|*]` istendiğinde sunar. `pack.on-decline` reddeden veya yükleyemeyen oyuncunun kalmasını (`keep`) ya da atılmasını (`kick`) belirler; paket döngü halinde tekrar sunulmaz.
 
 Yüklemek yerine paketi VibeCore da barındırabilir: `pack.host` (varsayılan kapalı, yalnız JDK). `pack.host.enabled: true` yap, `port` değerini (varsayılan 8163) güvenlik duvarında aç ve `public-url` değerine oyuncuların eriştiği adresi yaz, örneğin `http://play.example.com:8163`. `pack.url` boşken oyuncular otomatik olarak `<public-url>/<sha1>.zip` adresine yönlendirilir; yeniden derleme yeni özetine anında geçer (eskisi 404 döner). Sunucu yalnız güncel paketi, GET ve HEAD ile, tam SHA-1 yolunda sunar; diğer her yol 404, diğer her yöntem 405 döner ve istekten hiçbir dosya yolu alınmaz. Her istemci adresi dakikada `requests-per-minute` (varsayılan 30, sonrası 429) ile sınırlıdır, aynı anda en fazla `max-concurrent` (8) istek çalışır, on saniyede tamamlanmayan istek kapatılır, yavaş aktarımlar `request-timeout-seconds` sonra kesilir. Aynı IPv6 /64 ağındaki adresler tek istemci sayılır. Port doluysa paket modülü sorunu bildirir, VibeCore'un geri kalanı çalışmaya devam eder; `/vibecore pack status` dinlenen adresi, sunulan özeti ve istek sayılarını gösterir.
+
+### Bedrock oyuncuları (deneysel)
+
+VibeCore'un Floodgate veya Geyser'a zorunlu bağımlılığı yoktur. Bu sunucuda [Floodgate](https://geysermc.org/wiki/floodgate/) kuruluysa ve `modules.bedrock: true` ise, onunla bağlanan oyuncular Bedrock oyuncusu sayılır; Floodgate yoksa modül `unsupported` bildirir ve herkes Java oyuncusu kabul edilir. Yalnız proxy'de Geyser yetmez, sunucuda Floodgate gerekir.
+
+- Menüler ve mağazalar düğmeli formlar olarak açılır. Her düğme görünen bir eşyadır; adının altında ilk lore satırı gösterilir, eylemsiz eşyalar düğmelerin üstünde metin olur. Birden fazla tıklama türüne tepki veren eşya önce hangisinin istendiğini sorar. Düğmeye basmak envanter tıklamasıyla aynı izin, görünürlük, koşul, limit ve işlem denetimlerinden geçer; her form beş dakika içinde bir kez cevaplanabilir. Formu kapatmak, ölmek veya dünya değiştirmek menüyü kapatır.
+- `emit: {type: input}` Java oyuncularındaki gibi sohbette sorar.
+- İmleç ekranları bir mesajla reddedilir, hologramlar gösterilmez, Java kaynak paketi sunulmaz, `<glyph:>` ve `<space:>` bir şey üretmez.
+- Kapsam dışı: Bedrock kaynak paketi, özel eşya ve glyph eşlemeleri ve başka eklentilere giden `<badge>` karakterleri.
 
 ### Lisans
 

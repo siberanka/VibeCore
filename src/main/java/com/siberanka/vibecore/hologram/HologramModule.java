@@ -379,7 +379,9 @@ public final class HologramModule implements VibeModule, Listener {
                 boolean inRange = player.getWorld().equals(world)
                         && placement.distanceSquared(at.getX(), at.getY(), at.getZ()) <= range;
                 PlayerWorld facts = context.world(player, currencies);
-                boolean visible = inRange && meets(design, player, facts);
+                // display entities are not shown to Bedrock players
+                boolean visible = inRange && !context.bedrock().player(player.getUniqueId())
+                        && meets(design, player, facts);
                 Shown current = viewers.get(player.getUniqueId());
                 if (!visible) {
                     if (current != null) {

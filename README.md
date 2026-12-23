@@ -29,7 +29,7 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; smoothness in a real client not yet checked |
 | Hologram item and block media, cursor tabs and text input, custom shop currencies (variable backing checked live; item backing unit tested) | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; rendering in a real client not yet checked |
-| Hologram images and animated media, Bedrock fallback | Planned |
+| Hologram images and animated media | Planned |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; a drawn badge in chat checked in a real client |
 | Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
 | Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; loading, backgrounds, slot highlight and a merged pack checked in a real client; own glyphs and item models not yet |
@@ -37,7 +37,7 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
 | Bedrock pack | Planned |
 | Visual editor and deployment | Planned |
-| Bedrock access through an optional bridge | Planned |
+| Bedrock access through Floodgate: menus and shops as forms; other surfaces hidden | Experimental; unit tested and checked on a live server with real Floodgate and a protocol-level client posing as a Geyser player; not yet checked with a Bedrock device |
 
 Enabling a planned module in `config.yml` reports it as `not-implemented` in `/vibecore status`; nothing claims to work before it does. See [the roadmap](docs/ROADMAP.md).
 
@@ -427,6 +427,15 @@ backgrounds:
 To deliver the pack, upload `packs/vibecore-java.zip` after every build to an HTTPS address you control and set `pack.url` in `config.yml`. Clients check the file against the build's SHA-1, so the uploaded file must be the built one. `pack.send-on-join` offers it when players join and `/vibecore pack send [player|*]` offers it on demand. `pack.on-decline` decides whether players who decline or cannot load it stay online (`keep`) or are disconnected (`kick`); a pack is never re-offered in a loop. `/vibecore pack status` shows the responses of online players.
 
 Instead of uploading, you can let VibeCore host the pack with `pack.host` (off by default, JDK only, no extra dependency). Set `pack.host.enabled: true`, open the `port` (default 8163) in your firewall and set `public-url` to the address players reach, for example `http://play.example.com:8163`. While `pack.url` is empty, players are sent to `<public-url>/<sha1>.zip` automatically, and a rebuild switches to the new hash at once (the old one answers 404). The host serves only the current pack, with GET and HEAD, at its exact SHA-1 path; every other path answers 404 and every other method 405, and no file path is ever taken from a request. Each client address is limited to `requests-per-minute` (default 30, then 429), at most `max-concurrent` requests (default 8) run at once, a request that does not arrive within ten seconds is closed, and slow transfers are cut off after `request-timeout-seconds`. Addresses of one IPv6 /64 count as one client. If the port is busy the pack module reports the problem and the rest of VibeCore keeps working; `/vibecore pack status` shows the listening address, served hash and request counts. Behind a reverse proxy, bind to `127.0.0.1`; the per-address limit then sees the proxy's address.
+
+## Bedrock players (experimental)
+
+VibeCore has no hard dependency on Floodgate or Geyser. With [Floodgate](https://geysermc.org/wiki/floodgate/) installed on this server and `modules.bedrock: true`, players who join through it are treated as Bedrock players; without Floodgate the module reports `unsupported` and everyone counts as a Java player. The server needs Floodgate itself, not only Geyser on a proxy.
+
+- Menus and shops open as button forms. A button stands for one visible item; its first lore line is shown under the name, and items without actions become text above the buttons. An item that reacts to several click kinds first asks which one. Pressing a button runs the same permission, visibility, condition, limit and transaction checks as an inventory click, and each form can be answered once, within five minutes. Closing the form, dying or changing worlds closes the menu.
+- `emit: {type: input}` asks in chat, as for Java players.
+- Cursor screens are refused with a message, holograms are not shown, the Java resource pack is not offered and `<glyph:>` and `<space:>` produce nothing.
+- Not covered: a Bedrock resource pack, custom item and glyph mappings, and `<badge>` characters sent to other plugins.
 
 ## Development
 

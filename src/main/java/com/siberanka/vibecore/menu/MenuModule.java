@@ -4,6 +4,11 @@ import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.event.ClickEvent;
 import com.google.common.io.ByteStreams;
 import com.destroystokyo.paper.profile.PlayerProfile;
+import com.siberanka.vibecore.bedrock.FormModel;
+import com.siberanka.vibecore.bedrock.FormText;
+import java.util.function.IntConsumer;
+import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.player.PlayerChangedWorldEvent;
 import com.siberanka.vibecore.shop.ShopCurrency;
 import com.destroystokyo.paper.profile.ProfileProperty;
 import com.siberanka.vibecore.core.module.ModuleId;
@@ -81,6 +86,7 @@ public final class MenuModule implements VibeModule, Listener {
             net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.builder().character('\u00a7')
                     .hexColors().useUnusualXRepeatedCharacterHexFormat().build();
     private static final long DEBOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
+    private static final long FORM_LIFETIME_NANOS = TimeUnit.MINUTES.toNanos(5);
 
     private final ModuleContext context;
     private final JavaPlugin plugin;
@@ -275,6 +281,9 @@ public final class MenuModule implements VibeModule, Listener {
             if (viewer != null && viewer.getOpenInventory().getTopInventory().getHolder(false) == session) {
                 viewer.closeInventory();
             }
+            if (session.form()) {
+                context.bedrock().close(session.viewer());
+            }
             finish(session, viewer);
         }
     }
@@ -382,9 +391,116 @@ public final class MenuModule implements VibeModule, Listener {
         session.setPage(page);
         session.attach(renderTitle(viewer, arguments, session));
         draw(session, viewer);
-        sessions.put(viewer.getUniqueId(), session);
-        viewer.openInventory(session.getInventory());
+        boolean bedrock = context.bedrock().player(viewer.getUniqueId());
+        if (bedrock) {
+            session.showAsForm();
+        }
+        MenuSession previous = sessions.put(viewer.getUniqueId(), session);
+        if (previous != null && previous.form()) {
+            // a form leaves no close event behind, so the session it replaces ends here
+            finish(previous, viewer);
+        }
+        if (bedrock) {
+            viewer.closeInventory();
+            present(session, viewer);
+        } else {
+            viewer.openInventory(session.getInventory());
+        }
         return Result.accepted(session);
+    }
+
+    /** Sends the form of what the session's inventory would show. */
+    private void present(MenuSession session, Player viewer) {
+        List<MenuForms.Entry> entries = new ArrayList<>();
+        Set<MenuItem> seen = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+        for (int slot = 0; slot < session.menu().size(); slot++) {
+            MenuItem item = session.item(slot);
+            ItemStack stack = session.getInventory().getItem(slot);
+            if (item == null || stack == null || !seen.add(item)) {
+                continue;
+            }
+            ItemMeta meta = stack.getItemMeta();
+            List<ClickChannel> clicks = MenuForms.clicks(item);
+            if (clicks.isEmpty() && (meta == null || meta.isHideTooltip())) {
+                continue;
+            }
+            Component name = meta == null ? null : meta.displayName();
+            List<Component> lore = meta == null ? null : meta.lore();
+            entries.add(new MenuForms.Entry(slot, item,
+                    name == null ? FormText.readable(stack.getType().translationKey()) : FormText.of(name),
+                    lore == null ? List.of() : lore.stream().map(FormText::of).toList(), clicks));
+        }
+        String title = MenuPlaceholders.expand(session.menu().title(), placeholders(viewer, session));
+        MenuForms.Page page = MenuForms.menu(FormText.of(context.text().render(MenuArguments.rewrite(title), viewer,
+                context.world(viewer, catalog.currencies()), session.id(), session.arguments().resolver())),
+                entries);
+        send(session, viewer, page.form(), index -> {
+            MenuForms.Entry entry = index < page.buttons().size() ? page.buttons().get(index) : null;
+            if (entry == null) {
+                finish(session, viewer);
+            } else if (entry.clicks().size() == 1) {
+                press(viewer, session, entry, entry.clicks().getFirst());
+            } else {
+                choose(viewer, session, entry);
+            }
+        });
+    }
+
+    /** Asks which of an item's click kinds is meant. */
+    private void choose(Player viewer, MenuSession session, MenuForms.Entry entry) {
+        var form = MenuForms.clicks(entry,
+                click -> messages.template(viewer, "bedrock.click." + click.key()),
+                messages.template(viewer, "bedrock.back"));
+        send(session, viewer, form, index -> {
+            if (index < entry.clicks().size()) {
+                press(viewer, session, entry, entry.clicks().get(index));
+            } else {
+                draw(session, viewer);
+                present(session, viewer);
+            }
+        });
+    }
+
+    /** Sends one form; only the first answer to the latest form of a session is acted on. */
+    private void send(MenuSession session, Player viewer, FormModel form, IntConsumer answered) {
+        int number = session.nextForm();
+        long sent = System.nanoTime();
+        boolean shown = context.bedrock().send(viewer.getUniqueId(), form,
+                index -> tasks.runOnMain(() -> {
+                    if (!viewer.isOnline() || sessions.get(viewer.getUniqueId()) != session || !session.awaits(number)) {
+                        return;
+                    }
+                    session.nextForm();
+                    if (index < 0 || System.nanoTime() - sent > FORM_LIFETIME_NANOS) {
+                        messages.send(viewer, "bedrock.form-expired");
+                        finish(session, viewer);
+                        return;
+                    }
+                    answered.accept(index);
+                }),
+                () -> tasks.runOnMain(() -> {
+                    if (sessions.get(viewer.getUniqueId()) == session && session.awaits(number)) {
+                        finish(session, viewer);
+                    }
+                }));
+        if (!shown) {
+            messages.send(viewer, "bedrock.form-failed");
+            finish(session, viewer);
+        }
+    }
+
+    /** A form button: the same checks and effects as an inventory click, then the form again. */
+    private void press(Player viewer, MenuSession session, MenuForms.Entry entry, ClickChannel click) {
+        if (session.item(entry.slot()) == entry.item()) {
+            activate(viewer, session, entry.item(), click);
+        }
+        // two ticks: navigation effects run on the next tick and replace or end this session
+        tasks.runLater(() -> {
+            if (viewer.isOnline() && sessions.get(viewer.getUniqueId()) == session && !session.isClosed()) {
+                draw(session, viewer);
+                present(session, viewer);
+            }
+        }, 2);
     }
 
     private Component render(String template, Player viewer, MenuSession session) {
@@ -625,9 +741,13 @@ public final class MenuModule implements VibeModule, Listener {
         }
         ClickChannel channel = channel(event.getClick());
         MenuItem item = channel == null ? null : session.item(event.getSlot());
-        if (item == null || item.actionsFor(channel).isEmpty()) {
-            return;
+        if (item != null && !item.actionsFor(channel).isEmpty()) {
+            activate(viewer, session, item, channel);
         }
+    }
+
+    /** Runs what a permitted click on a visible item does. */
+    private void activate(Player viewer, MenuSession session, MenuItem item, ClickChannel channel) {
         VariableContext variables = VariableContext.session(viewer.getUniqueId(), session.id());
         if (!test(item.visible(), variables, session, viewer)
                 || !session.tryBeginClick(System.nanoTime(), DEBOUNCE_NANOS)) {
@@ -744,6 +864,25 @@ public final class MenuModule implements VibeModule, Listener {
         }
     }
 
+    /** An inventory closes by itself on death and on a world change; a form session has to be ended. */
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onDeath(PlayerDeathEvent event) {
+        endForm(event.getEntity());
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR)
+    public void onWorldChange(PlayerChangedWorldEvent event) {
+        endForm(event.getPlayer());
+    }
+
+    private void endForm(Player viewer) {
+        MenuSession session = sessions.get(viewer.getUniqueId());
+        if (session != null && session.form()) {
+            context.bedrock().close(viewer.getUniqueId());
+            finish(session, viewer);
+        }
+    }
+
     /** Ends a session exactly once: runs its close actions, then drops its session values. */
     private void finish(MenuSession session, Player viewer) {
         if (!session.close()) {
@@ -774,7 +913,11 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
     private void closeIfCurrent(Player viewer, MenuSession session) {
-        if (viewer.isOnline() && viewer.getOpenInventory().getTopInventory().getHolder(false) == session) {
+        if (session.form()) {
+            if (sessions.get(viewer.getUniqueId()) == session) {
+                finish(session, viewer);
+            }
+        } else if (viewer.isOnline() && viewer.getOpenInventory().getTopInventory().getHolder(false) == session) {
             viewer.closeInventory();
         }
     }

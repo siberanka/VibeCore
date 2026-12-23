@@ -15,7 +15,8 @@ import org.bukkit.plugin.java.JavaPlugin;
 public record ModuleContext(JavaPlugin plugin, TaskTracker tasks, BoundedWorkers workers, Messages messages,
                             VariableService variables, ViewerText text, GlyphIndex glyphs,
                             AdminPanel panel, ChatInput chatInput,
-                            java.util.function.Supplier<java.util.Map<String, ShopCurrency>> currencies) {
+                            java.util.function.Supplier<java.util.Map<String, ShopCurrency>> currencies,
+                            com.siberanka.vibecore.bedrock.Bedrock bedrock) {
 
     /** The viewer's money, items, permissions and built-in data for logic chains. */
     public PlayerWorld world(Player viewer, java.util.Map<String, ShopCurrency> currencies) {
