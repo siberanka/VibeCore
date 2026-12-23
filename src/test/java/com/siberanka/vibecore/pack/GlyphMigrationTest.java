@@ -128,6 +128,34 @@ class GlyphMigrationTest {
     }
 
     @Test
+    void charactersPinnedInFilesButNeverBuiltDoNotCollide() throws IOException {
+        var registry = StableIdRegistry.glyphs("glyph:vibecore", 0xE000, 0xF8FF);
+        registry.allocate(id("coin")).orThrow();
+        registry.allocate(id("gem")).orThrow();
+        write("data/glyphs.txt", registry.serialize());
+        // neither was built: one sits where coin would move, one is below the new range
+        write("assets/pack.yml", "glyphs:\n  later: {image: a.png, codepoint: \"U+E200\"}\n");
+        write("badges/new.yml", "codepoint: \"U+E100\"\n");
+
+        assertThrows(IOException.class, () -> GlyphMigration.run(folder, (target, content) -> {
+            if (target.getFileName().toString().equals("glyphs.txt")) {
+                throw new IOException("disk full");
+            }
+            AtomicFiles.write(target, content);
+        }));
+        String badge = read("badges/new.yml");
+        GlyphMigration.run(folder).orElseThrow();
+
+        var moved = StableIdRegistry.deserialize(read("data/glyphs.txt")).orThrow();
+        assertEquals(0xE201, moved.lookup(id("coin")).orElseThrow());
+        assertEquals(0xE202, moved.lookup(id("gem")).orElseThrow());
+        assertTrue(moved.claim(id("later"), 0xE200).isAccepted());
+        assertEquals("codepoint: \"U+E203\"\n", read("badges/new.yml"));
+        assertEquals(badge, read("badges/new.yml"), "a repeated run plans the same moves");
+        assertTrue(read("data/glyph-migration-e200.txt").contains("U+E100 U+E203 released or only pinned"));
+    }
+
+    @Test
     void doesNothingForAFreshOrUnreadableRegistry() throws IOException {
         assertTrue(GlyphMigration.run(folder).isEmpty());
         write("data/glyphs.txt", "broken");

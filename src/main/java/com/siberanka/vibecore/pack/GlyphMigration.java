@@ -15,6 +15,8 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Stream;
@@ -80,11 +82,11 @@ public final class GlyphMigration {
         if (loaded.orThrow().first() < PRIVATE_USE) {
             throw new IOException("data/glyphs.txt hands out ordinary characters, which VibeCore never wrote");
         }
-        StableIdRegistry.Raised raised = loaded.orThrow().raised(FIRST_CODE_POINT, LAST_CODE_POINT)
-                .orThrow();
+        Path backups = data.resolve("backup-e200");
+        StableIdRegistry.Raised raised = loaded.orThrow()
+                .raised(FIRST_CODE_POINT, LAST_CODE_POINT, pinned(root, backups)).orThrow();
         Map<Integer, Integer> moved = raised.moved();
         keep(data.resolve("glyphs.txt.before-e200"), old, writer);
-        Path backups = data.resolve("backup-e200");
 
         int files = 0;
         for (Path file : ownYaml(root)) {
@@ -111,7 +113,7 @@ public final class GlyphMigration {
 
         StringBuilder mapping = new StringBuilder("# old character, new character, id\n");
         moved.forEach((from, to) -> mapping.append(String.format("U+%04X U+%04X %s%n", from, to,
-                raised.registry().owner(to).map(Object::toString).orElse("released"))));
+                raised.registry().owner(to).map(Object::toString).orElse("released or only pinned in a file"))));
         writer.write(data.resolve("glyph-migration-e200.txt"), mapping.toString().getBytes(StandardCharsets.UTF_8));
         writer.write(registryFile, raised.registry().serialize().getBytes(StandardCharsets.UTF_8));
         return Optional.of(new Summary(moved.size(), files));
@@ -152,6 +154,33 @@ public final class GlyphMigration {
             }
         }
         return String.join("\n", lines);
+    }
+
+    /**
+     * The characters that pack and badge files fix with {@code codepoint}, built or not. They are read as
+     * they were before any run changed them, so that a repeated run plans the same moves.
+     */
+    private static Set<Integer> pinned(Path root, Path backups) throws IOException {
+        Set<Integer> found = new TreeSet<>();
+        for (Path file : ownYaml(root)) {
+            Path relative = root.relativize(file);
+            if (!relative.equals(Path.of("assets", "pack.yml")) && !relative.startsWith("badges")) {
+                continue;
+            }
+            Path original = backups.resolve(relative.toString());
+            String text = text(Files.isRegularFile(original, LinkOption.NOFOLLOW_LINKS) ? original : file);
+            if (text == null) {
+                continue;
+            }
+            Matcher pin = PINNED.matcher(text);
+            while (pin.find()) {
+                int value = Integer.parseInt(pin.group(2), 16);
+                if (value >= PRIVATE_USE && value <= LAST_CODE_POINT) {
+                    found.add(value);
+                }
+            }
+        }
+        return found;
     }
 
     /** The YAML files of this install; imported and generated packs are not touched. */

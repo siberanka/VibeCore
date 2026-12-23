@@ -97,8 +97,12 @@ public final class PackCompiler {
             registry.release(id);
             Result<Integer> claimed = registry.claim(id, glyph.codepoint());
             if (!claimed.isAccepted()) {
+                String why = registry.owner(glyph.codepoint())
+                        .map(owner -> "it is already the character of " + owner)
+                        .orElseGet(() -> claimed.problems().getFirst().detail());
                 return Result.rejected("glyph." + glyph.id() + ".codepoint", "conflict",
-                        String.format("U+%04X is taken: %s", glyph.codepoint(), claimed.problems().getFirst().detail()));
+                        String.format("U+%04X is taken: %s; choose another code point or remove the line",
+                                glyph.codepoint(), why));
             }
         }
         Map<String, Integer> codes = new TreeMap<>();

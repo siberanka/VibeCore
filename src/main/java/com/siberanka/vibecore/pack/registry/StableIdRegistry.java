@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
+import java.util.Set;
 import java.util.TreeSet;
 
 /**
@@ -81,10 +82,13 @@ public final class StableIdRegistry {
     /**
      * The same identifiers over {@code first..last}: values inside it stay, values below it get the lowest
      * free ones in their old order, and tombstones move in the same way. Reserved values below the range are
-     * dropped, as nothing is handed out there any more. This registry is not changed, and the same registry
+     * dropped, as nothing is handed out there any more. This registry is not changed, and the same input
      * always gives the same result.
+     *
+     * @param pinned values that files fix by hand, whether or not they were handed out yet: nothing moves
+     *               onto one inside the range, and one below it that no identifier holds gets a new value too
      */
-    public Result<Raised> raised(int first, int last) {
+    public Result<Raised> raised(int first, int last, Set<Integer> pinned) {
         StableIdRegistry next = new StableIdRegistry(name, first, last);
         byValue.tailMap(first, true).headMap(last, true).forEach((value, id) -> next.bind(id, value));
         next.tombstones.putAll(tombstones.tailMap(first, true).headMap(last, true));
@@ -92,20 +96,24 @@ public final class StableIdRegistry {
         TreeMap<Integer, Integer> moved = new TreeMap<>();
         TreeMap<Integer, Identifier> below = new TreeMap<>(byValue.headMap(first, false));
         below.putAll(tombstones.headMap(first, false));
+        TreeSet<Integer> old = new TreeSet<>(below.keySet());
+        pinned.stream().filter(value -> value < first && !reserved.contains(value)).forEach(old::add);
         int candidate = first;
-        for (Map.Entry<Integer, Identifier> entry : below.entrySet()) {
-            while (candidate <= last && !next.isFree(candidate)) {
+        for (int value : old) {
+            while (candidate <= last && (!next.isFree(candidate) || pinned.contains(candidate))) {
                 candidate++;
             }
             if (candidate > last) {
                 return Result.rejected(name, "exhausted", "no free value left in " + first + ".." + last);
             }
-            if (byValue.containsKey(entry.getKey())) {
-                next.bind(entry.getValue(), candidate);
-            } else {
-                next.tombstones.put(candidate, entry.getValue());
+            Identifier id = below.get(value);
+            if (byValue.containsKey(value)) {
+                next.bind(id, candidate);
+            } else if (id != null) {
+                next.tombstones.put(candidate, id);
             }
-            moved.put(entry.getKey(), candidate);
+            moved.put(value, candidate);
+            candidate++;
         }
         next.revision = 0;
         return Result.accepted(new Raised(next, moved));

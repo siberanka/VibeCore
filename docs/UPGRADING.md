@@ -33,7 +33,7 @@ Bedrock shows its own symbols at U+E000 to U+E1FF, so glyphs, backgrounds and ba
 - The old registry is kept as `data/glyphs.txt.before-e200`, changed files under `data/backup-e200/`, and `data/glyph-migration-e200.txt` lists every old and new character with its id.
 - The pack changes, so it is rebuilt; players need the new pack. Upload it again if you host it yourself.
 
-VibeCore cannot change what other plugins stored. If a character from `%vibecore_glyph_...%`, `%vibecore_badge_...%` or click-to-copy was pasted into a chat, tab, scoreboard or permission configuration, replace it using the mapping file, or better, use the placeholder. A `codepoint` pin below U+E200 in a file that was never built is now refused with a message.
+VibeCore cannot change what other plugins stored. If a character from `%vibecore_glyph_...%`, `%vibecore_badge_...%` or click-to-copy was pasted into a chat, tab, scoreboard or permission configuration, replace it using the mapping file, or better, use the placeholder. A `codepoint` that `assets/pack.yml` or a badge file fixes but that was never built is planned for too: at U+E200 or above nothing is moved onto it, and below U+E200 it gets a new character, listed in the mapping file. A pin below U+E200 written after the conversion is refused with a message.
 
 If the conversion fails, the log says why, the old registry stays and the pack module does not start; fix the cause and restart. To go back to a development build, restore the whole `plugins/VibeCore/` backup.
 

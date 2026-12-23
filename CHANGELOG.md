@@ -25,7 +25,7 @@ First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is of
 
 ### Glyph characters
 
-- Glyphs use U+E200 to U+F8FF, so none collides with Bedrock's own symbol pages and both editions share one mapping. Installs from development builds are converted on first start, with ids and tombstones kept and backups written; see [Upgrading](docs/UPGRADING.md).
+- Glyphs use U+E200 to U+F8FF, so none collides with Bedrock's own symbol pages and both editions share one mapping. Installs from development builds are converted on first start, with ids and tombstones kept, fixed `codepoint` entries respected and backups written; see [Upgrading](docs/UPGRADING.md).
 
 ### Administration and integrations
 
