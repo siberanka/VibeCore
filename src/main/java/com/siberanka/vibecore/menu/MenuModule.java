@@ -401,6 +401,8 @@ public final class MenuModule implements VibeModule, Listener {
             finish(previous, viewer);
         }
         if (bedrock) {
+            // no inventory opens, so what an opening inventory ends is ended here
+            context.chatInput().cancelViewer(viewer.getUniqueId());
             viewer.closeInventory();
             present(session, viewer);
         } else {
