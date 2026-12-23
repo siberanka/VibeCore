@@ -15,6 +15,7 @@ import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.ScheduledThreadPoolExecutor;
+import java.util.concurrent.Semaphore;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
@@ -26,8 +27,10 @@ import java.util.function.LongSupplier;
  * Minimal HTTP host for the one built resource pack, using only the JDK.
  * It answers GET and HEAD for {@code /<sha1>.zip} of the pack currently
  * served and nothing else; the request path is only ever compared with that
- * string and never mapped to a file. Work runs on a small bounded pool, each
- * client address is throttled, and a watchdog interrupts requests that do not
+ * string and never mapped to a file. Connections are handled by a bounded pool
+ * that is larger than the number of downloads sent at once, so players arriving
+ * together wait their turn and unfinished requests do not keep the others out.
+ * Each client address is throttled, and a watchdog interrupts requests that do not
  * arrive or transfers that do not finish in time, which closes the connection.
  */
 public final class PackHost {
@@ -46,6 +49,8 @@ public final class PackHost {
     private final ScheduledExecutorService watchdog;
     private final RateLimiter limiter;
     private final long timeoutSeconds;
+    /** Downloads being sent; further ones wait for a turn. */
+    private final Semaphore downloads;
     private volatile Served current;
     private volatile boolean stopped;
 
@@ -62,7 +67,8 @@ public final class PackHost {
     private final LongAdder bytes = new LongAdder();
 
     private PackHost(HttpServer server, ThreadPoolExecutor pool, ScheduledExecutorService watchdog,
-                     RateLimiter limiter, long timeoutSeconds) {
+                     RateLimiter limiter, long timeoutSeconds, int maxConcurrent) {
+        this.downloads = new Semaphore(maxConcurrent, true);
         this.server = server;
         this.pool = pool;
         this.watchdog = watchdog;
@@ -72,8 +78,9 @@ public final class PackHost {
 
     /** Binds and starts the host; fails with the bind error, leaving nothing running. */
     public static PackHost start(CoreSettings.PackHost settings, LongSupplier nanoClock) throws IOException {
-        ThreadPoolExecutor pool = new ThreadPoolExecutor(settings.maxConcurrent(), settings.maxConcurrent(),
-                30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(settings.maxConcurrent()),
+        int connections = connections(settings.maxConcurrent());
+        ThreadPoolExecutor pool = new ThreadPoolExecutor(connections, connections,
+                30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(connections),
                 daemons("VibeCore-PackHost-"), new ThreadPoolExecutor.AbortPolicy());
         pool.allowCoreThreadTimeOut(true);
         ScheduledThreadPoolExecutor watchdog = new ScheduledThreadPoolExecutor(1, daemons("VibeCore-PackHost-Watchdog-"));
@@ -87,7 +94,7 @@ public final class PackHost {
             throw failure;
         }
         PackHost host = new PackHost(server, pool, watchdog, new RateLimiter(settings.requestsPerMinute(), nanoClock),
-                settings.timeoutSeconds());
+                settings.timeoutSeconds(), settings.maxConcurrent());
         Executor bounded = task -> {
             try {
                 pool.execute(() -> host.timed(task));
@@ -101,6 +108,14 @@ public final class PackHost {
         server.createContext("/", host::handle);
         server.start();
         return host;
+    }
+
+    /**
+     * How many connections are handled at once, and how many more may wait. A thread that reads an unfinished
+     * request or waits for a download turn costs little, so there are more of them than downloads.
+     */
+    static int connections(int maxConcurrent) {
+        return Math.max(64, 8 * maxConcurrent);
     }
 
     /** Runs one connection's work with a deadline, from the first byte of the request to the last of the answer. */
@@ -242,16 +257,25 @@ public final class PackHost {
                     served.increment();
                 }
                 case SERVE -> {
-                    packHeaders(exchange, snapshot);
-                    exchange.sendResponseHeaders(200, snapshot.bytes().length);
-                    try (OutputStream out = exchange.getResponseBody()) {
-                        out.write(snapshot.bytes());
+                    downloads.acquire();
+                    try {
+                        // waiting for the turn does not count against the transfer time
+                        if (limit != null) {
+                            limit.expireIn(timeoutSeconds);
+                        }
+                        packHeaders(exchange, snapshot);
+                        exchange.sendResponseHeaders(200, snapshot.bytes().length);
+                        try (OutputStream out = exchange.getResponseBody()) {
+                            out.write(snapshot.bytes());
+                        }
+                    } finally {
+                        downloads.release();
                     }
                     served.increment();
                     bytes.add(snapshot.bytes().length);
                 }
             }
-        } catch (IOException | RuntimeException failure) {
+        } catch (IOException | InterruptedException | RuntimeException failure) {
             // client went away, timed out or sent garbage: nothing to answer
         } finally {
             exchange.close();

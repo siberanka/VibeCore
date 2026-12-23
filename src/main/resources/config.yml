@@ -82,7 +82,7 @@ pack:
     public-url: ""
     # Requests allowed per client address per minute (1 to 6000); more get 429.
     requests-per-minute: 30
-    # Requests served at the same time (1 to 64); extra connections are dropped.
+    # Downloads sent at the same time (1 to 64); further players wait their turn.
     max-concurrent: 8
     # A transfer that takes longer is cut off (5 to 3600 seconds).
     request-timeout-seconds: 120

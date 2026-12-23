@@ -190,16 +190,47 @@ class PackHostTest {
     }
 
     @Test
+    void playersArrivingTogetherAllGetThePackAndStalledOnesDoNotKeepThemOut() throws Exception {
+        host = PackHost.start(new CoreSettings.PackHost(true, "127.0.0.1", 0, "http://127.0.0.1", 1000, 2, 30),
+                new AtomicLong()::get);
+        byte[] pack = new byte[2 * 1024 * 1024];
+        host.serve(HASH, pack);
+        java.util.List<Socket> stalled = new java.util.ArrayList<>();
+        try (var players = java.util.concurrent.Executors.newFixedThreadPool(40)) {
+            for (int index = 0; index < 20; index++) {
+                Socket socket = new Socket(InetAddress.getLoopbackAddress(), host.address().getPort());
+                stalled.add(socket);
+                socket.getOutputStream().write('G');
+            }
+            java.util.concurrent.Callable<Integer> download = () -> {
+                try (var stream = java.net.URI.create("http://127.0.0.1:" + host.address().getPort() + "/" + HASH
+                        + ".zip").toURL().openStream()) {
+                    return stream.readAllBytes().length;
+                }
+            };
+            for (var result : players.invokeAll(java.util.Collections.nCopies(40, download), 8,
+                    java.util.concurrent.TimeUnit.SECONDS)) {
+                assertEquals(pack.length, result.get());
+            }
+        } finally {
+            for (Socket socket : stalled) {
+                socket.close();
+            }
+        }
+    }
+
+    @Test
     void connectionsBeyondTheQueueAreClosed() throws Exception {
         host = PackHost.start(new CoreSettings.PackHost(true, "127.0.0.1", 0, "http://127.0.0.1", 100, 1, 30),
                 new AtomicLong()::get);
         java.util.List<Socket> sockets = new java.util.ArrayList<>();
         try {
-            for (int index = 0; index < 3; index++) {
+            // as many as are handled, as many as may wait, and one more
+            for (int index = 0; index <= 2 * PackHost.connections(1); index++) {
                 Socket socket = new Socket(InetAddress.getLoopbackAddress(), host.address().getPort());
                 sockets.add(socket);
                 socket.getOutputStream().write('G');
-                Thread.sleep(200);
+                Thread.sleep(20);
             }
             Socket last = sockets.getLast();
             last.setSoTimeout(5_000);
