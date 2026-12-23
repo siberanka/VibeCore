@@ -6,7 +6,7 @@ Unit tests cover the logic of every module. Live checks run on a local Paper ser
 
 ### Protocol-level client
 
-Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test client. Economy checks use Vault 1.7.3 with EssentialsX 2.22.1; placeholder checks use PlaceholderAPI 2.12.3 with the expansion from `extensions/placeholderapi`.
+Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test client. Economy checks use Vault 1.7.3 with EssentialsX 2.22.1; placeholder checks use PlaceholderAPI 2.12.3 with the expansion from `extensions/placeholderapi`; group and prefix checks use LuckPerms 5.5.96 through Vault.
 
 | Area | Checks | What is covered |
 | --- | --- | --- |
@@ -20,6 +20,7 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 | Hologram animation and wand | 12 | Client-interpolated updates at a bounded rate, wand placement, protected blocks, sneak-scroll move, undo, permission re-check, no stray entities |
 | Admin panel | 13 | Chat fallback, module and setting changes from console and panel with comments and line endings kept, whitelist and not-implemented refusals, locale switch, cursor panel toggle, permission refusals |
 | Tabs, text input, item and block holograms, custom currency | 29 | Tab hover, click, wheel and action switching, hidden widgets inert, private chat answers including a quick second message, pattern refusal, cancel word, prompt ended on screen close, per-viewer item and block displays with spin and cleanup, buy, sell and sell-all in a variable-backed currency, shop log |
+| Pack art, badges, sidebar and permission data | 29 | Backgrounds and opt-in default-font entries in the built pack, drawn badge glyphs and previews, pack-font menu and shop titles, page change reopening with clicks still handled, item models and hidden tooltips, sidebar lines and conditions with nothing resent, main scoreboard and teams restored on hide, module disable and quit, Vault balance and LuckPerms group and prefix |
 
 ### Real client
 
@@ -38,7 +39,7 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 
 ## Not yet checked
 
-- In a real client: custom glyphs, badges and menu icons from the pack, item and block hologram lines, keyframe loops and cursor feel as judged by a person.
+- In a real client: custom glyphs, badges, menu icons and screen backgrounds from the pack, the HUD sidebar, item and block hologram lines, keyframe loops and cursor feel as judged by a person.
 - Bedrock clients, high latency, multi-player load and performance on recorded hardware.
 - Paper builds other than 1.21.4.
 
@@ -51,6 +52,8 @@ These still need a person at a real Java client on the recorded version with the
 3. Watch `animated` and `keyframes` holograms; motion must be smooth with no jumps when the loop restarts.
 4. Place item and block hologram lines and check their size and spin.
 5. Build and send a pack with custom assets; check badges, glyphs and menu icons in chat, tab list and menus.
+6. Open a `panel6` menu and shop at GUI scales 2 and 4; the drawn frames must line up with the slots and the title must stay readable.
+7. With `default-font: true`, check a badge written by another plugin through `%vibecore_badge_vip%` in chat and tab list.
 
 ## Ongoing checks
 
