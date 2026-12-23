@@ -4,6 +4,7 @@ import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.VibeModule;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.logic.Condition;
 import com.siberanka.vibecore.logic.LogicEngine;
 import com.siberanka.vibecore.logic.Operand;
 import com.siberanka.vibecore.project.Identifier;
@@ -149,6 +150,30 @@ public final class HudModule implements VibeModule, Listener {
 
     private Viewer viewer(Player player) {
         return viewers.computeIfAbsent(player.getUniqueId(), id -> new Viewer());
+    }
+
+    /**
+     * Whether a player may pick this HUD for themself. Choosing normally ignores the condition, but a
+     * HUD that checks a permission is only theirs to choose while its condition holds.
+     */
+    public boolean selfSelectable(Player player, Identifier hud) {
+        Condition when = catalog.hud(hud).map(HudDefinition::when).orElse(null);
+        if (when == null || !checksPermission(when)) {
+            return true;
+        }
+        Result<Boolean> holds = context.variables().engine().test(when, VariableContext.player(player.getUniqueId()),
+                LogicEngine.Limits.DEFAULT, context.world(player, currencies));
+        return holds.isAccepted() && holds.orThrow();
+    }
+
+    static boolean checksPermission(Condition condition) {
+        return switch (condition) {
+            case Condition.All all -> all.conditions().stream().anyMatch(HudModule::checksPermission);
+            case Condition.Any any -> any.conditions().stream().anyMatch(HudModule::checksPermission);
+            case Condition.Not not -> checksPermission(not.condition());
+            case Condition.Fact fact -> fact.type().equals("permission");
+            default -> false;
+        };
     }
 
     /** Shows a HUD regardless of conditions until reset or the player leaves. */

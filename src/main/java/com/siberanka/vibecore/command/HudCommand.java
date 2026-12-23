@@ -108,6 +108,11 @@ final class HudCommand {
             return;
         }
         Result<Identifier> id = Identifier.parse("hud", args[1].toLowerCase(Locale.ROOT));
+        if (id.isAccepted() && player.equals(sender) && !sender.hasPermission(OTHERS)
+                && !module.selfSelectable(player, id.orThrow())) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
         if (!id.isAccepted() || !module.show(player, id.orThrow())) {
             messages.send(sender, "hud.unknown", "hud", args[1]);
             return;
