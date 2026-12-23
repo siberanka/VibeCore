@@ -37,7 +37,9 @@ Planlanan bir modül `config.yml` içinde açılırsa `/vibecore status` onu `no
 
 ### Gereksinimler ve derleme
 
-Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi gerekir. Derlemek için JDK 25 ve Maven 3.9+ ile `mvn verify` çalıştırın; JAR `target/` klasörüne yazılır.
+Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi gerekir. Derlemek için JDK 25 ve Maven 3.9+ ile `mvn verify` çalıştırın; JAR `target/` klasörüne yazılır. PlaceholderAPI genişlemesi `extensions/placeholderapi` içinde aynı şekilde derlenir.
+
+Derleme yeniden üretilebilir: dosya zaman damgaları `project.build.outputTimestamp` ile sabittir, bağımlılık ve eklenti sürümleri sabitlenmiştir (Paper API yalnız derlemede kullanılan bir snapshot'tır, pakete girmez) ve metin dosyaları LF satır sonuyla alınır. Aynı commit aynı JDK ile derlendiğinde JAR'lar bayt bayt aynı olur; 0.1.0 JDK 25.0.2 ile derlenmiştir. `sha256sum` ile karşılaştırabilirsiniz.
 
 ### Komutlar
 

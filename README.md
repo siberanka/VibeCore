@@ -3,7 +3,7 @@
 [Türkçe](README.tr.md)
 
 [![Status](https://img.shields.io/badge/status-under%20development-orange)](#development-status)
-[![Version](https://img.shields.io/badge/version-0.1.0--SNAPSHOT-6d5dfc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.1.0-6d5dfc)](CHANGELOG.md)
 [![Paper](https://img.shields.io/badge/Paper-1.21.4%2B-3fa9f5)](docs/COMPATIBILITY.md)
 [![Java](https://img.shields.io/badge/Java-21%2B-e76f00)](docs/COMPATIBILITY.md)
 [![License: VibeCore License (PolyForm Noncommercial 1.0.0 with additional terms)](https://img.shields.io/badge/license-VibeCore%20License%20%28PolyForm%20NC%20%2B%20terms%29-blue.svg)](LICENSE)
@@ -12,7 +12,7 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 
 ## Development status
 
-> **VibeCore is under construction.** There is no release yet. The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change before the first release.
+> **VibeCore is under construction.** 0.1.0 is a release candidate that has not been published yet. The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change before the first release.
 
 | Area | Status |
 | --- | --- |
@@ -54,7 +54,9 @@ Requirements: JDK 25 and Apache Maven 3.9 or newer.
 mvn verify
 ```
 
-The plugin JAR is written to `target/`.
+The plugin JAR is written to `target/`. The PlaceholderAPI expansion is built the same way in `extensions/placeholderapi`.
+
+Builds are reproducible: entry timestamps are fixed by `project.build.outputTimestamp`, dependency and plugin versions are pinned (the Paper API is a snapshot that is only compiled against, not packaged) and text files are checked out with LF endings. Building the same commit with the same JDK gives byte-identical JARs; 0.1.0 was built with JDK 25.0.2. Compare with `sha256sum`.
 
 ## Commands and permissions
 
