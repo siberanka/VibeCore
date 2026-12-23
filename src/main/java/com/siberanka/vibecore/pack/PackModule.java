@@ -352,6 +352,16 @@ public final class PackModule implements VibeModule, Listener {
     private record Compiled(Result<Build> result, PackCompiler.Output pack) {
     }
 
+    /** Enlarged copies of drawn badges in packs/badges/, to look at without joining the server. */
+    private void writePreviews(PackSource source) throws IOException {
+        Path folder = packFile.resolveSibling("badges");
+        for (PackSource.Glyph glyph : source.glyphs().values()) {
+            if (glyph.id().startsWith("badge_")) {
+                AtomicFiles.write(folder.resolve(glyph.id() + ".png"), glyph.image().enlarged(8));
+            }
+        }
+    }
+
     private Compiled compileAndWrite(StableIdRegistry working) throws IOException {
         Result<PackSource> source = PackSource.load(plugin.getDataFolder().toPath());
         if (!source.isAccepted()) {
@@ -364,6 +374,7 @@ public final class PackModule implements VibeModule, Listener {
         PackCompiler.Output pack = output.orThrow();
         AtomicFiles.writeString(registryFile, working.serialize());
         AtomicFiles.write(packFile, pack.zip());
+        writePreviews(source.orThrow());
         AtomicFiles.writeString(packFile.resolveSibling("vibecore-java.sha1"), pack.sha1() + "\n");
         Build build = new Build(pack.sha1(), pack.zip().length, pack.glyphs().size(),
                 source.orThrow().items().size(), Instant.now());

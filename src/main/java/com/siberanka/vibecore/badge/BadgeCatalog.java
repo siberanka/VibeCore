@@ -28,6 +28,8 @@ import net.kyori.adventure.text.minimessage.MiniMessage;
  * name: "&lt;gold&gt;VIP"
  * description: "&lt;gray&gt;Supporters of the server"
  * </pre>
+ *
+ * <p>Instead of {@code glyph}, a {@code style} section draws the picture; see {@link BadgeArt}.
  */
 public record BadgeCatalog(Map<Identifier, Badge> badges) {
 
@@ -73,8 +75,12 @@ public record BadgeCatalog(Map<Identifier, Badge> badges) {
             found.addAll(migrated.problems());
             if (migrated.isAccepted()) {
                 MapReader reader = MapReader.root(migrated.orThrow());
-                reader.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "glyph", "name", "description"));
-                String glyph = reader.text("glyph", "", 32);
+                reader.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "glyph", "style", "name", "description"));
+                boolean drawn = reader.has("style");
+                if (drawn && reader.has("glyph")) {
+                    reader.report("glyph", "source", "set either glyph or style");
+                }
+                String glyph = drawn ? BadgeArt.glyphId(entry.getKey()) : reader.text("glyph", "", 32);
                 String name = reader.text("name", entry.getKey().path(), MAX_TEXT);
                 String description = reader.text("description", "", MAX_TEXT);
                 if (!glyphs.contains(glyph)) {

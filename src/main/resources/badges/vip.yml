@@ -1,0 +1,8 @@
+# A badge drawn by VibeCore. Build the pack (/vibecore pack build), then
+# /vibecore badge preview vip. Enlarged pictures are written to packs/badges/.
+schema-version: 1
+name: "<gold>VIP"
+description: "<gray>Supporters of the server"
+style:
+  text: "★ VIP"
+  preset: gold

@@ -81,21 +81,44 @@ public record AssetImage(byte[] bytes, int width, int height, String sha256) {
         }
     }
 
-    /** Columns up to and including the rightmost one that has a visible pixel; 0 for a blank picture. */
-    public int visibleWidth() {
+    /** The pixels of the validated picture. */
+    public BufferedImage decode() {
         try {
-            BufferedImage image = ImageIO.read(new ByteArrayInputStream(bytes));
-            for (int x = image.getWidth() - 1; x >= 0; x--) {
-                for (int y = 0; y < image.getHeight(); y++) {
-                    if (image.getRGB(x, y) >>> 24 != 0) {
-                        return x + 1;
-                    }
-                }
-            }
-            return 0;
+            return ImageIO.read(new ByteArrayInputStream(bytes));
         } catch (IOException impossible) {
             throw new IllegalStateException(impossible);
         }
+    }
+
+    /** A PNG of this picture scaled up with sharp pixels, for previews. */
+    public byte[] enlarged(int factor) {
+        BufferedImage source = decode();
+        BufferedImage target = new BufferedImage(source.getWidth() * factor, source.getHeight() * factor,
+                BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < target.getHeight(); y++) {
+            for (int x = 0; x < target.getWidth(); x++) {
+                target.setRGB(x, y, source.getRGB(x / factor, y / factor));
+            }
+        }
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            ImageIO.write(target, "png", out);
+            return out.toByteArray();
+        } catch (IOException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
+    /** Columns up to and including the rightmost one that has a visible pixel; 0 for a blank picture. */
+    public int visibleWidth() {
+        BufferedImage image = decode();
+        for (int x = image.getWidth() - 1; x >= 0; x--) {
+            for (int y = 0; y < image.getHeight(); y++) {
+                if (image.getRGB(x, y) >>> 24 != 0) {
+                    return x + 1;
+                }
+            }
+        }
+        return 0;
     }
 
     static String sha256(byte[] bytes) {

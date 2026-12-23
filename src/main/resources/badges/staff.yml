@@ -1,0 +1,8 @@
+# Every colour can be set on its own; Turkish letters are part of the font.
+schema-version: 1
+name: "<red>Yönetici"
+style:
+  text: "YÖNETİCİ"
+  preset: ruby
+  border: "#3b040f"
+  text-color: ["#ffffff", "#ffd0d0"]

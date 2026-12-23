@@ -239,7 +239,17 @@ Bunun yerine en çok 64 anahtar kare (mutlak pozlar, kesin artan zamanlar) veril
 
 ### Rütbe rozetleri
 
-`modules.badge: true` ile açılır. `badges/` klasöründeki bir rozet, `assets/pack.yml` içindeki bir glyph'i ad ve açıklamayla adlandırır. `/vibecore badge list [arama]` rozetleri kimlik veya ada göre bulur (Türkçe noktalı ve noktasız i iki yönde de eşleşir); `/vibecore badge preview <rozet>` karakteri, `XXXX` kaçışını, kod noktasını ve `<glyph:id>` etiketini tıklayıp kopyalanabilir biçimde gösterir. Rozet yalnız bir resimdir; hiçbir yetki veya grup vermez.
+`modules.badge: true` ile açılır (resimler için `modules.pack: true` de gerekir). `badges/` klasöründeki bir rozetin adı, açıklaması ve ya `assets/pack.yml` içindeki bir `glyph`'i ya da VibeCore'un sizin için çizdiği bir `style` bölümü vardır (`vip`, `mvp` ve `staff` paketle gelir):
+
+```yaml
+schema-version: 1
+name: "<gold>VIP"
+style:
+  text: "★ VIP"        # en fazla 16: büyük harf, rakam, noktalama, Türkçe harfler, ★ ♦ ♥ ✔
+  preset: gold         # gold, diamond, emerald, ruby, amethyst, iron, dark
+```
+
+Bir style şunları değiştirebilir: `background` ve `text-color` (tek `"#RRGGBB"`/`"#RRGGBBAA"` renk, gradyan için iki renk veya `none`), `gradient` (`vertical` satır satır veya `horizontal`), `border` ve `shadow` (renk veya `none`), `highlight`, `rounded`, `icon` (`assets/images/` içinden en fazla 16x9 PNG), `padding` (1-6), `spacing` (0-3), `height` ve `ascent`. Resimler 11 piksel yüksekliğindedir; pikseller keskin kalsın diye `height: 11` bırakın. Paket derlemesi `badge_<dosya adı>` glyph'ini ekler (`<glyph:badge_vip>`) ve büyütülmüş bir kopyayı `packs/badges/` klasörüne yazar. `/vibecore badge list [arama]` rozetleri kimlik veya ada göre bulur (Türkçe noktalı ve noktasız i iki yönde de eşleşir); `/vibecore badge preview <rozet>` karakteri, `XXXX` kaçışını, kod noktasını ve `<glyph:id>` etiketini tıklayıp kopyalanabilir biçimde gösterir. `%vibecore_badge_vip%` (PlaceholderAPI genişlemesiyle) karakteri ön ek olarak verir; paketin `default-font` ayarıyla her yerde görünür. Rozet yalnız bir resimdir; hiçbir yetki veya grup vermez.
 
 ### Kaynak paketi
 

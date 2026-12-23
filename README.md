@@ -309,7 +309,17 @@ A keyframe has `time` (seconds, up to 3600), `x`, `y`, `z` (blocks, up to 16), `
 
 ## Rank badges
 
-Enable the module with `modules.badge: true`. A badge in `badges/` names a glyph from `assets/pack.yml` with a display name and description. `/vibecore badge list [search]` finds badges by id or name (Turkish dotted and dotless i match either way) and `/vibecore badge preview <badge>` shows the badge with click-to-copy forms: the character, its `XXXX` escape, its code point and the `<glyph:id>` tag for chat, tab or name-tag plugins. A badge is only a picture: it never grants a permission or a group.
+Enable the module with `modules.badge: true` (and `modules.pack: true` for the pictures). A badge in `badges/` has a display name, a description and either a `glyph` from `assets/pack.yml` or a `style` that VibeCore draws for you (`vip`, `mvp` and `staff` are bundled):
+
+```yaml
+schema-version: 1
+name: "<gold>VIP"
+style:
+  text: "★ VIP"        # up to 16: capitals, digits, punctuation, Turkish letters, ★ ♦ ♥ ✔
+  preset: gold         # gold, diamond, emerald, ruby, amethyst, iron, dark
+```
+
+A style may override `background` and `text-color` (one `"#RRGGBB"`/`"#RRGGBBAA"` colour, two for a gradient, or `none`), `gradient` (`vertical` row by row, or `horizontal`), `border` and `shadow` (a colour or `none`), `highlight`, `rounded`, `icon` (a PNG of at most 16x9 from `assets/images/`), `padding` (1 to 6), `spacing` (0 to 3), `height` and `ascent`. Pictures are 11 pixels high; keep `height: 11` for sharp pixels. The pack build adds the glyph `badge_<file name>` (used by `<glyph:badge_vip>`) and writes an enlarged copy to `packs/badges/`. `/vibecore badge list [search]` finds badges by id or name (Turkish dotted and dotless i match either way) and `/vibecore badge preview <badge>` shows the badge with click-to-copy forms: the character, its `XXXX` escape, its code point and the `<glyph:id>` tag for chat, tab or name-tag plugins. `%vibecore_badge_vip%` (with the PlaceholderAPI expansion) gives the character for prefixes; it renders through the pack's `default-font`. A badge is only a picture: it never grants a permission or a group.
 
 ## Resource pack
 

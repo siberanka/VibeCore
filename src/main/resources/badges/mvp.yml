@@ -1,0 +1,6 @@
+schema-version: 1
+name: "<aqua>MVP"
+style:
+  text: MVP
+  preset: diamond
+  gradient: horizontal

@@ -6,6 +6,7 @@
 
 - Menu, shop and hub screens take `background: <id>` from `assets/pack.yml`, either a picture drawn by VibeCore (dark or light chest panels, four bundled) or your own PNG; titles stay in place through negative advances, also shown to `<space:pixels>` in any text.
 - `model:` accepts a bare pack item id on menu items, shop entries and shop categories and is checked against the pack; the built-in `invisible` model and `hide-tooltip` make click areas over a background.
+- Badges can be drawn from a `style` section (colour presets, gradients, border, shadow, highlight, icon, Turkish letters) instead of naming an image; `vip`, `mvp` and `staff` are bundled and enlarged previews are written to `packs/badges/`.
 - The pack also appends its characters to the default font (`default-font`, on by default), so glyphs written by other plugins render.
 - Cursor screens support permission-gated tabs and private chat text input bound to player or session variables.
 - Hologram slides support item and block lines. Media follows the design animation and the per-viewer display lifecycle.

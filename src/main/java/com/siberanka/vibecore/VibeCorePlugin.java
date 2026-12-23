@@ -69,7 +69,7 @@ public final class VibeCorePlugin extends JavaPlugin {
                 "shops/example.yml", "shops/hub.yml", "huds/example.yml", "popups/example.yml",
                 "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml",
                 "holograms/media.yml", "screens/example.yml",
-                "screens/admin.yml", "assets/pack.yml")) {
+                "screens/admin.yml", "assets/pack.yml", "badges/vip.yml", "badges/mvp.yml", "badges/staff.yml")) {
             if (!new File(getDataFolder(), resource).exists()) {
                 saveResource(resource, false);
             }

@@ -1,5 +1,6 @@
 package com.siberanka.vibecore.pack;
 
+import com.siberanka.vibecore.badge.BadgeArt;
 import com.siberanka.vibecore.core.config.CoreStateLoader;
 import com.siberanka.vibecore.core.io.AtomicFiles;
 import com.siberanka.vibecore.core.validation.MapReader;
@@ -72,10 +73,14 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
     }
 
     public static Result<PackSource> load(Path dataFolder) {
+        Result<Map<String, BadgeArt.Picture>> badges = BadgeArt.load(dataFolder);
+        if (!badges.isAccepted()) {
+            return Result.rejected(badges.problems());
+        }
         Path assets = dataFolder.resolve("assets");
         Path file = assets.resolve("pack.yml");
         if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
-            return Result.accepted(empty());
+            return Result.accepted(new PackSource(badgeGlyphs(badges.orThrow()), Map.of()));
         }
         List<Problem> problems = new ArrayList<>();
         Map<String, Object> document = CoreStateLoader.readYaml(file, "assets/pack.yml", problems);
@@ -135,6 +140,12 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
                 items.put(id, new Item(id, read.orThrow()));
             }
         }
+        badgeGlyphs(badges.orThrow()).forEach((id, glyph) -> {
+            if (glyphs.putIfAbsent(id, glyph) != null) {
+                problems.add(new Problem("assets/pack.yml: glyphs." + id, "duplicate",
+                        "a badge with a style already uses this id"));
+            }
+        });
         Map<String, Background> backgrounds = new TreeMap<>();
         for (String id : backgroundSection.keys()) {
             background(images, id, backgroundSection.section(id), problems)
@@ -145,6 +156,13 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             return Result.rejected(problems);
         }
         return Result.accepted(new PackSource(glyphs, items, backgrounds, defaultFont));
+    }
+
+    private static Map<String, Glyph> badgeGlyphs(Map<String, BadgeArt.Picture> pictures) {
+        Map<String, Glyph> glyphs = new TreeMap<>();
+        pictures.forEach((id, picture) ->
+                glyphs.put(id, new Glyph(id, picture.image(), picture.height(), picture.ascent())));
+        return glyphs;
     }
 
     /** One background: an image file, or a panel drawn for a chest screen of {@code rows} rows. */
