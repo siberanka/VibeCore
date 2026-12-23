@@ -18,7 +18,7 @@ An existing `config.yml` is not rewritten. Keys it does not have use these defau
 
 Behaviour that became stricter in 0.1.0:
 
-- Every command that opens a shop needs `vibecore.shop.open`.
+- Opening a shop by any path, including a menu's `open` effect, needs `vibecore.shop.open`.
 - A HUD with a condition cannot be picked by a player it excludes.
 - YAML files whose aliases expand into a very large document, and resource packs over the import limits, are refused.
 - The built-in pack host closes requests that do not arrive within ten seconds.

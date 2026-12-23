@@ -41,7 +41,7 @@ First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is of
 - Imported resource packs are bounded in every entry, and in the size and nesting of their JSON files.
 - The built-in pack host closes requests that do not arrive in time and connections that find no free slot, and counts one IPv6 /64 as one client.
 - A player can no longer pick a HUD whose condition excludes them, whether it checks a permission, group or other data.
-- Shops need `vibecore.shop.open` through every command, including open-commands and `/vibecore menu open`.
+- Shops need `vibecore.shop.open` however they are opened: commands, open-commands, the `open` effect of a menu or screen, the hub and Bedrock forms.
 - Command templates refuse unusual player names and server control commands written with a namespace.
 - Hologram saves can no longer land out of order, and damaged files or a legacy colour sign are reported instead of raising an error.
 

@@ -306,18 +306,25 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
     /**
-     * Whether a command sender may open this menu by command. A shop's menu needs the shop permission as
-     * well, however the command that asks for it is written.
+     * Whether a command sender may open this menu. A shop's menu needs the shop permission as well,
+     * however it is asked for.
      */
     public boolean mayOpenByCommand(CommandSender sender, MenuDefinition menu) {
+        return allowed(shopMenuIds(), menu, sender::hasPermission);
+    }
+
+    /** The menus generated for the shops, and their hub. */
+    private Set<Identifier> shopMenuIds() {
         Set<Identifier> shopMenus = new HashSet<>();
         hubMenu().ifPresent(hub -> shopMenus.add(hub.id()));
         shops().forEach(shop -> shopMenu(shop).ifPresent(found -> shopMenus.add(found.id())));
-        return mayOpenByCommand(shopMenus, menu.id(), sender::hasPermission);
+        return shopMenus;
     }
 
-    static boolean mayOpenByCommand(Set<Identifier> shopMenus, Identifier menu, Predicate<String> has) {
-        return !shopMenus.contains(menu) || has.test(SHOP_PERMISSION);
+    /** The one rule for opening and using a menu: its own permission, and the shop permission for shops. */
+    static boolean allowed(Set<Identifier> shopMenus, MenuDefinition menu, Predicate<String> has) {
+        return (!shopMenus.contains(menu.id()) || has.test(SHOP_PERMISSION))
+                && menu.permissionNode().map(has::test).orElse(true);
     }
 
     /** The generated menu of a shop. */
@@ -332,8 +339,9 @@ public final class MenuModule implements VibeModule, Listener {
     }
 
 
+    /** Checked when a menu opens, from a command, an effect, the hub or a screen, and again on each click. */
     public boolean mayOpen(Player viewer, MenuDefinition menu) {
-        return menu.permissionNode().map(viewer::hasPermission).orElse(true);
+        return allowed(shopMenuIds(), menu, viewer::hasPermission);
     }
 
     public Optional<MenuSession> session(UUID viewer) {
