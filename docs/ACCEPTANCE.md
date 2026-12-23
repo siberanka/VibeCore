@@ -21,6 +21,7 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 | Admin panel | 13 | Chat fallback, module and setting changes from console and panel with comments and line endings kept, whitelist and not-implemented refusals, locale switch, cursor panel toggle, permission refusals |
 | Tabs, text input, item and block holograms, custom currency | 29 | Tab hover, click, wheel and action switching, hidden widgets inert, private chat answers including a quick second message, pattern refusal, cancel word, prompt ended on screen close, per-viewer item and block displays with spin and cleanup, buy, sell and sell-all in a variable-backed currency, shop log |
 | Pack art, badges, sidebar and permission data | 29 | Backgrounds and opt-in default-font entries in the built pack, drawn badge glyphs and previews, pack-font menu and shop titles, page change reopening with clicks still handled, item models and hidden tooltips, sidebar lines and conditions with nothing resent, main scoreboard and teams restored on hide, module disable and quit, Vault balance and LuckPerms group and prefix |
+| Badge layers, pack merging, history and new effects | 18 | Layered badge with a fixed character in the built pack, imported font providers, licence and hash records, conflict rejection and keep-first, slot highlight sprites, undo, redo and their permission including unbuilt edits, a reload during a build, the proxy message and the https link with a plain http address refused |
 
 ### Real client
 
@@ -39,7 +40,8 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 
 ## Not yet checked
 
-- In a real client: custom glyphs, badges, menu icons and screen backgrounds from the pack, the HUD sidebar, item and block hologram lines, keyframe loops and cursor feel as judged by a person.
+- In a real client: custom glyphs, badges, menu icons and screen backgrounds from the pack, the HUD sidebar, the replaced slot highlight, merged packs, item and block hologram lines, keyframe loops and cursor feel as judged by a person.
+- A transfer through a real BungeeCord or Velocity proxy (only the plugin message was checked).
 - Bedrock clients, high latency, multi-player load and performance on recorded hardware.
 - Paper builds other than 1.21.4.
 
