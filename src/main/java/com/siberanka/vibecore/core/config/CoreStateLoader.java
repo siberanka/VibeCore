@@ -16,6 +16,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.function.Function;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.InvalidConfigurationException;
@@ -171,6 +172,11 @@ public final class CoreStateLoader {
                     problems.add(new Problem(label, "size", "file exceeds " + MAX_FILE_BYTES + " characters"));
                     return null;
                 }
+            }
+            Optional<String> refusal = YamlGuard.refusal(text.toString());
+            if (refusal.isPresent()) {
+                problems.add(new Problem(label, "syntax", refusal.get()));
+                return null;
             }
             yaml.loadFromString(text.toString());
         } catch (InvalidConfigurationException invalid) {
