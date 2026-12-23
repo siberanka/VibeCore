@@ -28,6 +28,7 @@ public final class PackImports {
     private static final long MAX_ARCHIVE = 32L * 1024 * 1024;
     private static final long MAX_UNPACKED = 128L * 1024 * 1024;
     private static final int MAX_FILES = 8192;
+    private static final int MAX_ENTRIES = 2 * MAX_FILES;
     private static final Pattern ASSET = Pattern.compile("assets/[a-z0-9_.-]+/[a-z0-9_./-]+");
     private static final Pattern LICENCE = Pattern.compile("(?i)(license|licence|notice|credits)[a-z0-9_.-]{0,32}");
 
@@ -43,6 +44,7 @@ public final class PackImports {
         List<Problem> problems = new ArrayList<>();
         Path folder = dataFolder.resolve("assets").resolve("packs");
         long unpacked = 0;
+        int entries = 0;
         for (PackSource.Merge merge : wanted) {
             String at = "assets/packs/" + merge.file();
             try {
@@ -57,16 +59,20 @@ public final class PackImports {
                 try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(archive))) {
                     for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
                         String name = entry.getName();
-                        if (entry.isDirectory() || !wanted(name)) {
-                            continue;
+                        boolean keep = !entry.isDirectory() && wanted(name);
+                        byte[] content = null;
+                        // entries that are not kept are inflated too, so they count against the same limit
+                        if (keep) {
+                            content = zip.readNBytes((int) (MAX_UNPACKED - unpacked) + 1);
+                            unpacked += content.length;
+                        } else {
+                            unpacked += drain(zip, MAX_UNPACKED - unpacked);
                         }
-                        byte[] content = zip.readNBytes((int) (MAX_UNPACKED - unpacked) + 1);
-                        unpacked += content.length;
-                        if (unpacked > MAX_UNPACKED || files.size() >= MAX_FILES) {
+                        if (unpacked > MAX_UNPACKED || ++entries > MAX_ENTRIES || files.size() >= MAX_FILES) {
                             return Result.rejected(at, "size-limit", "imported packs unpack to more than "
                                     + MAX_UNPACKED / 1024 / 1024 + " MiB or " + MAX_FILES + " files");
                         }
-                        if (files.put(name, content) != null) {
+                        if (keep && files.put(name, content) != null) {
                             problems.add(new Problem(at, "duplicate", "the archive holds " + name + " twice"));
                         }
                     }
@@ -83,6 +89,16 @@ public final class PackImports {
             }
         }
         return problems.isEmpty() ? Result.accepted(List.copyOf(imports)) : Result.rejected(problems);
+    }
+
+    /** Skips the current entry, reading at most one byte more than {@code budget}. */
+    private static long drain(ZipInputStream zip, long budget) throws IOException {
+        byte[] buffer = new byte[8192];
+        long total = 0;
+        for (int read = zip.read(buffer); read >= 0 && total <= budget; read = zip.read(buffer)) {
+            total += read;
+        }
+        return total;
     }
 
     private static boolean wanted(String name) {

@@ -6,7 +6,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.Strictness;
+import com.google.gson.stream.JsonReader;
+import com.google.gson.stream.JsonToken;
 import com.siberanka.vibecore.core.validation.Problem;
+import java.io.IOException;
+import java.io.StringReader;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -28,6 +33,9 @@ final class PackMerge {
     private static final Pattern FONT = Pattern.compile("assets/[a-z0-9_.-]+/font/[a-z0-9_./-]+\\.json");
     private static final Set<String> OUR_FONTS = Set.of("assets/vibecore/font/glyphs.json",
             "assets/minecraft/font/default.json");
+    /** Far above any real font or metadata file; the parsed tree takes many times the file size. */
+    private static final int MAX_JSON_BYTES = 4 * 1024 * 1024;
+    private static final int MAX_JSON_DEPTH = 32;
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     private PackMerge() {
@@ -103,12 +111,58 @@ final class PackMerge {
 
     private static JsonArray providers(String pack, String path, byte[] content, List<Problem> problems) {
         try {
-            JsonElement providers = JsonParser.parseString(new String(content, StandardCharsets.UTF_8))
-                    .getAsJsonObject().get("providers");
+            JsonElement providers = parse(content).getAsJsonObject().get("providers");
             return providers.getAsJsonArray();
         } catch (RuntimeException invalid) {
             problems.add(new Problem("assets/packs/" + pack + ": " + path, "format", "not a font definition"));
             return null;
+        }
+    }
+
+    /** Parses JSON of bounded size and nesting; anything else is refused as not valid. */
+    private static JsonElement parse(byte[] content) {
+        if (content.length > MAX_JSON_BYTES) {
+            throw new IllegalArgumentException("too large");
+        }
+        String text = new String(content, StandardCharsets.UTF_8);
+        checkDepth(text);
+        return JsonParser.parseString(text);
+    }
+
+    /** Walks the tokens without recursion, with the tokenizer the parser uses. */
+    private static void checkDepth(String text) {
+        try (JsonReader reader = new JsonReader(new StringReader(text))) {
+            reader.setStrictness(Strictness.LENIENT);
+            int depth = 0;
+            do {
+                JsonToken token = reader.peek();
+                switch (token) {
+                    case BEGIN_ARRAY -> {
+                        reader.beginArray();
+                        depth++;
+                    }
+                    case BEGIN_OBJECT -> {
+                        reader.beginObject();
+                        depth++;
+                    }
+                    case END_ARRAY -> {
+                        reader.endArray();
+                        depth--;
+                    }
+                    case END_OBJECT -> {
+                        reader.endObject();
+                        depth--;
+                    }
+                    case NAME -> reader.nextName();
+                    case END_DOCUMENT -> throw new IllegalArgumentException("unfinished");
+                    default -> reader.skipValue();
+                }
+                if (depth > MAX_JSON_DEPTH) {
+                    throw new IllegalArgumentException("nested too deeply");
+                }
+            } while (depth > 0);
+        } catch (IOException invalid) {
+            throw new IllegalArgumentException("not valid JSON", invalid);
         }
     }
 
@@ -136,7 +190,7 @@ final class PackMerge {
     /** VibeCore writes the pack metadata, so sections that change how a pack loads cannot be merged. */
     private static void metadata(String pack, byte[] content, List<Problem> problems) {
         try {
-            JsonObject meta = JsonParser.parseString(new String(content, StandardCharsets.UTF_8)).getAsJsonObject();
+            JsonObject meta = parse(content).getAsJsonObject();
             for (String section : List.of("overlays", "filter")) {
                 if (meta.has(section)) {
                     problems.add(new Problem("assets/packs/" + pack + ": pack.mcmeta", "unsupported",
