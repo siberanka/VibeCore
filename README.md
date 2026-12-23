@@ -259,7 +259,9 @@ Enable the module with `modules.hud: true`. HUDs are YAML files in `huds/` and p
 
 - Each player sees the first HUD, by highest `priority` and then name, whose `when` condition holds. Conditions and text use the same variables, data, PlaceholderAPI and glyph tags as menus.
 - A HUD has an `actionbar` text, a `bossbar` (text, colour, overlay and progress as `value`/`max`), a `sidebar` or any mix of them, refreshed every `refresh-ticks` (5 to 200). Text is only re-sent when it changed or the action bar is about to fade.
-- A `sidebar` has a `title` and 1 to 15 `lines`; a line is text or `{text, when}` (left out while the condition fails), and `""` is a blank line. Score numbers are hidden. It uses a scoreboard of its own for each player and puts the previous one back when the HUD hides it, changes or the module stops. If another plugin gives the player a different scoreboard, that one is left alone. While the sidebar is shown, name-tag teams of the server's main scoreboard do not apply to that player, so do not combine it with a plugin that relies on them. Health, hunger, armour, experience and hotbar cannot be hidden per player by a server.
+- A `sidebar` has a `title` and 1 to 15 `lines`; a line is text or `{text, when}` (left out while the condition fails), and `""` is a blank line. Score numbers are hidden. It uses a scoreboard of its own for each player and puts the previous one back when the HUD hides it, changes or the module stops. If another plugin gives the player a different scoreboard, that one is left alone. The previous scoreboard is also put back on quit, reload and disable. Health, hunger, armour, experience and hotbar cannot be hidden per player by a server.
+
+> **Name-tag teams:** a sidebar gives the player a scoreboard of their own. While it shows, the teams of the server's main scoreboard (name-tag prefixes, colours, visibility and collision rules) do not apply to what that player sees. Do not use a `sidebar` together with a plugin that relies on those teams.
 
 ```yaml
 sidebar:

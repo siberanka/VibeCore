@@ -13,6 +13,8 @@ bossbar:
 
 # A sidebar (the list on the right) with up to 15 lines. Remove the leading
 # "# " to use it; the player's previous scoreboard returns when it is hidden.
+# Note: the player gets a scoreboard of their own while it shows, so name-tag
+# teams of the main scoreboard do not apply to them until it is gone.
 # sidebar:
 #   title: "<gold><bold>My Server"
 #   lines:

@@ -11,6 +11,8 @@ locale: en
 
 # Feature modules. A module reports one of: enabled, disabled,
 # not-implemented, unsupported or failed in /vibecore status.
+# hud: a HUD with a sidebar gives each player a scoreboard of their own, so the
+# name-tag teams of the main scoreboard do not apply to them while it shows.
 # pack: see assets/pack.yml; "default-font: true" there shows badges in the chat
 # of other plugins.
 modules:
