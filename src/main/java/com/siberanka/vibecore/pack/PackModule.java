@@ -68,6 +68,8 @@ public final class PackModule implements VibeModule, Listener {
     private final Path packFile;
     private final AtomicBoolean building = new AtomicBoolean();
     private final DesignHistory history;
+    /** Set when files changed while a build or restore ran; only touched on the server thread. */
+    private boolean rebuild;
     private volatile StableIdRegistry registry;
     private volatile Build lastBuild;
     private volatile List<Problem> lastProblems = List.of();
@@ -290,8 +292,8 @@ public final class PackModule implements VibeModule, Listener {
             problems.addAll(source.problems());
             return problems;
         }
-        build(result -> {
-        });
+        rebuild = !build(result -> {
+        }) && building.get();
         return problems;
     }
 
@@ -348,8 +350,16 @@ public final class PackModule implements VibeModule, Listener {
                 lastProblems = result.problems();
             }
             done.accept(result);
+            rebuildIfChanged();
         }));
         return true;
+    }
+
+    private void rebuildIfChanged() {
+        if (rebuild) {
+            rebuild = false;
+            build(result -> result.problems().forEach(problem -> plugin.getLogger().warning("Pack: " + problem)));
+        }
     }
 
     private record Compiled(Result<Build> result, PackCompiler.Output pack) {
@@ -395,6 +405,7 @@ public final class PackModule implements VibeModule, Listener {
             } else {
                 done.accept(Result.accepted(restored));
             }
+            rebuildIfChanged();
         }));
         return true;
     }
