@@ -78,4 +78,11 @@ class YamlExpansionTest {
         assertNotNull(read("base: &base {name: a, lore: [x, y]}\none: *base\ntwo: *base\n", problems),
                 problems::toString);
     }
+
+    @Test
+    void anEmptyKeyIsAProblemRatherThanAnException() throws IOException {
+        List<Problem> problems = new ArrayList<>();
+        assertNull(read("'': {a: 1}\n", problems));
+        assertFalse(problems.isEmpty());
+    }
 }

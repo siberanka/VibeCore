@@ -179,7 +179,8 @@ public final class CoreStateLoader {
                 return null;
             }
             yaml.loadFromString(text.toString());
-        } catch (InvalidConfigurationException invalid) {
+        } catch (InvalidConfigurationException | RuntimeException invalid) {
+            // the loader throws unchecked exceptions for some documents, such as an empty key of a section
             problems.add(new Problem(label, "syntax", "invalid YAML"));
             return null;
         }
