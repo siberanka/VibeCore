@@ -13,13 +13,15 @@ import java.util.UUID;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
-/** {@code /vibecore pack build} and {@code status}. */
+/** {@code /vibecore pack status|build|send|history|undo|redo|revert}. */
 public final class PackCommand {
 
     static final String STATUS = "vibecore.pack.status";
     static final String BUILD = "vibecore.pack.build";
     static final String SEND = "vibecore.pack.send";
     static final String SEND_ALL = "vibecore.pack.send.all";
+    static final String HISTORY = "vibecore.pack.history";
+    private static final int REVISIONS_SHOWN = 10;
     private static final int PROBLEMS_SHOWN = 8;
 
     private final VibeCorePlugin plugin;
@@ -41,6 +43,7 @@ public final class PackCommand {
             case "status" -> status(sender, module.get());
             case "build" -> build(sender, module.get());
             case "send" -> send(sender, module.get(), args);
+            case "history", "undo", "redo", "revert" -> history(sender, module.get(), action, args);
             default -> messages.send(sender, "pack.usage");
         }
     }
@@ -113,6 +116,57 @@ Map<String, Integer> counts = module.deliveryCounts();
         messages.send(sender, "pack.offered", "count", Integer.toString(offered));
     }
 
+    private void history(CommandSender sender, PackModule module, String action, String[] args) {
+        if (!sender.hasPermission(HISTORY)) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
+        if (action.equals("history")) {
+            try {
+                var revisions = module.revisions();
+                messages.send(sender, "pack.history", "count", Integer.toString(revisions.size()));
+                revisions.stream().limit(REVISIONS_SHOWN).forEach(revision -> messages.send(sender,
+                        revision.current() ? "pack.history-current" : "pack.history-entry",
+                        "number", Integer.toString(revision.number()), "time", revision.time().toString(),
+                        "size", Long.toString(revision.bytes())));
+            } catch (java.io.IOException failure) {
+                messages.send(sender, "pack.history-failed");
+            }
+            return;
+        }
+        int number = 0;
+        if (action.equals("revert")) {
+            if (args.length != 2 || !args[1].matches("[0-9]{1,8}")) {
+                messages.send(sender, "pack.usage");
+                return;
+            }
+            number = Integer.parseInt(args[1]);
+        }
+        UUID requester = sender instanceof Player player ? player.getUniqueId() : null;
+        boolean started = module.restore(PackModule.Step.valueOf(action.toUpperCase(Locale.ROOT)), number, result -> {
+            CommandSender target = requester == null ? sender : plugin.getServer().getPlayer(requester);
+            if (!result.isAccepted()) {
+                if (target != null) {
+                    messages.send(target, "pack.history-failed");
+                }
+                return;
+            }
+            if (result.orThrow().isEmpty()) {
+                if (target != null) {
+                    messages.send(target, "pack.history-none");
+                }
+                return;
+            }
+            CommandSender reporter = target == null ? plugin.getServer().getConsoleSender() : target;
+            messages.send(reporter, "pack.restored", "number", Integer.toString(result.orThrow().getAsInt()));
+            // the restored files take effect like hand edits: through a validated reload
+            plugin.reload(reporter);
+        });
+        if (!started) {
+            messages.send(sender, "command.busy");
+        }
+    }
+
     private void build(CommandSender sender, PackModule module) {
         if (!sender.hasPermission(BUILD)) {
             messages.send(sender, "command.no-permission");
@@ -145,10 +199,12 @@ Map<String, Integer> counts = module.deliveryCounts();
         if (args.length != 1) {
             return List.of();
         }
-        return List.of("build", "send", "status").stream()
+        return List.of("build", "history", "redo", "revert", "send", "status", "undo").stream()
                 .filter(action -> action.startsWith(args[0].toLowerCase(Locale.ROOT)))
                 .filter(action -> !action.equals("build") || sender.hasPermission(BUILD))
                 .filter(action -> !action.equals("send") || sender.hasPermission(SEND))
+                .filter(action -> !List.of("history", "undo", "redo", "revert").contains(action)
+                        || sender.hasPermission(HISTORY))
                 .toList();
     }
 }

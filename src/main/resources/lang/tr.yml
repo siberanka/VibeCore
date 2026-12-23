@@ -76,7 +76,13 @@ menu:
 
 pack:
   disabled: "<red>Paket modülü etkin değil.</red>"
-  usage: "<gray>Kullanım: <white>/vibecore pack status</white>, <white>build</white> veya <white>send [oyuncu|*]</white></gray>"
+  usage: "<gray>Kullanım: <white>/vibecore pack status</white>, <white>build</white>, <white>send [oyuncu|*]</white>, <white>history</white>, <white>undo</white>, <white>redo</white> veya <white>revert [numara]</white></gray>"
+  history: "<gray>Saklanan tasarım sürümü: <white><count></white></gray>"
+  history-entry: "<gray>  #<white><number></white> · <time> · <size> bayt</gray>"
+  history-current: "<gray>  #<white><number></white> · <time> · <size> bayt <green>(geçerli)</green></gray>"
+  history-none: "<yellow>Gidilecek bir sürüm yok.</yellow>"
+  history-failed: "<red>Tasarım geçmişi okunamadı veya geri yüklenemedi; konsola bakın.</red>"
+  restored: "<green><white><number></white> numaralı tasarım sürümü geri yüklendi.</green> <gray>Yeniden yükleniyor…</gray>"
   building: "<gray>Kaynak paketi oluşturuluyor…</gray>"
   built: "<green>Kaynak paketi oluşturuldu.</green> <gray>SHA-1 <white><hash></white>, <white><size></white> bayt, <white><glyphs></white> glyph, <white><items></white> item modeli.</gray>"
   rejected: "<red>Kaynak paketi oluşturulmadı: <count> sorun.</red> <gray>Önceki paket yerinde kalır.</gray>"

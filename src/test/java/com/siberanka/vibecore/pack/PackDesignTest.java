@@ -171,4 +171,33 @@ class PackDesignTest {
         source("slot-highlight: {back: coin.png}\n");
         assertFalse(PackSource.load(dataFolder).isAccepted());
     }
+
+    @Test
+    void designHistoryUndoesRedoesAndKeepsUnbuiltEdits() throws IOException {
+        DesignHistory history = new DesignHistory(dataFolder);
+        write("badges/a.yml", "one");
+        assertEquals(1, history.record(history.capture()).orElseThrow());
+        assertTrue(history.record(history.capture()).isEmpty(), "unchanged");
+        write("badges/a.yml", "two");
+        write("assets/images/new.png", png(8));
+        history.record(history.capture());
+        assertEquals(1, history.undo().orElseThrow());
+        assertEquals("one", Files.readString(dataFolder.resolve("badges/a.yml")));
+        assertFalse(Files.exists(dataFolder.resolve("assets/images/new.png")));
+        assertEquals(2, history.redo().orElseThrow());
+        assertTrue(Files.exists(dataFolder.resolve("assets/images/new.png")));
+
+        write("badges/a.yml", "three, never built");
+        assertEquals(1, history.revert(1).orElseThrow());
+        assertEquals("one", Files.readString(dataFolder.resolve("badges/a.yml")));
+        assertEquals(3, history.revisions().size());
+        assertEquals(3, history.revert(3).orElseThrow());
+        assertEquals("three, never built", Files.readString(dataFolder.resolve("badges/a.yml")));
+        assertTrue(history.redo().isEmpty());
+        history.undo();
+        write("badges/a.yml", "four");
+        history.record(history.capture());
+        assertEquals(List.of(3, 2, 1), history.revisions().stream().map(DesignHistory.Revision::number).toList());
+        assertTrue(history.revert(9).isEmpty());
+    }
 }

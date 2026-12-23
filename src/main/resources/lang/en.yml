@@ -76,7 +76,13 @@ menu:
 
 pack:
   disabled: "<red>The pack module is not enabled.</red>"
-  usage: "<gray>Usage: <white>/vibecore pack status</white>, <white>build</white> or <white>send [player|*]</white></gray>"
+  usage: "<gray>Usage: <white>/vibecore pack status</white>, <white>build</white>, <white>send [player|*]</white>, <white>history</white>, <white>undo</white>, <white>redo</white> or <white>revert [number]</white></gray>"
+  history: "<gray>Design revisions kept: <white><count></white></gray>"
+  history-entry: "<gray>  #<white><number></white> · <time> · <size> bytes</gray>"
+  history-current: "<gray>  #<white><number></white> · <time> · <size> bytes <green>(current)</green></gray>"
+  history-none: "<yellow>There is no revision to go to.</yellow>"
+  history-failed: "<red>The design history could not be read or restored; see the console.</red>"
+  restored: "<green>Restored design revision <white><number></white>.</green> <gray>Reloading…</gray>"
   building: "<gray>Building the resource pack…</gray>"
   built: "<green>Resource pack built.</green> <gray>SHA-1 <white><hash></white>, <white><size></white> bytes, <white><glyphs></white> glyph(s), <white><items></white> item model(s).</gray>"
   rejected: "<red>Resource pack not built: <count> problem(s).</red> <gray>The previous pack stays in place.</gray>"

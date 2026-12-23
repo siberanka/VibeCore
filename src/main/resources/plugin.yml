@@ -86,6 +86,9 @@ permissions:
   vibecore.pack.send.all:
     description: Offers the resource pack to every online player.
     default: op
+  vibecore.pack.history:
+    description: Lists design revisions and restores them with undo, redo and revert.
+    default: op
   vibecore.hud:
     description: Shows, hides, resets and inspects your own HUD.
     default: true
@@ -135,6 +138,7 @@ permissions:
       vibecore.pack.build: true
       vibecore.pack.send: true
       vibecore.pack.send.all: true
+      vibecore.pack.history: true
       vibecore.hud: true
       vibecore.hud.others: true
       vibecore.popup: true

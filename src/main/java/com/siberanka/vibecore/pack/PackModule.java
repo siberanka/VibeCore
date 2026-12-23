@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.OptionalInt;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -66,6 +67,7 @@ public final class PackModule implements VibeModule, Listener {
     private final Path registryFile;
     private final Path packFile;
     private final AtomicBoolean building = new AtomicBoolean();
+    private final DesignHistory history;
     private volatile StableIdRegistry registry;
     private volatile Build lastBuild;
     private volatile List<Problem> lastProblems = List.of();
@@ -93,6 +95,7 @@ public final class PackModule implements VibeModule, Listener {
         Path data = plugin.getDataFolder().toPath();
         this.registryFile = data.resolve("data").resolve("glyphs.txt");
         this.packFile = data.resolve("packs").resolve("vibecore-java.zip");
+        this.history = new DesignHistory(data);
     }
 
     @Override
@@ -362,7 +365,62 @@ public final class PackModule implements VibeModule, Listener {
         }
     }
 
+    /** A change to the design files made from the history, on a background worker. */
+    public enum Step { UNDO, REDO, REVERT }
+
+    /**
+     * Restores design files and reports the restored revision, empty when
+     * there was none, on the server thread.
+     *
+     * @return false when a build is running or the workers are full
+     */
+    public boolean restore(Step step, int number, Consumer<Result<OptionalInt>> done) {
+        if (!building.compareAndSet(false, true)) {
+            return false;
+        }
+        var submitted = workers.trySubmit(() -> switch (step) {
+            case UNDO -> history.undo();
+            case REDO -> history.redo();
+            case REVERT -> history.revert(number);
+        });
+        if (submitted.isEmpty()) {
+            building.set(false);
+            return false;
+        }
+        submitted.get().whenComplete((restored, failure) -> tasks.runOnMain(() -> {
+            building.set(false);
+            if (failure != null) {
+                plugin.getLogger().log(Level.WARNING, "Design history failed", failure);
+                done.accept(Result.rejected("history", "failure", "the files could not be restored"));
+            } else {
+                done.accept(Result.accepted(restored));
+            }
+        }));
+        return true;
+    }
+
+    public List<DesignHistory.Revision> revisions() throws IOException {
+        return history.revisions();
+    }
+
+    /** History is a convenience: a failure to record it never fails a build. */
+    private void record(byte[] snapshot) {
+        try {
+            if (snapshot != null) {
+                history.record(snapshot);
+            }
+        } catch (IOException failure) {
+            plugin.getLogger().warning("Design history not recorded: " + failure.getMessage());
+        }
+    }
+
     private Compiled compileAndWrite(StableIdRegistry working) throws IOException {
+        byte[] snapshot = null;
+        try {
+            snapshot = history.capture();
+        } catch (IOException failure) {
+            plugin.getLogger().warning("Design history not recorded: " + failure.getMessage());
+        }
         Result<PackSource> source = PackSource.load(plugin.getDataFolder().toPath());
         if (!source.isAccepted()) {
             return new Compiled(Result.rejected(source.problems()), null);
@@ -380,6 +438,7 @@ public final class PackModule implements VibeModule, Listener {
         AtomicFiles.writeString(registryFile, working.serialize());
         AtomicFiles.write(packFile, pack.zip());
         writePreviews(source.orThrow());
+        record(snapshot);
         pack.conflicts().stream().limit(20).forEach(conflict ->
                 plugin.getLogger().warning("Pack merge conflict, earlier file kept: " + conflict));
         AtomicFiles.writeString(packFile.resolveSibling("vibecore-java.sha1"), pack.sha1() + "\n");
