@@ -1,5 +1,8 @@
 package com.siberanka.vibecore.menu;
 
+import net.kyori.adventure.text.event.HoverEvent;
+import net.kyori.adventure.text.event.ClickEvent;
+import com.google.common.io.ByteStreams;
 import com.destroystokyo.paper.profile.PlayerProfile;
 import com.siberanka.vibecore.shop.ShopCurrency;
 import com.destroystokyo.paper.profile.ProfileProperty;
@@ -67,6 +70,9 @@ import org.bukkit.plugin.java.JavaPlugin;
  * re-checks its own conditions and commits its variable changes all or none.
  */
 public final class MenuModule implements VibeModule, Listener {
+
+    /** The plugin message channel proxies listen on. */
+    public static final String PROXY_CHANNEL = "BungeeCord";
 
     private static final net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer TITLE_SERIALIZER =
             net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer.builder().character('\u00a7')
@@ -801,6 +807,23 @@ public final class MenuModule implements VibeModule, Listener {
                     }
                 }
                 case "command" -> runCommand(viewer, session, arguments);
+                case "link" -> {
+                    if (navigation) {
+                        viewer.sendMessage(render(arguments.get("text"), viewer, session,
+                                session == null ? MenuArguments.NONE : session.arguments(), plan)
+                                .clickEvent(ClickEvent.openUrl(arguments.get("url")))
+                                .hoverEvent(HoverEvent.showText(Component.text(arguments.get("url")))));
+                    }
+                }
+                case "connect" -> {
+                    if (navigation) {
+                        // the proxy answers this channel; without one the player simply stays
+                        var message = ByteStreams.newDataOutput();
+                        message.writeUTF("Connect");
+                        message.writeUTF(arguments.get("server"));
+                        viewer.sendPluginMessage(context.plugin(), PROXY_CHANNEL, message.toByteArray());
+                    }
+                }
                 case "input" -> {
                     if (navigation) {
                         requestInput(viewer, session, arguments);

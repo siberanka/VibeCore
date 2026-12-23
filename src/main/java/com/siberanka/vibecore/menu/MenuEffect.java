@@ -20,6 +20,8 @@ import java.util.Set;
  * emit: {type: sound, sound: entity.experience_orb.pickup, volume: 1, pitch: 1.2}
  * emit: {type: open, menu: shop/page-2}
  * emit: {type: close}
+ * emit: {type: connect, server: lobby}         # send through a BungeeCord or Velocity proxy
+ * emit: {type: link, url: "https://store.example.com", text: "&lt;green&gt;Open the store"}   # clickable chat link
  * emit: {type: refresh}
  * emit: {type: money-take, amount: 10.5}        # needs an economy provider
  * emit: {type: money-give, amount: 10}
@@ -44,6 +46,8 @@ public final class MenuEffect {
             Map.entry("sound", Set.of("sound", "volume", "pitch")),
             Map.entry("open", Set.of("menu", "page")),
             Map.entry("close", Set.of()),
+            Map.entry("connect", Set.of("server")),
+            Map.entry("link", Set.of("url", "text")),
             Map.entry("refresh", Set.of()),
             Map.entry("money-take", Set.of("amount", "times", "currency")),
             Map.entry("money-give", Set.of("amount", "times", "currency")),
@@ -106,7 +110,7 @@ public final class MenuEffect {
         Set<String> allowed = ARGUMENTS.get(emit.type());
         if (allowed == null) {
             problems.add(new Problem(path + ".type", "unknown-effect", "use message, sound, open, close, refresh,"
-                    + " page, quantity, money-take, money-give, item-take, item-give, sell-all, command, input or admin"));
+                    + " connect, link, page, quantity, money-take, money-give, item-take, item-give, sell-all, command, input or admin"));
             return;
         }
         for (String name : emit.arguments().keySet()) {
@@ -131,6 +135,21 @@ public final class MenuEffect {
                 }
                 range(path + ".volume", arguments.get("volume"), 0, 4, problems);
                 range(path + ".pitch", arguments.get("pitch"), 0.5, 2, problems);
+            }
+            case "connect" -> {
+                if (!arguments.getOrDefault("server", "").matches("[A-Za-z0-9_.-]{1,64}")) {
+                    problems.add(new Problem(path + ".server", "format", "expected a server name of the proxy"));
+                }
+            }
+            case "link" -> {
+                if (!webAddress(arguments.getOrDefault("url", ""))) {
+                    problems.add(new Problem(path + ".url", "format",
+                            "expected a fixed https:// address without a user name"));
+                }
+                PanelTags.validate(path + ".text", arguments.getOrDefault("text", ""), problems);
+                if (arguments.getOrDefault("text", "").isEmpty()) {
+                    problems.add(new Problem(path + ".text", "missing", "a link needs text"));
+                }
             }
             case "input" -> {
                 if (!Identifier.parse(path + ".var", arguments.get("var")).isAccepted()) {
@@ -246,6 +265,19 @@ public final class MenuEffect {
             }
             default -> {
             }
+        }
+    }
+
+    /** Only plain https addresses: what a player is offered to open is exactly what the file says. */
+    private static boolean webAddress(String url) {
+        if (url.length() > 256 || !url.startsWith("https://")) {
+            return false;
+        }
+        try {
+            java.net.URI address = new java.net.URI(url);
+            return address.getHost() != null && address.getRawUserInfo() == null;
+        } catch (java.net.URISyntaxException invalid) {
+            return false;
         }
     }
 

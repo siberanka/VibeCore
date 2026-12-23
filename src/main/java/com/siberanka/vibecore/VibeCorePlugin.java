@@ -67,6 +67,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         // pack content changes the pack hash, so examples of it are only written on a first install
         boolean firstInstall = !new File(getDataFolder(), "config.yml").exists();
         saveDefaultConfig();
+        getServer().getMessenger().registerOutgoingPluginChannel(this,
+                com.siberanka.vibecore.menu.MenuModule.PROXY_CHANNEL);
         for (String resource : List.of("variables.yml", "menus/example.yml", "menus/paged.yml",
                 "shops/example.yml", "shops/hub.yml", "huds/example.yml", "popups/example.yml",
                 "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml",

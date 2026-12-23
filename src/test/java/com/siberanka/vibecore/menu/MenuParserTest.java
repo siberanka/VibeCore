@@ -170,4 +170,33 @@ class MenuParserTest {
         document.put("schema-version", 2);
         assertEquals("future-version", parse(document).problems().getFirst().code());
     }
+    @Test
+    void proxyAndLinkEffectsAcceptOnlyPlainValues() {
+        for (String good : java.util.List.of("{type: connect, server: lobby-1}",
+                "{type: link, url: \"https://store.example.com/x?a=1\", text: Store}")) {
+            assertTrue(effect(good).isEmpty(), good);
+        }
+        for (String bad : java.util.List.of("{type: connect, server: \"a b\"}", "{type: connect}",
+                "{type: link, url: \"http://example.com\", text: x}",
+                "{type: link, url: \"https://user@example.com\", text: x}",
+                "{type: link, url: \"https://{arg1}\", text: x}", "{type: link, url: \"https://example.com\"}")) {
+            assertFalse(effect(bad).isEmpty(), bad);
+        }
+    }
+
+    private static java.util.List<com.siberanka.vibecore.core.validation.Problem> effect(String emit) {
+        var yaml = new org.bukkit.configuration.file.YamlConfiguration();
+        try {
+            yaml.loadFromString("e: " + emit);
+        } catch (org.bukkit.configuration.InvalidConfigurationException invalid) {
+            throw new AssertionError(invalid);
+        }
+        java.util.Map<String, String> arguments = new java.util.LinkedHashMap<>();
+        var section = yaml.getConfigurationSection("e");
+        section.getKeys(false).stream().filter(key -> !key.equals("type"))
+                .forEach(key -> arguments.put(key, section.getString(key)));
+        return MenuEffect.validate("x", java.util.List.of(
+                new com.siberanka.vibecore.logic.Action.Emit(section.getString("type"), arguments)));
+    }
+
 }
