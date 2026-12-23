@@ -39,7 +39,7 @@ First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is of
 - Chat typed shortly after a menu or screen text answer is no longer broadcast: it is held for `chat-input.grace-millis` (default 1500) and the player is told the answer was already received.
 - YAML files are refused when their aliases multiply into a huge document or refer to themselves, and when they hold serialised objects.
 - Imported resource packs are bounded in every entry, and in the size and nesting of their JSON files.
-- The built-in pack host closes requests that do not arrive in time and connections that find no free slot, and counts one IPv6 /64 as one client.
+- The built-in pack host closes requests that do not arrive in time and connections that find no free slot, counts one IPv6 /64 as one client and lets one public address use only part of the download turns. Public servers should still prefer `pack.url` or a reverse proxy.
 - A player can no longer pick a HUD whose condition excludes them, whether it checks a permission, group or other data.
 - Shops need `vibecore.shop.open` however they are opened: commands, open-commands, the `open` effect of a menu or screen, the hub and Bedrock forms.
 - Command templates refuse unusual player names and server control commands written with a namespace.

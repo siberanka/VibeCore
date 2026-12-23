@@ -8,8 +8,10 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.util.HexFormat;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
@@ -22,6 +24,7 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.LongAdder;
 import java.util.function.LongSupplier;
+import java.util.function.Predicate;
 
 /**
  * Minimal HTTP host for the one built resource pack, using only the JDK.
@@ -30,6 +33,7 @@ import java.util.function.LongSupplier;
  * string and never mapped to a file. Connections are handled by a bounded pool
  * that is larger than the number of downloads sent at once, so players arriving
  * together wait their turn and unfinished requests do not keep the others out.
+ * One public address can only occupy part of the download turns at a time.
  * Each client address is throttled, and a watchdog interrupts requests that do not
  * arrive or transfers that do not finish in time, which closes the connection.
  */
@@ -57,6 +61,7 @@ public final class PackHost {
     /** How long a client may take to send its request. */
     private static final long REQUEST_SECONDS = 10;
     private final ThreadLocal<Deadline> deadline = new ThreadLocal<>();
+    private final int perAddress;
 
     private final LongAdder requests = new LongAdder();
     private final LongAdder served = new LongAdder();
@@ -67,7 +72,10 @@ public final class PackHost {
     private final LongAdder bytes = new LongAdder();
 
     private PackHost(HttpServer server, ThreadPoolExecutor pool, ScheduledExecutorService watchdog,
-                     RateLimiter limiter, long timeoutSeconds, int maxConcurrent) {
+                     RateLimiter limiter, long timeoutSeconds, int maxConcurrent,
+                     Predicate<InetAddress> capped) {
+        this.capped = capped;
+        this.perAddress = perAddress(maxConcurrent);
         this.downloads = new Semaphore(maxConcurrent, true);
         this.server = server;
         this.pool = pool;
@@ -76,8 +84,18 @@ public final class PackHost {
         this.timeoutSeconds = timeoutSeconds;
     }
 
+    /** Downloads in progress or waiting, by client key; only addresses that have one are listed. */
+    private final Map<String, Integer> downloading = new ConcurrentHashMap<>();
+    private final Predicate<InetAddress> capped;
+
     /** Binds and starts the host; fails with the bind error, leaving nothing running. */
     public static PackHost start(CoreSettings.PackHost settings, LongSupplier nanoClock) throws IOException {
+        return start(settings, nanoClock, PackHost::publicAddress);
+    }
+
+    /** As above, with the choice of which addresses the per-address download cap applies to. */
+    static PackHost start(CoreSettings.PackHost settings, LongSupplier nanoClock, Predicate<InetAddress> capped)
+            throws IOException {
         int connections = connections(settings.maxConcurrent());
         ThreadPoolExecutor pool = new ThreadPoolExecutor(connections, connections,
                 30, TimeUnit.SECONDS, new ArrayBlockingQueue<>(connections),
@@ -94,7 +112,7 @@ public final class PackHost {
             throw failure;
         }
         PackHost host = new PackHost(server, pool, watchdog, new RateLimiter(settings.requestsPerMinute(), nanoClock),
-                settings.timeoutSeconds(), settings.maxConcurrent());
+                settings.timeoutSeconds(), settings.maxConcurrent(), capped);
         Executor bounded = task -> {
             try {
                 pool.execute(() -> host.timed(task));
@@ -116,6 +134,19 @@ public final class PackHost {
      */
     static int connections(int maxConcurrent) {
         return Math.max(64, 8 * maxConcurrent);
+    }
+
+    /** How many downloads one public address may have at once, waiting ones included. */
+    static int perAddress(int maxConcurrent) {
+        return Math.max(2, maxConcurrent / 2);
+    }
+
+    /** Loopback and private addresses are usually a reverse proxy or the local network, shared by many. */
+    static boolean publicAddress(InetAddress address) {
+        byte[] bytes = address.getAddress();
+        boolean uniqueLocal = bytes.length == 16 && (bytes[0] & 0xFE) == 0xFC;
+        return !(address.isLoopbackAddress() || address.isSiteLocalAddress() || address.isLinkLocalAddress()
+                || uniqueLocal);
     }
 
     /** Runs one connection's work with a deadline, from the first byte of the request to the last of the answer. */
@@ -257,19 +288,34 @@ public final class PackHost {
                     served.increment();
                 }
                 case SERVE -> {
-                    downloads.acquire();
+                    InetAddress remote = exchange.getRemoteAddress().getAddress();
+                    boolean counted = capped.test(remote);
+                    if (counted && downloading.merge(client, 1, Integer::sum) > perAddress) {
+                        finished(client);
+                        throttled.increment();
+                        exchange.getResponseHeaders().set("Retry-After", "10");
+                        reply(exchange, 429);
+                        return;
+                    }
                     try {
-                        // waiting for the turn does not count against the transfer time
-                        if (limit != null) {
-                            limit.expireIn(timeoutSeconds);
-                        }
-                        packHeaders(exchange, snapshot);
-                        exchange.sendResponseHeaders(200, snapshot.bytes().length);
-                        try (OutputStream out = exchange.getResponseBody()) {
-                            out.write(snapshot.bytes());
+                        downloads.acquire();
+                        try {
+                            // waiting for the turn does not count against the transfer time
+                            if (limit != null) {
+                                limit.expireIn(timeoutSeconds);
+                            }
+                            packHeaders(exchange, snapshot);
+                            exchange.sendResponseHeaders(200, snapshot.bytes().length);
+                            try (OutputStream out = exchange.getResponseBody()) {
+                                out.write(snapshot.bytes());
+                            }
+                        } finally {
+                            downloads.release();
                         }
                     } finally {
-                        downloads.release();
+                        if (counted) {
+                            finished(client);
+                        }
                     }
                     served.increment();
                     bytes.add(snapshot.bytes().length);
@@ -280,6 +326,10 @@ public final class PackHost {
         } finally {
             exchange.close();
         }
+    }
+
+    private void finished(String client) {
+        downloading.computeIfPresent(client, (key, count) -> count > 1 ? count - 1 : null);
     }
 
     private static void packHeaders(HttpExchange exchange, Served pack) {

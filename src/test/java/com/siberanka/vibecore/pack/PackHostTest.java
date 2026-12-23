@@ -2,6 +2,7 @@ package com.siberanka.vibecore.pack;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -268,6 +269,48 @@ class PackHostTest {
                         new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII));
             }
         }
+    }
+
+    @Test
+    void oneAddressCannotTakeEveryDownloadTurn() throws Exception {
+        var settings = new CoreSettings.PackHost(true, "127.0.0.1", 0, "http://127.0.0.1", 100, 4, 3);
+        // loopback is exempt in the real host; the test counts it like a public address
+        host = PackHost.start(settings, new AtomicLong()::get, address -> true);
+        host.serve(HASH, new byte[64 * 1024 * 1024]);
+        java.util.List<Socket> slow = new java.util.ArrayList<>();
+        try {
+            for (int index = 0; index < PackHost.perAddress(4); index++) {
+                Socket socket = new Socket();
+                socket.setReceiveBufferSize(4096);
+                socket.connect(new java.net.InetSocketAddress(InetAddress.getLoopbackAddress(),
+                        host.address().getPort()));
+                slow.add(socket);
+                socket.getOutputStream().write(("GET /" + HASH + ".zip HTTP/1.1\r\nHost: x\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+            }
+            Thread.sleep(500);
+            try (Socket socket = new Socket(InetAddress.getLoopbackAddress(), host.address().getPort())) {
+                socket.setSoTimeout(10_000);
+                socket.getOutputStream().write(("GET /" + HASH + ".zip HTTP/1.1\r\nHost: x\r\n\r\n")
+                        .getBytes(StandardCharsets.US_ASCII));
+                assertEquals("HTTP/1.1 429",
+                        new String(socket.getInputStream().readNBytes(12), StandardCharsets.US_ASCII));
+            }
+        } finally {
+            for (Socket socket : slow) {
+                socket.close();
+            }
+        }
+        assertEquals(1, host.stats().throttled());
+    }
+
+    @Test
+    void proxiesAndLocalNetworksAreNotCappedPerAddress() throws Exception {
+        for (String shared : new String[] {"127.0.0.1", "::1", "10.0.0.2", "192.168.1.9", "fd00::1", "fe80::1"}) {
+            assertFalse(PackHost.publicAddress(InetAddress.getByName(shared)), shared);
+        }
+        assertTrue(PackHost.publicAddress(InetAddress.getByName("192.0.2.7")));
+        assertTrue(PackHost.publicAddress(InetAddress.getByName("2001:db8::1")));
     }
 
     @Test
