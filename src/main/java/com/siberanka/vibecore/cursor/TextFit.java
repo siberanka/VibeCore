@@ -1,0 +1,196 @@
+package com.siberanka.vibecore.cursor;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Pure text metrics and fitting for text displays, measured against the 1.21.4 client.
+ *
+ * <p>One font pixel is {@link #PIXEL} blocks at scale 1. Advances are the default font's advance widths for ASCII
+ * (glyph width plus one pixel of spacing), and the Turkish letters use their real ones; other characters use a
+ * wider safe value so fitted text never wraps or spills.
+ */
+public final class TextFit {
+    /** Blocks per font pixel at scale 1 (a text display draws 40 pixels per block). */
+    public static final double PIXEL = 0.025;
+    /** Height of one text line in font pixels. */
+    public static final int LINE_HEIGHT = 9;
+    /** Advance of a space in font pixels. */
+    public static final int SPACE_ADVANCE = 4;
+    /**
+     * Measured on the real client: the background of a text display spans the text width plus one pixel and the
+     * text height plus one pixel, and it is not centred on the text but extends that extra pixel to the
+     * text's right (seen from the front) and below it.
+     */
+    public static final int BACKGROUND_EXTRA = 1;
+    /** Width in font pixels of the background of a single space. */
+    public static final int BACKDROP_WIDTH = SPACE_ADVANCE + BACKGROUND_EXTRA;
+    /** Height in font pixels of the background of a single line. */
+    public static final int BACKDROP_HEIGHT = LINE_HEIGHT + BACKGROUND_EXTRA;
+    /** Smallest scale at which text is still comfortably readable. */
+    public static final double MIN_SCALE = 0.4;
+    public static final double MAX_SCALE = 1.0;
+    /** Safety margin on estimated widths, in font pixels per line. */
+    private static final int SLACK = 2;
+    /** A one-line text that would need a smaller scale than this is split over two lines when that helps. */
+    private static final double TWO_LINE_BELOW = 0.5;
+    private static final int NON_ASCII = 9;
+    private static final int WIDE = 17;
+    private static final String ACCENTED = "çğöşüÇĞÖŞÜ";
+    private static final String ELLIPSIS = "...";
+    // Advances for 32..126: space ! " # $ % & ' ( ) * + , - . / 0-9 : ; < = > ? @ A-Z [ \ ] ^ _ ` a-z { | } ~
+    private static final int[] ADVANCE = new int[95];
+
+    static {
+        java.util.Arrays.fill(ADVANCE, 6);
+        set(" ", 4);
+        set("!.,:;|i", 2);
+        set("'`l", 3);
+        set("I[]t", 4);
+        set("\"()*<>fk{}", 5);
+        set("@~", 7);
+    }
+
+    private TextFit() {
+    }
+
+    private static void set(String chars, int advance) {
+        for (char c : chars.toCharArray()) {
+            ADVANCE[c - 32] = advance;
+        }
+    }
+
+    /** Advance of one code point in font pixels, including the extra pixel of bold text. */
+    public static int advance(int codePoint, boolean bold) {
+        int base;
+        if (codePoint >= 32 && codePoint < 127) {
+            base = ADVANCE[codePoint - 32];
+        } else if (ACCENTED.indexOf(codePoint) >= 0) {
+            // Same advance as the base letter in the default font's accented sheet (Turkish letters).
+            base = 6;
+        } else if (codePoint == 'İ') {
+            base = 4;
+        } else if (codePoint == 'ı') {
+            base = 2;
+        } else if (codePoint >= 0x2E80) {
+            base = WIDE;
+        } else {
+            base = NON_ASCII;
+        }
+        return base + (bold ? 1 : 0);
+    }
+
+    /** Estimated width of one line in font pixels, never below the real width. */
+    public static int width(String line, boolean bold) {
+        return line.codePoints().map(cp -> advance(cp, bold)).sum() + SLACK;
+    }
+
+    public static int widest(List<String> lines, boolean bold) {
+        return lines.stream().mapToInt(line -> width(line, bold)).max().orElse(0);
+    }
+
+    public record Result(List<String> lines, float scale, int lineWidth, boolean shortened, int breakSpace) {
+        public String text() {
+            return String.join("\n", lines);
+        }
+    }
+
+    /** Height in font pixels of a block of lines: the client spaces lines one pixel apart. */
+    static int blockHeight(int lines) {
+        return lines * (LINE_HEIGHT + 1) - 1;
+    }
+
+    /**
+     * Fits text into a rectangle of {@code cellWidth} x {@code cellHeight} blocks. The scale shrinks until the
+     * widest line and all lines fit, but never below {@link #MIN_SCALE}; below that the text is shortened with an
+     * ellipsis. The returned line width is chosen so the client only breaks lines where the text has newlines.
+     */
+    public static Result fit(String text, boolean bold, double cellWidth, double cellHeight, double maxScale) {
+        List<String> lines = new ArrayList<>(List.of(text.split("\n", -1)));
+        if (lines.size() > 1 && lines.getLast().isEmpty()) {
+            lines.removeLast();
+        }
+        double max = Math.min(MAX_SCALE, maxScale);
+        double scale = Math.min(max, Math.min(cellWidth / (Math.max(1, widest(lines, bold)) * PIXEL),
+                cellHeight / (blockHeight(lines.size()) * PIXEL)));
+        int breakSpace = -1;
+        if (lines.size() == 1 && scale < TWO_LINE_BELOW) {
+            String line = lines.getFirst();
+            List<String> best = null;
+            int bestWidth = Integer.MAX_VALUE;
+            int spaces = 0;
+            for (int i = 0; i < line.length(); i++) {
+                if (line.charAt(i) != ' ') {
+                    continue;
+                }
+                spaces++;
+                String head = line.substring(0, i).stripTrailing();
+                String tail = line.substring(i + 1).stripLeading();
+                int w = Math.max(width(head, bold), width(tail, bold));
+                if (!head.isEmpty() && !tail.isEmpty() && w < bestWidth) {
+                    bestWidth = w;
+                    best = List.of(head, tail);
+                    breakSpace = spaces;
+                }
+            }
+            double two = best == null ? 0 : Math.min(max, Math.min(cellWidth / (bestWidth * PIXEL),
+                    cellHeight / (blockHeight(2) * PIXEL)));
+            if (best != null && two > scale * 1.15) {
+                lines = new ArrayList<>(best);
+                scale = two;
+            } else {
+                breakSpace = -1;
+            }
+        }
+        boolean shortened = false;
+        if (scale < MIN_SCALE) {
+            scale = MIN_SCALE;
+            int rows = Math.max(1, (int) Math.floor(cellHeight / (LINE_HEIGHT * PIXEL * scale)));
+            if (lines.size() > rows) {
+                lines = new ArrayList<>(lines.subList(0, rows));
+                lines.set(rows - 1, lines.get(rows - 1) + ELLIPSIS);
+                shortened = true;
+            }
+            int limit = (int) Math.floor(cellWidth / (scale * PIXEL));
+            for (int i = 0; i < lines.size(); i++) {
+                String line = lines.get(i);
+                if (width(line, bold) > limit) {
+                    lines.set(i, truncate(line, bold, limit));
+                    shortened = true;
+                }
+            }
+        }
+        int lineWidth = (int) Math.ceil(Math.max(cellWidth / (scale * PIXEL), widest(lines, bold))) + SLACK;
+        return new Result(List.copyOf(lines), (float) scale, lineWidth, shortened, shortened ? -1 : breakSpace);
+    }
+
+    private static String truncate(String line, boolean bold, int limit) {
+        int budget = limit - width(ELLIPSIS, bold);
+        StringBuilder out = new StringBuilder();
+        int used = SLACK;
+        for (int cp : line.codePoints().toArray()) {
+            int next = advance(cp, bold);
+            if (used + next > budget) {
+                break;
+            }
+            out.appendCodePoint(cp);
+            used += next;
+        }
+        return out.toString().stripTrailing() + ELLIPSIS;
+    }
+
+    /** Scale and offsets that make a background quad cover exactly a rectangle centred on the entity. */
+    public record Backdrop(float scaleX, float scaleY, float offsetX, float offsetY) {
+    }
+
+    /**
+     * Backdrop for a rectangle of the given size in blocks. Offsets are in entity-local blocks: the quad's own
+     * centre sits half a pixel right of and half a pixel above its anchor, so it is moved back by that much.
+     */
+    public static Backdrop backdrop(double widthBlocks, double heightBlocks) {
+        float sx = (float) (widthBlocks / (BACKDROP_WIDTH * PIXEL));
+        float sy = (float) (heightBlocks / (BACKDROP_HEIGHT * PIXEL));
+        float half = (float) (BACKGROUND_EXTRA * PIXEL / 2);
+        return new Backdrop(sx, sy, -half * sx, -(0.1125f + half) * sy);
+    }
+}

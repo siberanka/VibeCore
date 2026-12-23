@@ -308,7 +308,7 @@ public final class AdminPanel {
     }
 
     private static ScreenDefinition.Entry entry(String label, Identifier id, String effect, String argument) {
-        String text = "<gray>" + label + "  <white>" + id;
+        String text = "<gray>" + label + "<newline><white>" + id;
         var button = new ScreenDefinition.Button(text, "<aqua>" + text,
                 List.of(new Action.Emit(effect, Map.of(argument, id.toString()))));
         return new ScreenDefinition.Entry(argument + ":" + id, button, null, null);

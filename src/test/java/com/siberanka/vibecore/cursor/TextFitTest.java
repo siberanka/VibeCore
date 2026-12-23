@@ -1,0 +1,100 @@
+package com.siberanka.vibecore.cursor;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.junit.jupiter.api.Test;
+
+class TextFitTest {
+    @Test
+    void asciiAdvancesMatchTheDefaultFont() {
+        assertEquals(4, TextFit.advance(' ', false));
+        assertEquals(2, TextFit.advance('i', false));
+        assertEquals(3, TextFit.advance('l', false));
+        assertEquals(6, TextFit.advance('a', false));
+        assertEquals(6, TextFit.advance('M', false));
+        assertEquals(7, TextFit.advance('a', true));
+    }
+
+    @Test
+    void turkishLettersUseTheirRealAdvancesAndOthersSafeOnes() {
+        for (char c : "çğöşüÇĞÖŞÜ".toCharArray()) {
+            assertEquals(6, TextFit.advance(c, false), String.valueOf(c));
+        }
+        assertEquals(4, TextFit.advance('İ', false));
+        assertEquals(2, TextFit.advance('ı', false));
+        assertEquals(9, TextFit.advance('ж', false));
+        assertEquals(17, TextFit.advance('漢', false));
+    }
+
+    @Test
+    void backdropMetricsAreMeasuredOnTheClient() {
+        assertEquals(5, TextFit.BACKDROP_WIDTH);
+        assertEquals(10, TextFit.BACKDROP_HEIGHT);
+        var b = TextFit.backdrop(3.6, 2.4);
+        assertEquals(3.6, b.scaleX() * TextFit.BACKDROP_WIDTH * TextFit.PIXEL, 1e-6);
+        assertEquals(2.4, b.scaleY() * TextFit.BACKDROP_HEIGHT * TextFit.PIXEL, 1e-6);
+        assertTrue(b.offsetX() < 0);
+    }
+
+    @Test
+    void shortTextKeepsFullScale() {
+        var r = TextFit.fit("Close", false, 2.0, 0.5, 1);
+        assertEquals(1f, r.scale());
+        assertFalse(r.shortened());
+    }
+
+    @Test
+    void longTextShrinksToTheCell() {
+        var r = TextFit.fit("Send pack to all players", false, 1.0, 0.5, 1);
+        assertTrue(r.scale() < 1f && r.scale() >= TextFit.MIN_SCALE);
+        double used = TextFit.widest(r.lines(), false) * TextFit.PIXEL * r.scale();
+        assertTrue(used <= 1.0, "used " + used);
+        assertTrue(r.lineWidth() >= TextFit.widest(r.lines(), false), "no unintended wrapping");
+    }
+
+    @Test
+    void twoLinesFitTheHeight() {
+        var r = TextFit.fit("Bedrock\nnot implemented", false, 1.0, 0.255, 1);
+        assertTrue(2 * TextFit.LINE_HEIGHT * TextFit.PIXEL * r.scale() <= 0.255 + 1e-9);
+        assertEquals(2, r.lines().size());
+    }
+
+    @Test
+    void hopelessTextEndsWithAnEllipsisAtTheMinimumScale() {
+        var r = TextFit.fit("disabledinconfigurationbytheadministrator", false, 0.8, 0.3, 1);
+        assertEquals(TextFit.MIN_SCALE, r.scale(), 1e-6);
+        assertTrue(r.shortened());
+        assertTrue(r.text().endsWith("..."));
+        assertTrue(TextFit.width(r.text(), false) * TextFit.PIXEL * r.scale() <= 0.8);
+    }
+
+    @Test
+    void turkishTextIsFittedConservatively() {
+        var r = TextFit.fit("Paketi herkese gönder", false, 1.0, 0.3, 1);
+        assertTrue(TextFit.widest(r.lines(), false) * TextFit.PIXEL * r.scale() <= 1.0 + 1e-6);
+    }
+
+    @Test
+    void boldIsWider() {
+        assertTrue(TextFit.width("Control", true) > TextFit.width("Control", false));
+    }
+
+    @Test
+    void longSingleLineBreaksAtTheBestSpace() {
+        var r = TextFit.fit("Send pack to all players now", false, 1.0, 0.45, 1);
+        assertEquals(2, r.lines().size());
+        assertTrue(r.breakSpace() > 0);
+        var one = TextFit.fit("Send pack to all players now", false, 1.0, 0.1, 1);
+        assertEquals(1, one.lines().size(), "no room for a second line");
+        assertTrue(r.scale() > one.scale());
+    }
+
+    @Test
+    void explicitNewlinesAreKept() {
+        var r = TextFit.fit("Name\nstate text", false, 1.0, 0.5, 1);
+        assertEquals(java.util.List.of("Name", "state text"), r.lines());
+        assertEquals(-1, r.breakSpace());
+    }
+}

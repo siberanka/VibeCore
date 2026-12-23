@@ -31,10 +31,10 @@ elements:
     height: 0.085
     type: toggle
     module: menu
-    text-on: "Menu  <module:menu>"
-    text-off: "Menu  <module:menu>"
-    hover-text-on: "Menu  <module-reason:menu>"
-    hover-text-off: "Menu  <module-reason:menu>"
+    text-on: "Menu<newline><module:menu>"
+    text-off: "Menu<newline><module:menu>"
+    hover-text-on: "Menu<newline><module-reason:menu>"
+    hover-text-off: "Menu<newline><module-reason:menu>"
     on-change:
       - emit: {type: admin, action: module-toggle, module: menu}
   - key: cursor
@@ -44,10 +44,10 @@ elements:
     height: 0.085
     type: toggle
     module: cursor
-    text-on: "Cursor  <module:cursor>"
-    text-off: "Cursor  <module:cursor>"
-    hover-text-on: "Cursor  <module-reason:cursor>"
-    hover-text-off: "Cursor  <module-reason:cursor>"
+    text-on: "Cursor<newline><module:cursor>"
+    text-off: "Cursor<newline><module:cursor>"
+    hover-text-on: "Cursor<newline><module-reason:cursor>"
+    hover-text-off: "Cursor<newline><module-reason:cursor>"
     on-change:
       - emit: {type: admin, action: module-toggle, module: cursor}
   - key: hud
@@ -57,10 +57,10 @@ elements:
     height: 0.085
     type: toggle
     module: hud
-    text-on: "Hud  <module:hud>"
-    text-off: "Hud  <module:hud>"
-    hover-text-on: "Hud  <module-reason:hud>"
-    hover-text-off: "Hud  <module-reason:hud>"
+    text-on: "Hud<newline><module:hud>"
+    text-off: "Hud<newline><module:hud>"
+    hover-text-on: "Hud<newline><module-reason:hud>"
+    hover-text-off: "Hud<newline><module-reason:hud>"
     on-change:
       - emit: {type: admin, action: module-toggle, module: hud}
   - key: hologram
@@ -70,10 +70,10 @@ elements:
     height: 0.085
     type: toggle
     module: hologram
-    text-on: "Hologram  <module:hologram>"
-    text-off: "Hologram  <module:hologram>"
-    hover-text-on: "Hologram  <module-reason:hologram>"
-    hover-text-off: "Hologram  <module-reason:hologram>"
+    text-on: "Hologram<newline><module:hologram>"
+    text-off: "Hologram<newline><module:hologram>"
+    hover-text-on: "Hologram<newline><module-reason:hologram>"
+    hover-text-off: "Hologram<newline><module-reason:hologram>"
     on-change:
       - emit: {type: admin, action: module-toggle, module: hologram}
   - key: badge
@@ -83,10 +83,10 @@ elements:
     height: 0.085
     type: toggle
     module: badge
-    text-on: "Badge  <module:badge>"
-    text-off: "Badge  <module:badge>"
-    hover-text-on: "Badge  <module-reason:badge>"
-    hover-text-off: "Badge  <module-reason:badge>"
+    text-on: "Badge<newline><module:badge>"
+    text-off: "Badge<newline><module:badge>"
+    hover-text-on: "Badge<newline><module-reason:badge>"
+    hover-text-off: "Badge<newline><module-reason:badge>"
     on-change:
       - emit: {type: admin, action: module-toggle, module: badge}
   - key: pack
@@ -96,10 +96,10 @@ elements:
     height: 0.085
     type: toggle
     module: pack
-    text-on: "Pack  <module:pack>"
-    text-off: "Pack  <module:pack>"
-    hover-text-on: "Pack  <module-reason:pack>"
-    hover-text-off: "Pack  <module-reason:pack>"
+    text-on: "Pack<newline><module:pack>"
+    text-off: "Pack<newline><module:pack>"
+    hover-text-on: "Pack<newline><module-reason:pack>"
+    hover-text-off: "Pack<newline><module-reason:pack>"
     on-change:
       - emit: {type: admin, action: module-toggle, module: pack}
   - key: editor
@@ -107,13 +107,13 @@ elements:
     y: 0.54
     width: 0.218
     height: 0.085
-    text: "Editor  <module:editor>"
+    text: "Editor<newline><module:editor>"
   - key: bedrock
     x: 0.277
     y: 0.54
     width: 0.218
     height: 0.085
-    text: "Bedrock  <module:bedrock>"
+    text: "Bedrock<newline><module:bedrock>"
   - key: projects
     x: 0.53
     y: 0.225
@@ -136,8 +136,8 @@ elements:
     height: 0.082
     type: toggle
     setting: pack.send-on-join
-    text-on: "<panel-label:join>  <setting:pack.send-on-join>"
-    text-off: "<panel-label:join>  <setting:pack.send-on-join>"
+    text-on: "<panel-label:join><newline><setting:pack.send-on-join>"
+    text-off: "<panel-label:join><newline><setting:pack.send-on-join>"
     enabled: {has-permission: vibecore.admin.settings}
     on-change:
       - emit: {type: admin, action: setting-toggle, setting: pack.send-on-join}
@@ -148,8 +148,8 @@ elements:
     height: 0.082
     type: toggle
     setting: pack.required
-    text-on: "<panel-label:required>  <setting:pack.required>"
-    text-off: "<panel-label:required>  <setting:pack.required>"
+    text-on: "<panel-label:required><newline><setting:pack.required>"
+    text-off: "<panel-label:required><newline><setting:pack.required>"
     enabled: {has-permission: vibecore.admin.settings}
     on-change:
       - emit: {type: admin, action: setting-toggle, setting: pack.required}
@@ -160,8 +160,8 @@ elements:
     height: 0.082
     type: toggle
     setting: pack.host.enabled
-    text-on: "<panel-label:host>  <setting:pack.host.enabled>"
-    text-off: "<panel-label:host>  <setting:pack.host.enabled>"
+    text-on: "<panel-label:host><newline><setting:pack.host.enabled>"
+    text-off: "<panel-label:host><newline><setting:pack.host.enabled>"
     enabled: {has-permission: vibecore.admin.settings}
     on-change:
       - emit: {type: admin, action: setting-toggle, setting: pack.host.enabled}

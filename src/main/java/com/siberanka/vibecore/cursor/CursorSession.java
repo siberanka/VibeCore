@@ -26,9 +26,10 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.function.Predicate;
-import net.kyori.adventure.key.Key;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.format.NamedTextColor;
+import net.kyori.adventure.text.format.TextColor;
+import net.kyori.adventure.text.format.TextDecoration;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import org.bukkit.Color;
 import org.bukkit.Location;
@@ -44,7 +45,6 @@ final class CursorSession {
     private static final double LAYER_DEPTH = 0.002;
     private static final Color TRANSPARENT = Color.fromARGB(0);
     private static final Color MODAL_BACKGROUND = Color.fromARGB(0xFF182431);
-    private static final Key UNIFORM = Key.key("minecraft", "uniform");
     private static final int BAR_CELLS = 12;
     private final ModuleContext context;
     private final Player viewer;
@@ -201,18 +201,21 @@ final class CursorSession {
         double width = bounds.width() * screen.width();
         double height = bounds.height() * screen.height();
         float scale = (float) Math.min(1, Math.min(width / 0.2, height / 0.28));
-        int lineWidth = fitted ? Integer.MAX_VALUE : Math.max(1, (int) (width / (scale * 0.025)));
+        int lineWidth = Math.max(1, (int) Math.ceil(width / (scale * TextFit.PIXEL)));
         var display = spawn(bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2, depth,
                 scale, scale, lineWidth, TRANSPARENT, Component.empty(), !fitted);
-        return new Label(display, Component.empty(), scale, fitted ? width : 0);
+        return new Label(display, Component.empty(), width, height);
     }
 
     private TextDisplay background(Bounds bounds, double depth, Color color) {
-        // A space occupies four font pixels. Vanilla adds a one-pixel margin on each side.
-        float sx = (float) (bounds.width() * screen.width() / (6 * 0.025));
-        float sy = (float) (bounds.height() * screen.height() / (11 * 0.025));
-        return spawn(bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2, depth,
-                sx, sy, 64, color, Component.space(), false);
+        // Measured on the 1.21.4 client, see TextFit: the quad is one pixel larger than a space and off-centre.
+        var quad = TextFit.backdrop(bounds.width() * screen.width(), bounds.height() * screen.height());
+        TextDisplay display = spawn(bounds.x() + bounds.width() / 2, bounds.y() + bounds.height() / 2, depth,
+                quad.scaleX(), quad.scaleY(), 64, color, Component.space(), false);
+        Transformation transform = display.getTransformation();
+        display.setTransformation(new Transformation(new Vector3f(quad.offsetX(), quad.offsetY(), 0),
+                transform.getLeftRotation(), new Vector3f(quad.scaleX(), quad.scaleY(), 1), transform.getRightRotation()));
+        return display;
     }
 
     private Location location(double u, double v, double depth) {
@@ -237,8 +240,13 @@ final class CursorSession {
     }
 
     private static void scale(TextDisplay entity, float sx, float sy) {
+        scale(entity, sx, sy, 1);
+    }
+
+    /** Text grows upwards from the entity, so the block is moved down by half its height to stay centred. */
+    private static void scale(TextDisplay entity, float sx, float sy, int lines) {
         Transformation transform = entity.getTransformation();
-        entity.setTransformation(new Transformation(new Vector3f(0, -0.1125f * sy, 0),
+        entity.setTransformation(new Transformation(new Vector3f(0, (float) (-TextFit.blockHeight(lines) / 2 * TextFit.PIXEL) * sy, 0),
                 transform.getLeftRotation(), new Vector3f(sx, sy, 1), transform.getRightRotation()));
     }
 
@@ -379,8 +387,7 @@ final class CursorSession {
                     label.display.setBackgroundColor(selected ? MODAL_BACKGROUND : TRANSPARENT);
                     label.selected = selected;
                 }
-                String plain = PlainTextComponentSerializer.plainText().serialize(title);
-                fit(label, title, plain);
+                fit(label, title);
             }
             show(label, visible);
         }
@@ -425,7 +432,7 @@ final class CursorSession {
                     progress.text(), false, false);
             default -> {
                 if (shown) {
-                    update(label, widgetText(element.widget(), focused));
+                    fit(label, widgetText(element.widget(), focused));
                 }
             }
         }
@@ -458,9 +465,9 @@ final class CursorSession {
             var resolved = value(operand).orElse(null);
             double fraction = resolved instanceof VariableValue.NumberValue number
                     ? range.fraction(number.value()) : 0;
-            update(track, bar(fraction, slider, hover));
+            fit(track, bar(fraction, slider, hover));
             if (caption != null) {
-                update(caption, render(template.replace("{percent}", Math.round(fraction * 100) + "%")));
+                fit(caption, render(template.replace("{percent}", Math.round(fraction * 100) + "%")));
             }
         }
         show(track, shown);
@@ -504,27 +511,48 @@ final class CursorSession {
 
     private void fitted(Label label, String text, NamedTextColor color) {
         String singleLine = text.codePoints().limit(64).collect(StringBuilder::new,
-                (line, cp) -> line.appendCodePoint(Character.isWhitespace(cp) || Character.isISOControl(cp) ? ' ' : cp),
+                (line, cp) -> line.appendCodePoint(cp != '\n' && (Character.isWhitespace(cp) || Character.isISOControl(cp))
+                        ? ' ' : cp),
                 StringBuilder::append).toString();
-        Component next = Component.text(singleLine, color).font(UNIFORM);
-        fit(label, next, singleLine);
+        fit(label, Component.text(singleLine, color));
     }
 
-    private static void fit(Label label, Component next, String plain) {
-        if (!next.equals(label.text)) {
-            // Conservative advances leave room inside a fitted cell.
-            int pixels = plain.codePoints().map(cp -> cp < 128 ? 10 : 32).sum() + 2;
-            float fitted = (float) Math.min(label.scale, label.width / (pixels * 0.025));
-            scale(label.display, fitted, fitted);
-            update(label, next);
+    /** Sets a label's text and fits it into the label's rectangle on the client. */
+    private static void fit(Label label, Component text) {
+        if (text.equals(label.text)) {
+            return;
         }
-    }
-
-    private static void update(Label label, Component text) {
-        if (!text.equals(label.text)) {
+        label.text = text;
+        if (label.width <= 0) {
             label.display.text(text);
-            label.text = text;
+            return;
         }
+        String plain = PlainTextComponentSerializer.plainText().serialize(text);
+        var fit = TextFit.fit(plain, bold(text), label.width, label.height, TextFit.MAX_SCALE);
+        Component shown = text;
+        if (fit.shortened()) {
+            shown = Component.text(fit.text()).color(color(text));
+        } else if (fit.breakSpace() > 0) {
+            // Break at the chosen space and keep the colours of the original text.
+            var counter = new java.util.concurrent.atomic.AtomicInteger();
+            shown = text.replaceText(config -> config.matchLiteral(" ").replacement((match, builder) ->
+                    counter.incrementAndGet() == fit.breakSpace() ? Component.newline() : builder));
+        }
+        label.display.text(shown);
+        label.display.setLineWidth(fit.lineWidth());
+        scale(label.display, fit.scale(), fit.scale(), fit.lines().size());
+    }
+
+    private static boolean bold(Component component) {
+        return component.style().decoration(TextDecoration.BOLD) == TextDecoration.State.TRUE
+                || component.children().stream().anyMatch(CursorSession::bold);
+    }
+
+    private static TextColor color(Component component) {
+        if (component.color() != null) {
+            return component.color();
+        }
+        return component.children().stream().map(CursorSession::color).filter(Objects::nonNull).findFirst().orElse(null);
     }
 
     private void show(Label label, boolean shown) {
@@ -552,21 +580,21 @@ final class CursorSession {
 
     private static final class Label {
         private final TextDisplay display;
-        private final float scale;
         private final double width;
+        private final double height;
         private Component text;
         private boolean shown;
         private boolean selected;
 
         private Label(TextDisplay display, Component text) {
-            this(display, text, 1, 0);
+            this(display, text, 0, 0);
         }
 
-        private Label(TextDisplay display, Component text, float scale, double width) {
+        private Label(TextDisplay display, Component text, double width, double height) {
             this.display = display;
             this.text = text;
-            this.scale = scale;
             this.width = width;
+            this.height = height;
         }
     }
 
