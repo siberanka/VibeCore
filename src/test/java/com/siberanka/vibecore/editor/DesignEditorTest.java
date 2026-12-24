@@ -27,7 +27,7 @@ class DesignEditorTest {
                 material: stone
                 actions:
                   left:
-                    - command: {as: console, run: "give <player> stone"}
+                    - emit: {type: command, as: console, run: "give <player> stone"}
               plain:
                 slot: 2
                 material: dirt
@@ -126,7 +126,7 @@ class DesignEditorTest {
         for (String edited : List.of(
                 MENU.replace("give <player> stone", "give <player> diamond"),
                 MENU.replace("material: dirt\n", "material: dirt\n    actions:\n      left:\n"
-                        + "        - command: {as: console, run: \"give <player> stone\"}\n"),
+                        + "        - emit: {type: command, as: console, run: \"give <player> stone\"}\n"),
                 MENU.replace("title: Shop", "title: Shop\nopen-command: [free]"),
                 MENU + MENU.substring(MENU.indexOf("  pay:"), MENU.indexOf("  plain:"))
                         .replace("pay:", "again:").replace("slot: 1", "slot: 3"))) {
@@ -134,6 +134,16 @@ class DesignEditorTest {
             assertEquals(DesignEditor.Status.COMMANDS, editor.apply("work", "", "t").status(), edited);
             assertEquals(MENU, live());
         }
+    }
+
+    @Test
+    void theSampleIsARealMenuWithACommandEffect() {
+        var document = com.siberanka.vibecore.core.config.CoreStateLoader.parseYaml(MENU, "m", new ArrayList<>());
+        var parsed = com.siberanka.vibecore.menu.MenuParser.parse(
+                com.siberanka.vibecore.project.Identifier.parse("m", "m").orThrow(), document, name -> true);
+        assertTrue(parsed.isAccepted(), () -> parsed.problems().toString());
+        assertEquals(List.of("m"), CommandGuard.added(java.util.Map.of(),
+                java.util.Map.of("m.yml", MENU.getBytes(StandardCharsets.UTF_8))).stream().map(p -> "m").toList());
     }
 
     @Test

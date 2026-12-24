@@ -92,8 +92,8 @@ public final class CommandGuard {
 
     private static boolean runsCommand(Object value) {
         if (value instanceof Map<?, ?> map) {
-            return map.keySet().stream().anyMatch(key -> String.valueOf(key).equals("command"))
-                    || map.values().stream().anyMatch(CommandGuard::runsCommand);
+            // every command effect, emit: {type: command}, carries the line to run
+            return map.containsKey("run") || map.values().stream().anyMatch(CommandGuard::runsCommand);
         }
         return value instanceof List<?> list && list.stream().anyMatch(CommandGuard::runsCommand);
     }

@@ -11,7 +11,7 @@ public final class DesignDiff {
     private static final long MAX_CELLS = 4_000_000;
 
     /** Keys that run commands, gate access, move money or items, or send players elsewhere. */
-    private static final Pattern SENSITIVE = Pattern.compile("(?:^|[\\[{,-])\\s*[\"']?(?:command|permission|open-command"
+    private static final Pattern SENSITIVE = Pattern.compile("(?:^|[\\[{,-])\\s*[\"']?(?:run|command|permission|open-command"
             + "|open-condition|connect|link|money-[a-z]+|item-[a-z]+|sell-all|buy|sell|price|quota|stock|limit"
             + "|currency|currencies)[\"']?\\s*:");
 
