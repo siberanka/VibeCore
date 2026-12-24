@@ -142,6 +142,16 @@ public final class CoreStateLoader {
         }
     }
 
+    /** Parses YAML text with the same guards as the files read from disk; null after adding a problem. */
+    public static Map<String, Object> parseYaml(String text, String label, List<Problem> problems) {
+        try {
+            return parse(new java.io.StringReader(text), label, problems);
+        } catch (IOException impossible) {
+            problems.add(new Problem(label, "unreadable", "could not be read"));
+            return null;
+        }
+    }
+
     private Map<String, Object> readBundled(String name, List<Problem> problems) {
         try (InputStream stream = bundledResources.apply(name)) {
             if (stream == null) {
