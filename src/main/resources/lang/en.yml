@@ -274,7 +274,7 @@ bedrock:
 
 editor:
   disabled: "<red>The editor module is not enabled.</red>"
-  usage: "<gray>Usage: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><draft></white> | history, undo, redo, revert <white><number></white> | menu <white><draft> <menu></white></gray>"
+  usage: "<gray>Usage: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><draft></white> | history, undo, redo, revert <white><number></white> | menu <white><draft> <menu> [rows]</white> | title <white><text></white> | rows <white><1-6></white></gray>"
   name: "<red>Draft names are 1 to 32 of a-z, 0-9, _ and -.</red>"
   unknown: "<red>There is no draft <white><draft></white>.</red>"
   exists: "<red>The draft <white><draft></white> already exists.</red>"
@@ -307,3 +307,9 @@ editor:
   busy: "<yellow>A reload is running. Try again shortly.</yellow>"
   failed: "<red>The editor could not do that; see the console.</red>"
   player-only: "<red>Only a player can use the menu editor.</red>"
+  menu-help: "<gray>Click an item, then a slot: move. Right-click: copy. Q: remove. Click something in your inventory, then an empty slot: add. Saved at once.</gray>"
+  menu-placing: "<gray>Click empty slots to add <white><material></white>.</gray>"
+  menu-saved: "<gray>Saved in draft <white><draft></white>. <white>/vibecore editor diff <draft></white>, then <white>apply <draft></white>. Change the title or rows with <white>/vibecore editor title|rows</white>.</gray>"
+  menu-refused: "<red>The editor cannot do that: <reason>.</red>"
+  menu-missing: "<red>Draft <white><draft></white> has no menu <white><menu></white>.</red> <gray>Add the number of rows to create it.</gray>"
+  menu-first: "<red>Open a menu with <white>/vibecore editor menu</white> first.</red>"

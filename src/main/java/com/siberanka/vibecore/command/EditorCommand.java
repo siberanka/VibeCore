@@ -5,6 +5,9 @@ import com.siberanka.vibecore.core.io.AtomicFiles;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.text.Messages;
 import com.siberanka.vibecore.core.validation.Problem;
+import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.editor.MenuFile;
+import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.editor.DesignDiff;
 import com.siberanka.vibecore.editor.DesignEditor;
 import com.siberanka.vibecore.editor.DraftStore;
@@ -15,6 +18,7 @@ import java.nio.file.Path;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -42,7 +46,8 @@ final class EditorCommand {
             Map.entry("new", EDIT), Map.entry("status", USE), Map.entry("diff", USE), Map.entry("validate", USE),
             Map.entry("apply", APPLY), Map.entry("rebase", EDIT), Map.entry("discard", EDIT),
             Map.entry("history", USE), Map.entry("undo", APPLY), Map.entry("redo", APPLY),
-            Map.entry("revert", APPLY));
+            Map.entry("revert", APPLY), Map.entry("menu", EDIT), Map.entry("title", EDIT),
+            Map.entry("rows", EDIT));
 
     private final VibeCorePlugin plugin;
     private final Messages messages;
@@ -86,6 +91,7 @@ final class EditorCommand {
                     int number = Integer.parseInt(args[1].replace("r", ""));
                     restore(sender, editor, history -> history.revert(number), "revert " + number);
                 }
+                case "menu", "title", "rows" -> menu(sender, module.get(), action, args);
                 default -> draft(sender, editor, action, args);
             }
         } catch (IOException | IllegalArgumentException failure) {
@@ -153,6 +159,54 @@ final class EditorCommand {
                 }
                 outcome(sender, editor.apply(name, args.length > 2 ? args[2] : "", actor(sender)), name);
             }
+        }
+    }
+
+    private void menu(CommandSender sender, EditorModule module, String action, String[] args) throws IOException {
+        if (!(sender instanceof Player player)) {
+            messages.send(sender, "editor.player-only");
+            return;
+        }
+        DraftStore drafts = module.editor().drafts();
+        try {
+            if (action.equals("menu")) {
+                if (args.length < 3 || args.length > 4) {
+                    messages.send(sender, "editor.usage");
+                    return;
+                }
+                String name = args[1].toLowerCase(Locale.ROOT);
+                Result<Identifier> menu = Identifier.parse("menu", args[2].toLowerCase(Locale.ROOT));
+                if (!DraftStore.validName(name) || !menu.isAccepted()) {
+                    messages.send(sender, "editor.name");
+                    return;
+                }
+                if (!drafts.exists(name)) {
+                    drafts.create(name, owner(sender));
+                    module.editor().note(actor(sender), "new " + name);
+                } else if (!mayChange(sender, drafts, name)) {
+                    messages.send(sender, "editor.owner");
+                    return;
+                }
+                int rows = args.length == 4 && args[3].matches("[1-6]") ? Integer.parseInt(args[3]) : 0;
+                if (!module.chest().open(player, name, menu.orThrow(), rows)) {
+                    messages.send(sender, "editor.menu-missing", "menu", menu.orThrow().path(), "draft", name);
+                }
+                return;
+            }
+            String draft = module.chest().draftOf(player);
+            if (args.length < 2 || draft == null || !drafts.exists(draft) || !mayChange(sender, drafts, draft)) {
+                messages.send(sender, "editor.menu-first");
+                return;
+            }
+            String value = String.join(" ", Arrays.copyOfRange(args, 1, args.length));
+            if (action.equals("rows") && !value.matches("[1-6]")) {
+                messages.send(sender, "editor.usage");
+                return;
+            }
+            module.chest().edit(player, draft, action.equals("rows")
+                    ? text -> MenuFile.rows(text, Integer.parseInt(value)) : text -> MenuFile.title(text, value));
+        } catch (MenuFile.Refused refused) {
+            messages.send(sender, "editor.menu-refused", "reason", refused.getMessage());
         }
     }
 

@@ -20,6 +20,18 @@ Nothing is applied when a file is invalid. When the reload refuses a file anyway
 
 If someone edits a live file after the draft was made, applying reports a **conflict** and changes nothing. `/vibecore editor rebase summer` moves the draft onto the live files; your versions of the files you changed stay, so look at the diff again before applying. Or discard the draft with `/vibecore editor discard summer`.
 
+## Arranging a menu in game
+
+`/vibecore editor menu summer shop` opens `menus/shop.yml` of the draft `summer` as a chest (the draft is created if needed; add a number of rows, as in `menu summer new 3`, to create a new menu).
+
+- Click an item, then another slot: move it. An item already there swaps places.
+- Right-click an item, then empty slots: make copies.
+- Press the drop key (Q) on an item: remove it from that slot.
+- Click something in your own inventory, then empty slots: add an item of that material. Only the material is used.
+- `/vibecore editor title <text>` and `rows <1-6>` change the menu you opened last.
+
+No real item moves, and every change is saved in the draft at once. Comments and formatting of the file are kept. Names are shown as written, formatting tags included. Slots filled by `pages` are locked, menus generated from `shops/` files cannot be opened this way, and files that use YAML anchors or write `items` on one line are refused; edit those by hand.
+
 ## History
 
 Every apply is recorded. `/vibecore editor history` lists the revisions, `undo`, `redo` and `revert <number>` restore them, with the same checks as an apply. This history is separate from `/vibecore pack history`. A restore only removes files of the kinds its revision covered.

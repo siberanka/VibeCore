@@ -274,7 +274,7 @@ bedrock:
 
 editor:
   disabled: "<red>Editör modülü etkin değil.</red>"
-  usage: "<gray>Kullanım: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><taslak></white> | history, undo, redo, revert <white><numara></white> | menu <white><taslak> <menü></white></gray>"
+  usage: "<gray>Kullanım: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><taslak></white> | history, undo, redo, revert <white><numara></white> | menu <white><taslak> <menü> [satır]</white> | title <white><metin></white> | rows <white><1-6></white></gray>"
   name: "<red>Taslak adı 1-32 karakter olmalı: a-z, 0-9, _ ve -.</red>"
   unknown: "<red><white><draft></white> adlı bir taslak yok.</red>"
   exists: "<red><white><draft></white> taslağı zaten var.</red>"
@@ -307,3 +307,9 @@ editor:
   busy: "<yellow>Bir yeniden yükleme sürüyor. Birazdan tekrar dene.</yellow>"
   failed: "<red>Editör bunu yapamadı; konsola bak.</red>"
   player-only: "<red>Menü editörünü yalnız oyuncu kullanabilir.</red>"
+  menu-help: "<gray>Eşyaya, sonra yuvaya tıkla: taşı. Sağ tık: kopyala. Q: kaldır. Envanterindeki bir şeye, sonra boş yuvaya tıkla: ekle. Hemen kaydedilir.</gray>"
+  menu-placing: "<gray><white><material></white> eklemek için boş yuvalara tıkla.</gray>"
+  menu-saved: "<gray><white><draft></white> taslağına kaydedildi. Önce <white>/vibecore editor diff <draft></white>, sonra <white>apply <draft></white>. Başlık ve satır için <white>/vibecore editor title|rows</white>.</gray>"
+  menu-refused: "<red>Editör bunu yapamaz: <reason>.</red>"
+  menu-missing: "<red><white><draft></white> taslağında <white><menu></white> menüsü yok.</red> <gray>Oluşturmak için satır sayısını ekle.</gray>"
+  menu-first: "<red>Önce <white>/vibecore editor menu</white> ile bir menü aç.</red>"
