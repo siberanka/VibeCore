@@ -4,6 +4,14 @@
 
 - A chat answer to a menu input is no longer lost when the player opens another menu right after sending it, or while the server is lagging; the value is stored and the menu that was opened stays.
 
+### Editor (experimental)
+
+- `/vibecore editor`: work on menus, shops, HUDs, popups, screens, holograms, badges, variables and pack design files in a draft, see the diff, validate, apply and undo. Off by default (`modules.editor`); opens no network port.
+- An in-game menu layout editor in a chest: move, swap, copy, remove and add items, change title and rows. Comments in the file are kept.
+- Command effects cannot be added or changed from the editor unless `editor.allow-command-effects` is set.
+- New permissions `vibecore.editor.use`, `edit`, `apply` and `admin`, all operator by default.
+- Design history revisions record which files they cover.
+
 ## 0.1.0 - 2026-12-24
 
 First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is off until it is enabled in `config.yml`.
