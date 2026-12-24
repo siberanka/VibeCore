@@ -24,10 +24,12 @@ import java.util.zip.ZipInputStream;
 import java.util.zip.ZipOutputStream;
 
 /**
- * Revisions of the pack design: badge files, {@code assets/pack.yml} and the
- * images. A revision is stored after every successful build that changed
- * them, in {@code data/history/}, which allows undo, redo and going back to
- * any kept revision. Merged packs and generated files are not part of it.
+ * Numbered revisions of a set of design files, which allow undo, redo and
+ * going back to any kept revision. The pack history ({@code data/history/})
+ * covers badge files, {@code assets/pack.yml} and the images; the editor keeps
+ * a wider one. Each revision remembers what it covered, so restoring it never
+ * touches files it did not cover. Merged packs and generated files are never
+ * part of a history.
  */
 public final class DesignHistory {
 
@@ -40,23 +42,51 @@ public final class DesignHistory {
     public record Revision(int number, Instant time, long bytes, boolean current) {
     }
 
+    /** Entry of a revision that names what it covers; revisions without one cover {@link Coverage#PACK}. */
+    private static final String COVERAGE_ENTRY = ".coverage";
+
     private final Path data;
     private final Path folder;
+    private final Coverage coverage;
 
+    /** The history of the pack design in {@code data/history/}. */
     public DesignHistory(Path dataFolder) {
+        this(dataFolder, "data/history", Coverage.PACK);
+    }
+
+    public DesignHistory(Path dataFolder, String folder, Coverage coverage) {
         this.data = dataFolder.toAbsolutePath().normalize();
-        this.folder = data.resolve("data").resolve("history");
+        this.folder = data.resolve(folder);
+        this.coverage = coverage;
+    }
+
+    public Coverage coverage() {
+        return coverage;
+    }
+
+    /** The covered files as they are now, by path relative to the data folder. */
+    public synchronized Map<String, byte[]> files() throws IOException {
+        return current(data, coverage);
+    }
+
+    /** A stored revision: its files and what it covers. */
+    private record Stored(Coverage coverage, Map<String, byte[]> files) {
     }
 
     /** The design files as they are now, as one deterministic archive. */
     public synchronized byte[] capture() throws IOException {
-        return archive(current());
+        return archive(coverage, current(data, coverage));
     }
 
-    private static byte[] archive(Map<String, byte[]> files) throws IOException {
+    private static byte[] archive(Coverage coverage, Map<String, byte[]> files) throws IOException {
         ByteArrayOutputStream buffer = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(buffer, StandardCharsets.UTF_8)) {
-            for (Map.Entry<String, byte[]> file : files.entrySet()) {
+            Map<String, byte[]> entries = new TreeMap<>(files);
+            // the pack coverage is left unwritten, which keeps revisions identical to those stored before
+            if (!coverage.equals(Coverage.PACK)) {
+                entries.put(COVERAGE_ENTRY, coverage.text().getBytes(StandardCharsets.UTF_8));
+            }
+            for (Map.Entry<String, byte[]> file : entries.entrySet()) {
                 ZipEntry entry = new ZipEntry(file.getKey());
                 entry.setTimeLocal(LocalDateTime.of(1980, 1, 1, 0, 0));
                 zip.putNextEntry(entry);
@@ -152,35 +182,44 @@ public final class DesignHistory {
     }
 
     private OptionalInt restore(TreeMap<Integer, Path> stored, int number) throws IOException {
-        Map<String, byte[]> files = read(stored, number);
-        for (String name : current().keySet()) {
-            if (!files.containsKey(name)) {
+        Stored revision = read(stored, number);
+        // only what the revision covered can be missing from it on purpose
+        for (String name : current(data, coverage).keySet()) {
+            if (revision.coverage().covers(name) && !revision.files().containsKey(name)) {
                 Files.delete(AtomicFiles.resolveContained(data, name));
             }
         }
-        for (Map.Entry<String, byte[]> file : files.entrySet()) {
+        for (Map.Entry<String, byte[]> file : revision.files().entrySet()) {
             AtomicFiles.write(AtomicFiles.resolveContained(data, file.getKey()), file.getValue());
         }
         setCursor(number);
         return OptionalInt.of(number);
     }
 
-    private static Map<String, byte[]> read(TreeMap<Integer, Path> stored, int number) throws IOException {
+    private Stored read(TreeMap<Integer, Path> stored, int number) throws IOException {
         Map<String, byte[]> files = new TreeMap<>();
+        Coverage covered = Coverage.PACK;
         try (ZipInputStream zip = new ZipInputStream(
                 new ByteArrayInputStream(Files.readAllBytes(stored.get(number))))) {
             for (ZipEntry entry = zip.getNextEntry(); entry != null; entry = zip.getNextEntry()) {
-                if (!managed(entry.getName()) || files.size() >= MAX_FILES) {
-                    throw new IOException("revision " + number + " is damaged");
-                }
                 byte[] content = zip.readNBytes((int) MAX_REVISION_BYTES + 1);
-                if (content.length > MAX_REVISION_BYTES) {
+                if (content.length > MAX_REVISION_BYTES || files.size() >= MAX_FILES) {
                     throw new IOException("revision " + number + " is damaged");
                 }
-                files.put(entry.getName(), content);
+                if (entry.getName().equals(COVERAGE_ENTRY)) {
+                    covered = Coverage.parse(new String(content, StandardCharsets.UTF_8));
+                } else {
+                    files.put(entry.getName(), content);
+                }
             }
         }
-        return files;
+        // a name outside both this history and the revision's coverage must never be written
+        for (String name : files.keySet()) {
+            if (!coverage.covers(name) || !covered.covers(name)) {
+                throw new IOException("revision " + number + " is damaged");
+            }
+        }
+        return new Stored(covered, files);
     }
 
     /**
@@ -194,7 +233,8 @@ public final class DesignHistory {
         TreeMap<Integer, Path> stored = stored();
         int changed = 0;
         for (var revision : stored.entrySet()) {
-            Map<String, byte[]> files = read(stored, revision.getKey());
+            Stored kept = read(stored, revision.getKey());
+            Map<String, byte[]> files = kept.files();
             boolean differs = false;
             for (var file : files.entrySet()) {
                 if (file.getKey().endsWith(".yml")) {
@@ -210,7 +250,7 @@ public final class DesignHistory {
                 Path path = revision.getValue();
                 FileTime time = Files.getLastModifiedTime(path);
                 GlyphMigration.keep(backups.resolve(path.getFileName().toString()), Files.readAllBytes(path), writer);
-                writer.write(path, archive(files));
+                writer.write(path, archive(kept.coverage(), files));
                 Files.setLastModifiedTime(path, time);
                 changed++;
             }
@@ -218,18 +258,13 @@ public final class DesignHistory {
         return changed;
     }
 
-    private static boolean managed(String name) {
-        return name.equals("assets/pack.yml")
-                || name.startsWith("badges/") && name.endsWith(".yml")
-                || name.startsWith("assets/images/") && name.endsWith(".png");
-    }
-
-    private Map<String, byte[]> current() throws IOException {
+    /** The covered files below {@code root} as they are now, by path relative to it. */
+    public static Map<String, byte[]> current(Path root, Coverage coverage) throws IOException {
         Map<String, byte[]> files = new TreeMap<>();
         long total = 0;
-        for (String root : List.of("badges", "assets")) {
-            Path start = data.resolve(root);
-            if (!Files.isDirectory(start, LinkOption.NOFOLLOW_LINKS)) {
+        for (String top : coverage.roots()) {
+            Path start = root.resolve(top);
+            if (!Files.exists(start, LinkOption.NOFOLLOW_LINKS) || Files.isSymbolicLink(start)) {
                 continue;
             }
             List<Path> found;
@@ -237,8 +272,8 @@ public final class DesignHistory {
                 found = walk.filter(path -> Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)).toList();
             }
             for (Path path : found) {
-                String name = data.relativize(path).toString().replace('\\', '/');
-                if (!managed(name)) {
+                String name = root.relativize(path).toString().replace('\\', '/');
+                if (!coverage.covers(name)) {
                     continue;
                 }
                 total += Files.size(path);
