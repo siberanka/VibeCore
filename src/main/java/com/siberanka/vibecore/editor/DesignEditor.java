@@ -113,7 +113,7 @@ public final class DesignEditor {
         try {
             Files.createDirectories(shadow);
             for (Map.Entry<String, byte[]> file : files.entrySet()) {
-                AtomicFiles.write(AtomicFiles.resolveContained(shadow, file.getKey()), file.getValue());
+                DraftStore.copy(shadow, file.getKey(), file.getValue());
             }
             return validator.apply(shadow);
         } finally {

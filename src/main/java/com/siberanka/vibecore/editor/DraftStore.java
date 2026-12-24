@@ -82,7 +82,7 @@ public final class DraftStore {
         delete(name);
         Map<String, byte[]> live = DesignHistory.current(data, Coverage.DESIGN);
         for (Map.Entry<String, byte[]> file : live.entrySet()) {
-            write(name, file.getKey(), file.getValue());
+            copy(files(name), file.getKey(), file.getValue());
         }
         Files.createDirectories(files(name));
         AtomicFiles.writeString(directory(name).resolve("owner.txt"), owner + "\n");
@@ -99,6 +99,16 @@ public final class DraftStore {
             throw new IOException("Not a design file");
         }
         AtomicFiles.write(AtomicFiles.resolveContained(files(name), path), content);
+    }
+
+    /**
+     * Writes a file that can be made again, without flushing it to disk: flushing every file of a whole
+     * design one by one would stall the server for seconds.
+     */
+    static void copy(Path root, String path, byte[] content) throws IOException {
+        Path target = AtomicFiles.resolveContained(root, path);
+        Files.createDirectories(target.getParent());
+        Files.write(target, content);
     }
 
     public List<Change> changes(String name) throws IOException {
@@ -145,7 +155,7 @@ public final class DraftStore {
         }
         for (Map.Entry<String, byte[]> file : live.entrySet()) {
             if (!changed.contains(file.getKey())) {
-                write(name, file.getKey(), file.getValue());
+                copy(files(name), file.getKey(), file.getValue());
             }
         }
         writeBase(name, hashes(live));
