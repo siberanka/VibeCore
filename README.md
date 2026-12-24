@@ -2,7 +2,7 @@
 
 [Türkçe](README.tr.md)
 
-[![Status](https://img.shields.io/badge/status-under%20development-orange)](#development-status)
+[![Status](https://img.shields.io/badge/status-released-brightgreen)](#development-status)
 [![Version](https://img.shields.io/badge/version-0.1.0-6d5dfc)](CHANGELOG.md)
 [![Paper](https://img.shields.io/badge/Paper-1.21.4%2B-3fa9f5)](docs/COMPATIBILITY.md)
 [![Java](https://img.shields.io/badge/Java-21%2B-e76f00)](docs/COMPATIBILITY.md)
@@ -12,7 +12,7 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 
 ## Development status
 
-> **VibeCore is under construction.** 0.1.0 is a release candidate that has not been published yet. The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change before the first release.
+> **VibeCore 0.1.0 is the first release** (2026-12-24). The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change between 0.x versions; read [the upgrade notes](docs/UPGRADING.md) before updating.
 
 | Area | Status |
 | --- | --- |

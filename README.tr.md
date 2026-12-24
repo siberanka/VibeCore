@@ -6,7 +6,7 @@ VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bi
 
 ### Geliştirme durumu
 
-> **VibeCore yapım aşamasındadır.** 0.1.0 henüz yayımlanmamış bir sürüm adayıdır. Aşağıda uygulandı olarak işaretlenen modüller birim testlerinden ve belirtilen yerlerde Paper 1.21.4 üzerindeki canlı denetimlerden geçer; diğerleri planlanmıştır. İlk sürümden önce yapılandırma, komutlar ve veri biçimleri değişebilir.
+> **VibeCore 0.1.0 ilk sürümdür** (2026-12-24). Aşağıda uygulandı olarak işaretlenen modüller birim testlerinden ve belirtilen yerlerde Paper 1.21.4 üzerindeki canlı denetimlerden geçer; diğerleri planlanmıştır. Yapılandırma, komutlar ve veri biçimleri 0.x sürümleri arasında değişebilir; güncellemeden önce [yükseltme notlarını](docs/UPGRADING.md) okuyun.
 
 | Alan | Durum |
 | --- | --- |

@@ -31,7 +31,7 @@
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
-        <project.build.outputTimestamp>2026-12-23T00:00:00Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
         <paper.version>1.21.4-R0.1-SNAPSHOT</paper.version>
         <paper.api-version>1.21.4</paper.api-version>
         <junit.version>5.11.4</junit.version>

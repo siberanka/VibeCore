@@ -1,6 +1,6 @@
 # Security policy
 
-VibeCore is under active development; 0.1.0 is the first release candidate. Fixes go into the latest version and no production support guarantee is offered.
+VibeCore is under active development; 0.1.0 is the first release. Fixes go into the latest version and no production support guarantee is offered.
 
 ## Reporting a vulnerability
 

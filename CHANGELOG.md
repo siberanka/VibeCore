@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-## 0.1.0 (release candidate, not yet published)
+## 0.1.0 - 2026-12-24
 
 First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is off until it is enabled in `config.yml`.
 
@@ -47,9 +47,10 @@ First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is of
 
 ### Known limitations
 
-- Own glyphs, item models and merged packs, some backgrounds and animation smoothness have not been judged in a real Java client; see [the acceptance plan](docs/ACCEPTANCE.md).
+- Custom glyphs and item models, merged packs beyond one bitmap font, the light and three-row backgrounds and animation smoothness have not been judged in a real Java client; see [the acceptance plan](docs/ACCEPTANCE.md).
 - Bedrock support has not been tried with a Bedrock device and there is no Bedrock resource pack.
-- No visual editor yet; no store, webhook or payment handling.
+- The built-in pack host cannot tell clients apart before their request arrives, so a connection flood can keep players from downloading; public servers should use `pack.url` or a reverse proxy.
+- No visual editor yet; no web store, webhook or payment handling.
 - Versions newer than Paper 1.21.4 need their own acceptance run.
 
 Upgrading from a development build: see [UPGRADING.md](docs/UPGRADING.md).
