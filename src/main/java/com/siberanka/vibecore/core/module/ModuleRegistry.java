@@ -1,5 +1,8 @@
 package com.siberanka.vibecore.core.module;
 
+import com.siberanka.vibecore.variable.VariableDefinition;
+import com.siberanka.vibecore.project.Identifier;
+import java.nio.file.Path;
 import com.siberanka.vibecore.core.validation.Problem;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -72,6 +75,25 @@ public final class ModuleRegistry {
                     "start-up failed: " + failure.getClass().getSimpleName()));
             safeStop(module);
         }
+    }
+
+    /** Checks a candidate data folder with every registered module, enabled or not. */
+    public synchronized List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
+        List<Problem> problems = new ArrayList<>();
+        implementations.forEach((id, module) -> {
+            try {
+                for (Problem problem : module.validate(candidate, variables)) {
+                    if (!problems.contains(problem)) {
+                        problems.add(problem);
+                    }
+                }
+            } catch (RuntimeException | LinkageError failure) {
+                logger.log(Level.SEVERE, "Module " + id.key() + " failed to validate", failure);
+                problems.add(new Problem(id.key(), "failure",
+                        "could not be checked: " + failure.getClass().getSimpleName()));
+            }
+        });
+        return problems;
     }
 
     /** Reloads every running module and collects the problems of rejected candidates. */

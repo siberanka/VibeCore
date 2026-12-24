@@ -87,6 +87,12 @@ pack:
     # A transfer that takes longer is cut off (5 to 3600 seconds).
     request-timeout-seconds: 120
 
+# Editor (modules.editor; experimental). See docs/EDITOR.md.
+editor:
+  # false: a draft that adds or changes a command effect in a menu or shop
+  # cannot be applied from the editor. Edit such files by hand instead.
+  allow-command-effects: false
+
 # Shops (menu module). Daily and weekly shop limits and stock restocks start
 # again at midnight of this time zone. "system" uses the time zone of the
 # server's operating system; otherwise use a zone name such as

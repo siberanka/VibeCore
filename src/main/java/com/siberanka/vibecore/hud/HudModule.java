@@ -1,5 +1,7 @@
 package com.siberanka.vibecore.hud;
 
+import com.siberanka.vibecore.variable.VariableDefinition;
+import java.nio.file.Path;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.VibeModule;
 import com.siberanka.vibecore.core.validation.Problem;
@@ -130,6 +132,14 @@ public final class HudModule implements VibeModule, Listener {
             }
         }
         viewers.clear();
+    }
+
+    @Override
+    public List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
+        return HudCatalog.load(candidate, variables, key -> {
+            Material material = Material.matchMaterial(key);
+            return material != null && material.isItem();
+        }, context.currencies().get().keySet()).problems();
     }
 
     @Override

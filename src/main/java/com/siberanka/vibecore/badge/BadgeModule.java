@@ -1,5 +1,9 @@
 package com.siberanka.vibecore.badge;
 
+import com.siberanka.vibecore.variable.VariableDefinition;
+import com.siberanka.vibecore.project.Identifier;
+import java.util.Map;
+import java.nio.file.Path;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.VibeModule;
 import com.siberanka.vibecore.core.validation.Problem;
@@ -55,6 +59,13 @@ public final class BadgeModule implements VibeModule {
 
     @Override
     public void stop() {
+    }
+
+    @Override
+    public List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
+        Result<PackSource> source = PackSource.load(candidate);
+        return source.isAccepted()
+                ? BadgeCatalog.load(candidate, source.orThrow().glyphs().keySet()).problems() : source.problems();
     }
 
     @Override

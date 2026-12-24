@@ -1,6 +1,10 @@
 package com.siberanka.vibecore.core.module;
 
 import com.siberanka.vibecore.core.validation.Problem;
+import com.siberanka.vibecore.project.Identifier;
+import com.siberanka.vibecore.variable.VariableDefinition;
+import java.nio.file.Path;
+import java.util.Map;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,6 +41,14 @@ public interface VibeModule {
      * @return the problems of a rejected candidate, or an empty list
      */
     default List<Problem> reload() {
+        return List.of();
+    }
+
+    /**
+     * Problems this module's files would have if {@code candidate}, a folder laid out like the data folder,
+     * were live. Changes nothing.
+     */
+    default List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
         return List.of();
     }
 }

@@ -147,3 +147,15 @@ permissions:
       vibecore.hologram: true
       vibecore.hologram.wand: true
       vibecore.badge: true
+  vibecore.editor.use:
+    description: Lists, compares and validates editor drafts and shows the editor history.
+    default: op
+  vibecore.editor.edit:
+    description: Creates, edits and discards your own editor drafts.
+    default: op
+  vibecore.editor.apply:
+    description: Applies drafts to the live files and restores revisions.
+    default: op
+  vibecore.editor.admin:
+    description: Changes or applies drafts made by other people.
+    default: op

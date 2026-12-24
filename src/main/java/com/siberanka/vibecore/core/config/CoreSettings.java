@@ -15,7 +15,8 @@ public record CoreSettings(
         Set<String> allowedCommands,
         PackDelivery packDelivery,
         ShopSettings shop,
-        int inputGraceMillis) {
+        int inputGraceMillis,
+        boolean editorCommandEffects) {
 
     public static final int CURRENT_VERSION = 1;
     public static final int DEFAULT_INPUT_GRACE_MILLIS = 1500;

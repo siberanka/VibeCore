@@ -1,5 +1,7 @@
 package com.siberanka.vibecore.pack;
 
+import com.siberanka.vibecore.variable.VariableDefinition;
+import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.core.config.CoreSettings;
 import com.siberanka.vibecore.core.io.AtomicFiles;
 import com.siberanka.vibecore.core.module.ModuleId;
@@ -293,6 +295,11 @@ public final class PackModule implements VibeModule, Listener {
         } catch (IOException | NoSuchAlgorithmException failure) {
             plugin.getLogger().warning("Pack host: the pack file could not be read (" + failure.getClass().getSimpleName() + ")");
         }
+    }
+
+    @Override
+    public List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
+        return PackSource.load(candidate).problems();
     }
 
     @Override

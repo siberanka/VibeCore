@@ -1,5 +1,14 @@
 package com.siberanka.vibecore;
 
+import java.util.Map;
+import java.util.LinkedHashMap;
+import java.nio.file.Path;
+import com.siberanka.vibecore.variable.VariableFile;
+import com.siberanka.vibecore.variable.VariableDefinition;
+import com.siberanka.vibecore.project.Identifier;
+import com.siberanka.vibecore.pack.Coverage;
+import com.siberanka.vibecore.editor.EditorModule;
+import com.siberanka.vibecore.editor.DesignEditor;
 import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.badge.BadgeModule;
@@ -83,6 +92,8 @@ public final class VibeCorePlugin extends JavaPlugin {
             List.of("assets/pack.yml", "badges/vip.yml", "badges/mvp.yml", "badges/staff.yml")
                     .forEach(this::saveIfMissing);
         }
+        // before anything reads the design files
+        recoverEditor();
         // before anything reads the files that may contain glyph characters
         moveGlyphs();
         loader = new CoreStateLoader(getDataFolder().toPath(), this::getResource);
@@ -125,6 +136,9 @@ public final class VibeCorePlugin extends JavaPlugin {
         modules.register(new PackModule(this, tasks, workers, glyphs, messages,
                 () -> state.get().settings().packDelivery(), bedrock::player));
         modules.register(new BedrockModule(this, bedrock));
+        DesignEditor editor = new DesignEditor(getDataFolder().toPath(), this::validateDesign, this::reloadDesign,
+                () -> state.get().settings().editorCommandEffects());
+        modules.register(new EditorModule(context, editor));
         modules.apply(state.get().settings().enabledModules());
         placeholderValues = new PlaceholderValues(
                 variables::store, glyphs,
@@ -135,6 +149,45 @@ public final class VibeCorePlugin extends JavaPlugin {
         VibeCoreCommand executor = new VibeCoreCommand(this, messages);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
+    }
+
+    private void recoverEditor() {
+        try {
+            int restored = DesignEditor.recover(getDataFolder().toPath());
+            if (restored > 0) {
+                getLogger().warning("An editor apply did not finish; " + restored + " file(s) were put back.");
+            }
+        } catch (IOException failure) {
+            getLogger().log(Level.SEVERE, "An unfinished editor apply could not be undone; check data/editor/journal",
+                    failure);
+        }
+    }
+
+    /** Problems the design files in {@code candidate}, laid out like the data folder, would have. */
+    private List<Problem> validateDesign(Path candidate) {
+        Result<List<VariableDefinition>> declared = VariableFile.load(candidate.resolve(VariableFile.NAME));
+        if (!declared.isAccepted()) {
+            return declared.problems();
+        }
+        Map<Identifier, VariableDefinition> known = new LinkedHashMap<>();
+        declared.orThrow().forEach(variable -> known.put(variable.key(), variable));
+        return modules.validate(candidate, known);
+    }
+
+    /** Reloads variables and running modules after the editor changed files; returns refused design files. */
+    private List<Problem> reloadDesign() {
+        List<Problem> problems = new ArrayList<>(
+                variables.running() ? variables.reload().problems() : startVariables());
+        problems.addAll(modules.reloadRunning());
+        List<Problem> refused = problems.stream()
+                .filter(problem -> problem.detail().startsWith("reload failed")
+                        || Coverage.DESIGN.areas().stream().anyMatch(area ->
+                                problem.path().startsWith(area.path().split("/")[0])))
+                .toList();
+        if (!problems.isEmpty()) {
+            logProblems("Problems after an editor change", problems);
+        }
+        return refused;
     }
 
     private void moveGlyphs() {

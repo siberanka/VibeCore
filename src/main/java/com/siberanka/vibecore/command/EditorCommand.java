@@ -1,0 +1,271 @@
+package com.siberanka.vibecore.command;
+
+import com.siberanka.vibecore.VibeCorePlugin;
+import com.siberanka.vibecore.core.io.AtomicFiles;
+import com.siberanka.vibecore.core.module.ModuleId;
+import com.siberanka.vibecore.core.text.Messages;
+import com.siberanka.vibecore.core.validation.Problem;
+import com.siberanka.vibecore.editor.DesignDiff;
+import com.siberanka.vibecore.editor.DesignEditor;
+import com.siberanka.vibecore.editor.DraftStore;
+import com.siberanka.vibecore.editor.EditorModule;
+import com.siberanka.vibecore.pack.DesignHistory;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Optional;
+import java.util.logging.Level;
+import net.kyori.adventure.text.event.ClickEvent;
+import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
+
+/** {@code /vibecore editor}: drafts, their diff and apply, and the editor history. */
+final class EditorCommand {
+
+    static final String USE = "vibecore.editor.use";
+    private static final String EDIT = "vibecore.editor.edit";
+    private static final String APPLY = "vibecore.editor.apply";
+    private static final String ADMIN = "vibecore.editor.admin";
+
+    private static final int PROBLEMS_SHOWN = 8;
+    private static final int LINES_SHOWN = 8;
+    private static final DateTimeFormatter TIME =
+            DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm").withZone(ZoneId.systemDefault());
+
+    /** What each action needs besides {@link #USE}. */
+    private static final Map<String, String> ACTIONS = Map.ofEntries(Map.entry("drafts", USE),
+            Map.entry("new", EDIT), Map.entry("status", USE), Map.entry("diff", USE), Map.entry("validate", USE),
+            Map.entry("apply", APPLY), Map.entry("rebase", EDIT), Map.entry("discard", EDIT),
+            Map.entry("history", USE), Map.entry("undo", APPLY), Map.entry("redo", APPLY),
+            Map.entry("revert", APPLY));
+
+    private final VibeCorePlugin plugin;
+    private final Messages messages;
+
+    EditorCommand(VibeCorePlugin plugin, Messages messages) {
+        this.plugin = plugin;
+        this.messages = messages;
+    }
+
+    void execute(CommandSender sender, String[] args) {
+        Optional<EditorModule> module = plugin.modules().running(ModuleId.EDITOR, EditorModule.class);
+        if (module.isEmpty()) {
+            messages.send(sender, "editor.disabled");
+            return;
+        }
+        String action = args.length == 0 ? "drafts" : args[0].toLowerCase(Locale.ROOT);
+        String needed = ACTIONS.get(action);
+        if (needed == null) {
+            messages.send(sender, "editor.usage");
+            return;
+        }
+        if (!sender.hasPermission(needed)) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
+        DesignEditor editor = module.get().editor();
+        try {
+            switch (action) {
+                case "drafts" -> {
+                    List<String> names = editor.drafts().names();
+                    messages.send(sender, "editor.drafts", "list", names.isEmpty() ? "-" : String.join(", ", names));
+                }
+                case "history" -> history(sender, editor);
+                case "undo" -> restore(sender, editor, DesignHistory::undo, "undo");
+                case "redo" -> restore(sender, editor, DesignHistory::redo, "redo");
+                case "revert" -> {
+                    if (args.length != 2 || !args[1].matches("r?[0-9]{1,8}")) {
+                        messages.send(sender, "editor.usage");
+                        return;
+                    }
+                    int number = Integer.parseInt(args[1].replace("r", ""));
+                    restore(sender, editor, history -> history.revert(number), "revert " + number);
+                }
+                default -> draft(sender, editor, action, args);
+            }
+        } catch (IOException | IllegalArgumentException failure) {
+            plugin.getLogger().log(Level.WARNING, "Editor command failed", failure);
+            messages.send(sender, "editor.failed");
+        }
+    }
+
+    private void draft(CommandSender sender, DesignEditor editor, String action, String[] args) throws IOException {
+        if (args.length < 2) {
+            messages.send(sender, "editor.usage");
+            return;
+        }
+        String name = args[1].toLowerCase(Locale.ROOT);
+        DraftStore drafts = editor.drafts();
+        if (!DraftStore.validName(name)) {
+            messages.send(sender, "editor.name");
+            return;
+        }
+        if (action.equals("new")) {
+            if (drafts.exists(name)) {
+                messages.send(sender, "editor.exists", "draft", name);
+                return;
+            }
+            drafts.create(name, owner(sender));
+            editor.note(actor(sender), "new " + name);
+            messages.send(sender, "editor.created", "draft", name);
+            return;
+        }
+        if (!drafts.exists(name)) {
+            messages.send(sender, "editor.unknown", "draft", name);
+            return;
+        }
+        boolean changes = action.equals("apply") || action.equals("rebase") || action.equals("discard");
+        if (changes && !mayChange(sender, drafts, name)) {
+            messages.send(sender, "editor.owner");
+            return;
+        }
+        switch (action) {
+            case "status" -> report(sender, editor, name, false);
+            case "diff" -> report(sender, editor, name, true);
+            case "validate" -> {
+                List<Problem> problems = editor.validate(name);
+                if (problems.isEmpty()) {
+                    messages.send(sender, "editor.valid", "draft", name);
+                } else {
+                    messages.send(sender, "editor.invalid", "count", Integer.toString(problems.size()));
+                    problems(sender, problems);
+                }
+            }
+            case "discard" -> {
+                drafts.delete(name);
+                editor.note(actor(sender), "discard " + name);
+                messages.send(sender, "editor.discarded", "draft", name);
+            }
+            case "rebase" -> {
+                drafts.rebase(name);
+                editor.note(actor(sender), "rebase " + name);
+                messages.send(sender, "editor.rebased", "draft", name);
+            }
+            default -> {
+                if (plugin.reloading()) {
+                    messages.send(sender, "editor.busy");
+                    return;
+                }
+                outcome(sender, editor.apply(name, args.length > 2 ? args[2] : "", actor(sender)), name);
+            }
+        }
+    }
+
+    private void restore(CommandSender sender, DesignEditor editor, DesignEditor.Step step, String label)
+            throws IOException {
+        if (plugin.reloading()) {
+            messages.send(sender, "editor.busy");
+            return;
+        }
+        outcome(sender, editor.restore(step, actor(sender), label), "");
+    }
+
+    private void outcome(CommandSender sender, DesignEditor.Outcome outcome, String draft) {
+        String files = String.join(", ", outcome.details());
+        switch (outcome.status()) {
+            case APPLIED -> messages.send(sender, "editor.applied", "revision", Integer.toString(outcome.revision()));
+            case UNCHANGED -> messages.send(sender, "editor.nothing-to-apply");
+            case NO_REVISION -> messages.send(sender, "editor.no-revision");
+            case CONFLICT -> messages.send(sender, "editor.conflict", "files", files, "draft", draft);
+            case COMMANDS -> messages.send(sender, "editor.commands", "files", files);
+            case INVALID -> {
+                messages.send(sender, "editor.invalid", "count", Integer.toString(outcome.problems().size()));
+                problems(sender, outcome.problems());
+            }
+            case ROLLED_BACK -> {
+                messages.send(sender, "editor.rolled-back");
+                problems(sender, outcome.problems());
+            }
+            case CONFIRM -> {
+                messages.send(sender, "editor.confirm", "files", files);
+                sender.sendMessage(messages.render(messages.localeOf(sender), "editor.confirm-button",
+                        "draft", draft, "token", outcome.token()).clickEvent(ClickEvent.runCommand(
+                        "/vibecore editor apply " + draft + " " + outcome.token())));
+            }
+        }
+    }
+
+    private void problems(CommandSender sender, List<Problem> problems) {
+        problems.stream().limit(PROBLEMS_SHOWN).forEach(problem ->
+                messages.sendLine(sender, "editor.problem", "problem", problem.toString()));
+        if (problems.size() > PROBLEMS_SHOWN) {
+            messages.sendLine(sender, "reload.more", "count", Integer.toString(problems.size() - PROBLEMS_SHOWN));
+        }
+    }
+
+    /** The changed files; with {@code lines}, also their diff, shortened in chat and whole in a file. */
+    private void report(CommandSender sender, DesignEditor editor, String name, boolean lines) throws IOException {
+        List<DesignDiff.File> files = editor.diff(name);
+        if (files.isEmpty()) {
+            messages.send(sender, "editor.unchanged", "draft", name);
+            return;
+        }
+        messages.send(sender, "editor.changes", "draft", name, "count", Integer.toString(files.size()));
+        StringBuilder whole = new StringBuilder();
+        for (DesignDiff.File file : files) {
+            messages.sendLine(sender, "editor.change", "file", file.path(), "kind", file.kind(),
+                    "added", Integer.toString(file.added()), "removed", Integer.toString(file.removed()));
+            file.sensitive().stream().limit(LINES_SHOWN).forEach(line ->
+                    messages.sendLine(sender, "editor.sensitive", "line", line));
+            if (lines) {
+                file.lines().stream().limit(LINES_SHOWN).forEach(line ->
+                        messages.sendLine(sender, "editor.diff-line", "line", line));
+                whole.append("=== ").append(file.path()).append(" (").append(file.kind()).append(")\n");
+                file.lines().forEach(line -> whole.append(line).append('\n'));
+            }
+        }
+        if (lines) {
+            String target = "data/editor/diff-" + name + ".txt";
+            AtomicFiles.writeString(plugin.getDataFolder().toPath().resolve(Path.of(target)), whole.toString());
+            messages.sendLine(sender, "editor.diff-file", "file", target);
+        }
+    }
+
+    private void history(CommandSender sender, DesignEditor editor) throws IOException {
+        List<DesignHistory.Revision> revisions = editor.history().revisions();
+        messages.send(sender, "editor.history");
+        String current = plugin.catalog().template(messages.localeOf(sender), "editor.current");
+        revisions.stream().limit(10).forEach(revision -> messages.sendLine(sender, "editor.revision",
+                "number", Integer.toString(revision.number()), "time", TIME.format(revision.time()),
+                "size", Long.toString(Math.max(1, revision.bytes() / 1024)),
+                "current", revision.current() ? current : ""));
+    }
+
+    private static boolean mayChange(CommandSender sender, DraftStore drafts, String name) throws IOException {
+        return !(sender instanceof Player) || sender.hasPermission(ADMIN) || drafts.owner(name).equals(owner(sender));
+    }
+
+    private static String owner(CommandSender sender) {
+        return sender instanceof Player player ? player.getUniqueId().toString() : "console";
+    }
+
+    private static String actor(CommandSender sender) {
+        return sender instanceof Player player ? player.getName() + "(" + player.getUniqueId() + ")" : "console";
+    }
+
+    List<String> complete(CommandSender sender, String[] args) {
+        List<String> matches = new ArrayList<>();
+        Optional<EditorModule> module = plugin.modules().running(ModuleId.EDITOR, EditorModule.class);
+        if (module.isEmpty()) {
+            return matches;
+        }
+        String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
+        if (args.length == 1) {
+            ACTIONS.keySet().stream().filter(action -> action.startsWith(typed)
+                    && sender.hasPermission(ACTIONS.get(action))).sorted().forEach(matches::add);
+        } else if (args.length == 2) {
+            try {
+                module.get().editor().drafts().names().stream().filter(name -> name.startsWith(typed))
+                        .forEach(matches::add);
+            } catch (IOException ignored) {
+                return matches;
+            }
+        }
+        return matches;
+    }
+}

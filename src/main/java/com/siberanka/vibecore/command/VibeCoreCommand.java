@@ -34,7 +34,8 @@ public final class VibeCoreCommand implements TabExecutor {
         HUD("hud", "vibecore.hud"),
         POPUP("popup", "vibecore.popup"),
         HOLOGRAM("hologram", "vibecore.hologram"),
-        BADGE("badge", "vibecore.badge");
+        BADGE("badge", "vibecore.badge"),
+        EDITOR("editor", EditorCommand.USE);
 
         private final String label;
         private final String permission;
@@ -67,6 +68,7 @@ public final class VibeCoreCommand implements TabExecutor {
     private final HudCommand huds;
     private final HologramCommand holograms;
     private final BadgeCommand badges;
+    private final EditorCommand editor;
 
     public VibeCoreCommand(VibeCorePlugin plugin, Messages messages) {
         this.plugin = plugin;
@@ -78,6 +80,7 @@ public final class VibeCoreCommand implements TabExecutor {
         this.huds = new HudCommand(plugin, messages);
         this.holograms = new HologramCommand(plugin, messages);
         this.badges = new BadgeCommand(plugin, messages);
+        this.editor = new EditorCommand(plugin, messages);
     }
 
     @Override
@@ -106,6 +109,7 @@ public final class VibeCoreCommand implements TabExecutor {
             case POPUP -> huds.popup(sender, Arrays.copyOfRange(args, 1, args.length));
             case HOLOGRAM -> holograms.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case BADGE -> badges.execute(sender, Arrays.copyOfRange(args, 1, args.length));
+            case EDITOR -> editor.execute(sender, Arrays.copyOfRange(args, 1, args.length));
         }
         return true;
     }
@@ -171,6 +175,9 @@ public final class VibeCoreCommand implements TabExecutor {
         if (args.length > 1 && args[0].equalsIgnoreCase("hologram")
                 && sender.hasPermission(Subcommand.HOLOGRAM.permission)) {
             return holograms.complete(sender, Arrays.copyOfRange(args, 1, args.length));
+        }
+        if (args.length > 1 && args[0].equalsIgnoreCase("editor") && Subcommand.EDITOR.allowed(sender)) {
+            return editor.complete(sender, Arrays.copyOfRange(args, 1, args.length));
         }
         if (args.length != 1) {
             return List.of();

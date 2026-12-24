@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 public final class SettingsParser {
 
     private static final Set<String> ROOT_KEYS = Set.of("config-version", "locale", "modules", "workers", "actions", "pack", "shop",
-            "chat-input");
+            "chat-input", "editor");
     private static final Set<String> WORKER_KEYS = Set.of("threads", "queue-capacity");
 
     private SettingsParser() {
@@ -142,11 +142,15 @@ public static Result<CoreSettings> parse(Map<String, ?> document) {
         chatInput.rejectUnknownKeys(Set.of("grace-millis"));
         int graceMillis = chatInput.integer("grace-millis", CoreSettings.DEFAULT_INPUT_GRACE_MILLIS, 0, 10_000);
 
+        MapReader editor = root.section("editor");
+        editor.rejectUnknownKeys(Set.of("allow-command-effects"));
+        boolean commandEffects = editor.bool("allow-command-effects", false);
+
         if (root.hasProblems()) {
             return Result.rejected(root.problems());
         }
         return Result.accepted(new CoreSettings(version, locale, enabled,
                 new CoreSettings.WorkerSettings(threads, queue), allowedCommands, delivery,
-                new CoreSettings.ShopSettings(zone, currencies), graceMillis));
+                new CoreSettings.ShopSettings(zone, currencies), graceMillis, commandEffects));
     }
 }

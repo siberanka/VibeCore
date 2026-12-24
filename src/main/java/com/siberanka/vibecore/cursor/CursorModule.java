@@ -1,5 +1,7 @@
 package com.siberanka.vibecore.cursor;
 
+import com.siberanka.vibecore.variable.VariableDefinition;
+import java.nio.file.Path;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.core.module.VibeModule;
@@ -128,6 +130,14 @@ public final class CursorModule implements VibeModule, Listener {
         closeAll();
         gates.clear();
         wheelGates.clear();
+    }
+
+    @Override
+    public List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
+        return ScreenCatalog.load(candidate, key -> {
+            Material material = Material.matchMaterial(key);
+            return material != null && !material.isLegacy() && material.isItem() && !material.isAir();
+        }, allowedCommands.get(), variables, context.currencies().get().keySet()).problems();
     }
 
     @Override

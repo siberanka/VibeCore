@@ -350,6 +350,10 @@ VibeCore'un Floodgate veya Geyser'a zorunlu bağımlılığı yoktur. Bu sunucud
 - İmleç ekranları bir mesajla reddedilir, hologramlar gösterilmez, Java kaynak paketi sunulmaz, `<glyph:>` ve `<space:>` bir şey üretmez.
 - Kapsam dışı: Bedrock kaynak paketi, özel eşya ve glyph eşlemeleri ve başka eklentilere giden `<badge>` karakterleri.
 
+### Editör (deneysel)
+
+Varsayılan olarak kapalıdır (`modules.editor`). Tasarım dosyaları üzerinde bir taslakta çalışır, farkı görür, uygular ve geri alırsınız. `/vibecore editor` için `vibecore.editor.use`; taslak oluşturmak ve düzenlemek için `vibecore.editor.edit`, uygulamak ve geri almak için `vibecore.editor.apply`, başkasının taslağı için `vibecore.editor.admin` gerekir (hepsi varsayılan olarak operatörlerde). Ayrıntılı kılavuz (İngilizce): [docs/EDITOR.md](docs/EDITOR.md).
+
 ### Lisans
 
 VibeCore'un bakımını `siberanka` yapar; [VibeCore License](LICENSE) ile, yani ek koşullarla birlikte PolyForm Noncommercial License 1.0.0 ile lisanslanmıştır (özeti [NOTICE](NOTICE) içindedir):

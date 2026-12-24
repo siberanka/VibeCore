@@ -1,5 +1,7 @@
 package com.siberanka.vibecore.menu;
 
+import com.siberanka.vibecore.variable.VariableDefinition;
+import java.nio.file.Path;
 import net.kyori.adventure.text.event.HoverEvent;
 import net.kyori.adventure.text.event.ClickEvent;
 import com.google.common.io.ByteStreams;
@@ -175,6 +177,12 @@ public final class MenuModule implements VibeModule, Listener {
         openCommands.clear();
         HandlerList.unregisterAll(this);
         context.chatInput().cancel(this);
+    }
+
+    @Override
+    public List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
+        return MenuCatalog.load(candidate, MenuModule::isItem, MenuModule::maxStack, allowedCommands.get(),
+                variables, openCommands::foreign, currencies.get()).problems();
     }
 
     @Override

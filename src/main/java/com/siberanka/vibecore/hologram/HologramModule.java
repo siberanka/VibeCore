@@ -1,5 +1,6 @@
 package com.siberanka.vibecore.hologram;
 
+import com.siberanka.vibecore.variable.VariableDefinition;
 import com.siberanka.vibecore.core.io.LatestWriter;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.VibeModule;
@@ -184,6 +185,11 @@ public final class HologramModule implements VibeModule, Listener {
         }
         shown.values().forEach(viewers -> viewers.values().forEach(this::remove));
         shown.clear();
+    }
+
+    @Override
+    public List<Problem> validate(Path candidate, Map<Identifier, VariableDefinition> variables) {
+        return HologramCatalog.load(candidate, variables, context.currencies().get().keySet()).problems();
     }
 
     @Override

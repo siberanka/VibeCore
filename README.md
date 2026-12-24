@@ -36,7 +36,7 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer, download and apply checked in a real client |
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
 | Bedrock pack | Planned |
-| Visual editor and deployment | Planned |
+| Editor: drafts, diff, apply, undo, and an in-game menu layout editor; off by default | Experimental |
 | Bedrock access through Floodgate: menus and shops as forms; other surfaces hidden | Experimental; unit tested and checked on a live server with real Floodgate and a protocol-level client posing as a Geyser player; not yet checked with a Bedrock device |
 
 Enabling a planned module in `config.yml` reports it as `not-implemented` in `/vibecore status`; nothing claims to work before it does. See [the roadmap](docs/ROADMAP.md).
@@ -431,6 +431,10 @@ To deliver the pack, upload `packs/vibecore-java.zip` after every build to an HT
 Instead of uploading, you can let VibeCore host the pack with `pack.host` (off by default, JDK only, no extra dependency). Set `pack.host.enabled: true`, open the `port` (default 8163) in your firewall and set `public-url` to the address players reach, for example `http://play.example.com:8163`. While `pack.url` is empty, players are sent to `<public-url>/<sha1>.zip` automatically, and a rebuild switches to the new hash at once (the old one answers 404). The host serves only the current pack, with GET and HEAD, at its exact SHA-1 path; every other path answers 404 and every other method 405, and no file path is ever taken from a request. Each client address is limited to `requests-per-minute` (default 30, then 429), at most `max-concurrent` downloads (default 8) are sent at once and further players wait their turn (connections beyond eight times that number, at least 64 handled plus 64 waiting, are dropped), a request that does not arrive within ten seconds is closed, and slow transfers are cut off after `request-timeout-seconds`. Addresses of one IPv6 /64 count as one client. If the port is busy the pack module reports the problem and the rest of VibeCore keeps working; `/vibecore pack status` shows the listening address, served hash and request counts. One public address has at most half of `max-concurrent` (at least 2) downloads at once; loopback and private addresses are exempt from that cap. Behind a reverse proxy, bind to `127.0.0.1`; the per-address limit then sees the proxy's address.
 
 **Public servers should not rely on the built-in host.** It bounds what a flood can use (connections beyond the limit above are closed at once), but it cannot tell clients apart before their request has arrived, so someone holding enough connections can keep players from downloading. Upload the pack to an external host or CDN and set `pack.url`, or put a reverse proxy with its own connection limits in front of `pack.host`.
+
+## Editor (experimental)
+
+Off by default (`modules.editor`). Work on design files in a draft, see the diff, apply, and undo. `/vibecore editor` needs `vibecore.editor.use`; creating and editing drafts needs `vibecore.editor.edit`, applying and undo need `vibecore.editor.apply`, and other people's drafts need `vibecore.editor.admin` (all default to operators). Full guide: [docs/EDITOR.md](docs/EDITOR.md).
 
 ## Bedrock players (experimental)
 
