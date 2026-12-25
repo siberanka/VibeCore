@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- A chat answer to a menu input is no longer lost when the player opens another menu right after sending it, or while the server is lagging; the value is stored and the menu that was opened stays.
+
 ## 0.1.0 - 2026-12-24
 
 First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is off until it is enabled in `config.yml`.

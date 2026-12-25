@@ -304,7 +304,7 @@ public final class CursorModule implements VibeModule, Listener {
 
     private void requestInput(CursorSession session, ScreenDefinition.Element element, ScreenDefinition.TextInput input) {
         Player viewer = session.viewer();
-        context.chatInput().request(viewer, session, session.render(input.prompt()), input.timeout(), text -> {
+        context.chatInput().request(viewer, session, session.render(input.prompt()), input.timeout(), (text, movedOn) -> {
             if (!current(session) || !usable(session, viewer.getEyeLocation()) || !session.active(element, condition -> test(session, condition))) {
                 return;
             }

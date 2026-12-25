@@ -9,10 +9,10 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.function.Consumer;
 import java.util.function.IntSupplier;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.MiniMessage;
@@ -39,14 +39,27 @@ public final class ChatInput implements Listener {
     private final Plugin plugin;
     private boolean legacyGuarded;
 
+    /** Receives the answer to a prompt, on the main thread. */
+    @FunctionalInterface
+    public interface Answer {
+        /**
+         * @param movedOn another interface was opened after the answer was sent but before it was handled,
+         *                so the one that asked must not be shown again
+         */
+        void accept(String text, boolean movedOn);
+    }
+
     private static final class Pending {
         private final Object owner;
         private final Player viewer;
-        private final Consumer<String> answer;
+        private final Answer answer;
         private final AtomicBoolean captured = new AtomicBoolean();
+        /** Set when the asker is gone: its module stopped or its screen closed. */
+        private volatile boolean revoked;
+        private volatile boolean movedOn;
         private BukkitTask timeout;
 
-        private Pending(Object owner, Player viewer, Consumer<String> answer) {
+        private Pending(Object owner, Player viewer, Answer answer) {
             this.owner = owner;
             this.viewer = viewer;
             this.answer = answer;
@@ -131,7 +144,7 @@ public final class ChatInput implements Listener {
         this.answered = new GraceWindow(System::nanoTime);
     }
 
-    public void request(Player viewer, Object owner, Component prompt, int seconds, Consumer<String> answer) {
+    public void request(Player viewer, Object owner, Component prompt, int seconds, Answer answer) {
         UUID id = viewer.getUniqueId();
         Pending promptState = new Pending(owner, viewer, answer);
         promptState.timeout = tasks.runLater(() -> {
@@ -152,6 +165,7 @@ public final class ChatInput implements Listener {
     public void cancel(Object owner) {
         pending.forEach((id, prompt) -> {
             if (prompt.owner == owner && pending.remove(id, prompt)) {
+                prompt.revoked = true;
                 dropped(prompt);
             }
         });
@@ -168,9 +182,19 @@ public final class ChatInput implements Listener {
         answered.forget(event.getPlayer().getUniqueId());
     }
 
+    /**
+     * Ends the viewer's prompt because something else took its place. An answer that has already been sent
+     * is kept: chat arrives on its own thread, so it can be waiting for the main thread when a command sent
+     * after it opens another interface.
+     */
     public void cancelViewer(UUID viewer) {
-        Pending prompt = pending.remove(viewer);
-        if (prompt != null) {
+        Pending prompt = pending.get(viewer);
+        if (prompt == null) {
+            return;
+        }
+        if (!prompt.captured.compareAndSet(false, true)) {
+            prompt.movedOn = true;
+        } else if (pending.remove(viewer, prompt)) {
             dropped(prompt);
         }
     }
@@ -186,28 +210,39 @@ public final class ChatInput implements Listener {
     @EventHandler(priority = EventPriority.LOWEST)
     public void onChat(AsyncChatEvent event) {
         Player viewer = event.getPlayer();
+        if (take(viewer, () -> PlainTextComponentSerializer.plainText().serialize(event.message()))) {
+            event.setCancelled(true);
+            event.viewers().clear();
+        }
+    }
+
+    /**
+     * Takes a chat message as, or as part of, an answer. Every message sent while the prompt is open, or just
+     * after its answer, stays private; only the first one answers it.
+     *
+     * @return whether the message must not be shown
+     */
+    boolean take(Player viewer, Supplier<String> message) {
         UUID id = viewer.getUniqueId();
         Pending prompt = pending.get(id);
         if (prompt == null && !answered.holds(id)) {
-            return;
+            return false;
         }
-        // every message sent while the prompt is open, or just after its answer, stays private;
-        // only the first one answers it
-        event.setCancelled(true);
-        event.viewers().clear();
         if (prompt == null || !prompt.captured.compareAndSet(false, true)) {
             messages.send(viewer, "menu.input-received");
-            return;
+            return true;
         }
         // opened here, on the chat thread, so no message can slip out before the answer is handled
         answered.open(id, graceMillis.getAsInt());
-        String text = PlainTextComponentSerializer.plainText().serialize(event.message());
+        String text = message.get();
         tasks.runOnMain(() -> {
             tasks.cancel(prompt.timeout);
-            if (pending.remove(id, prompt) && viewer.isOnline()) {
-                prompt.answer.accept(text);
+            pending.remove(id, prompt);
+            if (!prompt.revoked && viewer.isOnline()) {
+                prompt.answer.accept(text, prompt.movedOn);
             }
         });
+        return true;
     }
 
     public static boolean cancelled(String text) {

@@ -1088,14 +1088,11 @@ public final class MenuModule implements VibeModule, Listener {
             }
             closeIfCurrent(viewer, session);
             context.chatInput().request(viewer, this, render(arguments.get("prompt"), viewer, null), seconds,
-                    text -> completeInput(viewer, session.menu().id(), variable, text));
+                    (text, movedOn) -> completeInput(viewer, session.menu().id(), variable, text, movedOn));
         }, 1);
     }
 
-    private void completeInput(Player viewer, Identifier menuId, Identifier variable, String text) {
-        if (sessions.containsKey(viewer.getUniqueId())) {
-            return;
-        }
+    private void completeInput(Player viewer, Identifier menuId, Identifier variable, String text, boolean movedOn) {
         MenuDefinition menu = catalog.menu(menuId).orElse(null);
         if (menu == null || !mayOpen(viewer, menu)) {
             return;
@@ -1110,7 +1107,15 @@ public final class MenuModule implements VibeModule, Listener {
                 messages.send(viewer, "menu.input-invalid", "reason", stored.problems().getFirst().detail());
             }
         }
-        open(viewer, menuId);
+        MenuSession current = sessions.get(viewer.getUniqueId());
+        if (current != null) {
+            // opened after the answer was sent: it stays, and shows the new value
+            if (!current.form()) {
+                draw(current, viewer);
+            }
+        } else if (!movedOn) {
+            open(viewer, menuId);
+        }
     }
 
     private void report(Player viewer, MenuDefinition menu, Outcome outcome) {
