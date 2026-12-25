@@ -3,6 +3,8 @@
 ## Unreleased
 
 - A chat answer to a menu input is no longer lost when the player opens another menu right after sending it, or while the server is lagging; the value is stored and the menu that was opened stays.
+- Custom glyphs keep their own colours in menu titles and item lore, which the client otherwise tints dark grey or purple. A colour written around `<glyph:>` still applies.
+- A looping hologram animation that ends on a whole turn (the `spin` preset) no longer stops for a tick on each loop, and loops that snap back keep their planned length, so placements stay in step.
 
 ### Editor (experimental)
 
