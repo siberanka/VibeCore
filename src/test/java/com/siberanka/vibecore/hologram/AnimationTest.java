@@ -138,8 +138,7 @@ class AnimationTest {
     void largeRotationsAreCutSoTheClientDoesNotTakeTheShortWay() {
         Animation spin = AnimationParser.presetAnimation("spin", 360, 2, 0, Animation.Loop.LOOP);
         List<Animation.Segment> segments = spin.plan().segments();
-        assertEquals(5, segments.size(), "four pieces and the snap back to the first pose");
-        assertEquals(0, segments.getFirst().interpolationTicks());
+        assertEquals(4, segments.size(), "four pieces; a whole turn needs no snap back");
         float previous = 0;
         for (Animation.Segment segment : segments) {
             assertTrue(Math.abs(segment.target().yaw() - previous) <= Animation.MAX_SEGMENT_ANGLE + 0.01);
@@ -163,10 +162,11 @@ class AnimationTest {
     @Test
     void locateFindsTheRunningSegmentAndWraps() {
         Animation.Plan plan = two(Animation.Easing.EASE_IN_OUT, Animation.Loop.LOOP).plan();
-        assertEquals(1, plan.locate(0), "the zero-length snap is skipped");
+        assertEquals(0, plan.locate(0), "the snap takes the first tick");
+        assertEquals(1, plan.locate(1));
         assertEquals(2, plan.locate(10));
         assertEquals(4, plan.locate(39));
-        assertEquals(1, plan.locate(40), "the cycle repeats");
+        assertEquals(0, plan.locate(40), "the cycle repeats");
         assertEquals(2, plan.locate(50));
         Animation.Plan once = two(Animation.Easing.EASE_IN_OUT, Animation.Loop.NONE).plan();
         assertEquals(3, once.locate(500), "holds the last segment");
@@ -325,5 +325,25 @@ class AnimationTest {
         Result<HologramCatalog> invalid = HologramCatalog.load(folder, Map.of());
         assertFalse(invalid.isAccepted());
         assertEquals("holograms/bad.yml: animation.period", invalid.problems().getFirst().path());
+    }
+
+    @Test
+    void aFullTurnLoopsWithoutASnap() {
+        Animation turn = AnimationParser.presetAnimation("spin", 360, 2, 0, Animation.Loop.LOOP);
+        assertTrue(turn.plan().segments().stream().allMatch(segment -> segment.interpolationTicks() > 0));
+        assertEquals(40, turn.plan().segments().stream().mapToInt(Animation.Segment::ticks).sum());
+    }
+
+    @Test
+    void snapsKeepTheCycleLength() {
+        for (Animation.Easing easing : Animation.Easing.values()) {
+            for (Animation.Loop loop : new Animation.Loop[] {Animation.Loop.LOOP, Animation.Loop.PING_PONG}) {
+                Animation.Plan plan = two(easing, loop).plan();
+                // one update per tick at most: a segment without a tick would make the cycle longer
+                assertTrue(plan.segments().stream().allMatch(segment -> segment.ticks() > 0), easing + " " + loop);
+                assertEquals(plan.cycleTicks(),
+                        plan.segments().stream().mapToInt(Animation.Segment::ticks).sum(), easing + " " + loop);
+            }
+        }
     }
 }

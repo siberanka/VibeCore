@@ -101,6 +101,13 @@ public final class Animation {
                     a.pitch + (b.pitch - a.pitch) * f, a.roll + (b.roll - a.roll) * f);
         }
 
+        /** Whether both poses look the same to a viewer: rotations may differ by whole turns. */
+        public boolean looksLike(Pose other) {
+            return x == other.x && y == other.y && z == other.z && scale == other.scale
+                    && (yaw - other.yaw) % 360 == 0 && (pitch - other.pitch) % 360 == 0
+                    && (roll - other.roll) % 360 == 0;
+        }
+
         /** Largest rotation change of any axis in degrees. */
         public static float angleDelta(Pose a, Pose b) {
             return Math.max(Math.abs(b.yaw - a.yaw), Math.max(Math.abs(b.pitch - a.pitch), Math.abs(b.roll - a.roll)));
@@ -243,6 +250,32 @@ public final class Animation {
         return result < 0 ? result + modulus : result;
     }
 
+    /**
+     * The server sends at most one transformation per tick, so a snap lasts one tick. That tick is taken from
+     * the neighbouring movement; otherwise every cycle would be longer than planned and drift from the clock.
+     */
+    private static void giveSnapsATick(List<Segment> segments, boolean repeats) {
+        for (int index = 0; index < segments.size(); index++) {
+            Segment snap = segments.get(index);
+            boolean last = index == segments.size() - 1;
+            if (snap.ticks() != 0 || last && !repeats) {
+                continue;
+            }
+            if (!last && segments.get(index + 1).ticks() >= 2) {
+                Segment next = segments.get(index + 1);
+                segments.set(index, new Segment(snap.startTick(), 0, 1, snap.target()));
+                segments.set(index + 1, new Segment(next.startTick() + 1,
+                        Math.max(0, next.interpolationTicks() - 1), next.ticks() - 1, next.target()));
+            } else if (index > 0 && segments.get(index - 1).ticks() >= 2) {
+                Segment before = segments.get(index - 1);
+                segments.set(index - 1, new Segment(before.startTick(),
+                        Math.min(before.interpolationTicks(), before.ticks() - 1), before.ticks() - 1,
+                        before.target()));
+                segments.set(index, new Segment(snap.startTick() - 1, 0, 1, snap.target()));
+            }
+        }
+    }
+
     private Plan buildPlan() {
         List<Segment> segments = new ArrayList<>();
         int cycleTicks = Math.max(1, (int) Math.round(cycleSeconds * TICKS_PER_SECOND));
@@ -277,9 +310,10 @@ public final class Animation {
         }
         boolean repeats = loop != Loop.NONE;
         Pose first = timeline.getFirst().pose();
-        if (repeats && !first.equals(timeline.getLast().pose())) {
+        if (repeats && !first.looksLike(timeline.getLast().pose())) {
             segments.addFirst(new Segment(0, 0, 0, first));
         }
+        giveSnapsATick(segments, repeats);
         return new Plan(segments, cycleTicks, repeats, first);
     }
 }
