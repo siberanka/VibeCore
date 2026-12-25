@@ -38,7 +38,15 @@ Every apply is recorded. `/vibecore editor history` lists the revisions, `undo`,
 
 ## Command effects
 
-With `editor.allow-command-effects: false` (the default) the editor refuses a change that adds a command effect or changes what an existing one does, including its conditions and the menu's permission. You can still move such an item, change its look, or remove it. Edit command effects by hand, or turn the setting on and give `vibecore.editor.apply` only to people you would let run those commands.
+Menus can run console commands, so the editor treats anything that bears on them with extra care. A change needs **both** `editor.allow-command-effects: true` in `config.yml` and the permission `vibecore.editor.admin` when it:
+
+- touches `variables.yml`;
+- touches any file that runs a command, even only to move an item or change its look;
+- changes what any other file does while some design file runs a command: the action chains, conditions, permissions or open commands of a menu, or anything in a shop, screen, HUD, popup or hologram file. Such a change could set a variable or open a menu that a command depends on.
+
+With the setting off, which is the default, such changes are refused for everyone, including `undo`, `redo` and `revert`; edit those files by hand. Arranging items in menus that run no command, changing how they look, badges and pack files stay available to people without the admin permission.
+
+The rule does not follow each path to a command; it is wide on purpose. It also cannot see what is decided outside the design files, such as permission groups or economy balances.
 
 ## Permissions
 
@@ -49,6 +57,6 @@ All default to operators. None includes another.
 | `vibecore.editor.use` | `drafts`, `status`, `diff`, `validate`, `history` |
 | `vibecore.editor.edit` | `new`, `rebase`, `discard` and the in-game menu editor, for your own drafts |
 | `vibecore.editor.apply` | `apply`, `undo`, `redo`, `revert` |
-| `vibecore.editor.admin` | `rebase`, `discard`, `apply` and editing on other people's drafts |
+| `vibecore.editor.admin` | `rebase`, `discard`, `apply` and editing on other people's drafts; changes that bear on command effects |
 
 Every action needs `vibecore.editor.use` as well. Actions are logged to `data/editor-audit.log`.

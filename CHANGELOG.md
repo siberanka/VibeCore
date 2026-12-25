@@ -8,7 +8,7 @@
 
 - `/vibecore editor`: work on menus, shops, HUDs, popups, screens, holograms, badges, variables and pack design files in a draft, see the diff, validate, apply and undo. Off by default (`modules.editor`); opens no network port.
 - An in-game menu layout editor in a chest: move, swap, copy, remove and add items, change title and rows. Comments in the file are kept.
-- Command effects cannot be added or changed from the editor unless `editor.allow-command-effects` is set.
+- Changes that could affect which commands run, or who can reach them, need `editor.allow-command-effects` and `vibecore.editor.admin`.
 - New permissions `vibecore.editor.use`, `edit`, `apply` and `admin`, all operator by default.
 - Design history revisions record which files they cover.
 

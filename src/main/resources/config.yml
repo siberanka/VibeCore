@@ -89,8 +89,9 @@ pack:
 
 # Editor (modules.editor; experimental). See docs/EDITOR.md.
 editor:
-  # false: a draft that adds or changes a command effect in a menu or shop
-  # cannot be applied from the editor. Edit such files by hand instead.
+  # false: the editor refuses every change that could affect which commands run
+  # or who can reach them (see docs/EDITOR.md). Edit such files by hand. true:
+  # such changes also need the vibecore.editor.admin permission.
   allow-command-effects: false
 
 # Shops (menu module). Daily and weekly shop limits and stock restocks start

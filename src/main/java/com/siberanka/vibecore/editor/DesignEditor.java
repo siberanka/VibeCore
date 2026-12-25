@@ -32,7 +32,7 @@ public final class DesignEditor {
     private static final long MAX_AUDIT_BYTES = 1024 * 1024;
 
     /** How an apply or a restore ended. */
-    public enum Status { APPLIED, UNCHANGED, CONFLICT, INVALID, COMMANDS, CONFIRM, ROLLED_BACK, NO_REVISION }
+    public enum Status { APPLIED, UNCHANGED, CONFLICT, INVALID, COMMANDS, ADMIN, CONFIRM, ROLLED_BACK, NO_REVISION }
 
     /**
      * @param details  file paths for a conflict or refused commands
@@ -124,8 +124,10 @@ public final class DesignEditor {
     /**
      * Applies a draft and removes it. Sensitive changes and removed files need
      * the token of a first attempt, which holds only for that exact content.
+     *
+     * @param admin whether the actor may change command effects
      */
-    public Outcome apply(String draft, String token, String actor) throws IOException {
+    public Outcome apply(String draft, String token, String actor, boolean admin) throws IOException {
         Map<String, byte[]> live = history.files();
         List<DraftStore.Change> changes = drafts.changes(draft);
         if (changes.isEmpty()) {
@@ -140,11 +142,9 @@ public final class DesignEditor {
         if (!problems.isEmpty()) {
             return audit(actor, "apply " + draft, Outcome.problems(Status.INVALID, problems));
         }
-        if (!commandsAllowed.getAsBoolean()) {
-            List<String> commands = CommandGuard.added(live, candidate);
-            if (!commands.isEmpty()) {
-                return audit(actor, "apply " + draft, Outcome.files(Status.COMMANDS, commands));
-            }
+        Outcome refusal = guard(live, candidate, admin);
+        if (refusal != null) {
+            return audit(actor, "apply " + draft, refusal);
         }
         StringBuilder content = new StringBuilder();
         List<String> look = new ArrayList<>();
@@ -184,7 +184,7 @@ public final class DesignEditor {
     }
 
     /** Restores a revision with the same checks as an apply. */
-    public Outcome restore(Step step, String actor, String label) throws IOException {
+    public Outcome restore(Step step, String actor, String label, boolean admin) throws IOException {
         history.record(history.capture());
         int previous = currentRevision();
         Map<String, byte[]> before = history.files();
@@ -192,12 +192,10 @@ public final class DesignEditor {
         if (moved.isEmpty()) {
             return Outcome.of(Status.NO_REVISION);
         }
-        if (!commandsAllowed.getAsBoolean()) {
-            List<String> commands = CommandGuard.added(before, history.files());
-            if (!commands.isEmpty()) {
-                history.revert(previous);
-                return audit(actor, label, Outcome.files(Status.COMMANDS, commands));
-            }
+        Outcome refusal = guard(before, history.files(), admin);
+        if (refusal != null) {
+            history.revert(previous);
+            return audit(actor, label, refusal);
         }
         List<Problem> refused = reload.get();
         if (!refused.isEmpty()) {
@@ -206,6 +204,15 @@ public final class DesignEditor {
             return audit(actor, label, Outcome.problems(Status.ROLLED_BACK, refused));
         }
         return audit(actor, label, new Outcome(Status.APPLIED, List.of(), List.of(), "", moved.getAsInt()));
+    }
+
+    /** Why a change that bears on command effects may not happen, or null when it may. */
+    private Outcome guard(Map<String, byte[]> before, Map<String, byte[]> after, boolean admin) {
+        List<String> files = CommandGuard.affected(before, after);
+        if (files.isEmpty() || admin && commandsAllowed.getAsBoolean()) {
+            return null;
+        }
+        return Outcome.files(commandsAllowed.getAsBoolean() ? Status.ADMIN : Status.COMMANDS, files);
     }
 
     private int currentRevision() throws IOException {

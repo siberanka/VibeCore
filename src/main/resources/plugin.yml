@@ -157,5 +157,5 @@ permissions:
     description: Applies drafts to the live files and restores revisions.
     default: op
   vibecore.editor.admin:
-    description: Changes or applies drafts made by other people.
+    description: Changes or applies drafts made by other people, and changes that bear on command effects.
     default: op

@@ -157,7 +157,8 @@ final class EditorCommand {
                     messages.send(sender, "editor.busy");
                     return;
                 }
-                outcome(sender, editor.apply(name, args.length > 2 ? args[2] : "", actor(sender)), name);
+                outcome(sender, editor.apply(name, args.length > 2 ? args[2] : "", actor(sender),
+                        sender.hasPermission(ADMIN)), name);
             }
         }
     }
@@ -216,7 +217,7 @@ final class EditorCommand {
             messages.send(sender, "editor.busy");
             return;
         }
-        outcome(sender, editor.restore(step, actor(sender), label), "");
+        outcome(sender, editor.restore(step, actor(sender), label, sender.hasPermission(ADMIN)), "");
     }
 
     private void outcome(CommandSender sender, DesignEditor.Outcome outcome, String draft) {
@@ -227,6 +228,7 @@ final class EditorCommand {
             case NO_REVISION -> messages.send(sender, "editor.no-revision");
             case CONFLICT -> messages.send(sender, "editor.conflict", "files", files, "draft", draft);
             case COMMANDS -> messages.send(sender, "editor.commands", "files", files);
+            case ADMIN -> messages.send(sender, "editor.commands-admin", "files", files);
             case INVALID -> {
                 messages.send(sender, "editor.invalid", "count", Integer.toString(outcome.problems().size()));
                 problems(sender, outcome.problems());
