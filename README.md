@@ -27,12 +27,12 @@ VibeCore is a modular Paper plugin for server interfaces and visual content: inv
 | HUDs on the action bar and boss bar with conditions and priorities, manual override, popups | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Cursor screens: per-viewer display panels with hover, click actions, toggles, sliders, progress bars, scroll lists, modals, mouse-wheel input and safe close on sneak, menu, teleport, death, quit and reload | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
-| Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; smoothness in a real client not yet checked |
-| Hologram item and block media, cursor tabs and text input, custom shop currencies (variable backing checked live; item backing unit tested) | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; rendering in a real client not yet checked |
+| Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; loop movement sampled in a real client; how it looks not yet judged by a person |
+| Hologram item and block media, cursor tabs and text input, custom shop currencies (variable backing checked live; item backing unit tested) | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; item and block lines, tabs, text input and variable currencies checked in a real client |
 | Hologram images and animated media | Planned |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; a drawn badge in chat checked in a real client |
 | Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
-| Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; loading, backgrounds, slot highlight and a merged pack checked in a real client; own glyphs and item models not yet |
+| Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; glyphs, item models, backgrounds, slot highlight and merged packs checked in a real client |
 | Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer, download and apply checked in a real client |
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
 | Bedrock pack | Planned |

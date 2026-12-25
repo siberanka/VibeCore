@@ -27,7 +27,7 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 
 ### Real client
 
-Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 265 checks:
+Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 322 checks in two suites:
 
 | Area | Checks | What is covered |
 | --- | --- | --- |
@@ -49,13 +49,17 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 | Layered badges | 6 | Frame, half-transparent painting and translucent shadow: colours sampled from the built picture and from chat at GUI scales 2 and 4 |
 | Link effect | 3 | Clicking the chat link opens the client's confirm-link screen, which is only closed |
 | Sidebar | 4 | Title and lines in order with placeholders, a conditional line appearing and disappearing, the previous sidebar restored on hide |
-| Setup | 3 | Client and server connection and starting state |
+| Setup | 7 | Client and server connection, starting state, the pack hosted and loaded |
+| Own glyphs and item models | 16 | A glyph pixel for pixel and in its own colours in a menu title, item name, item lore, a menu message, chat and the tab list, and an item model in its slot, at GUI scales 2 and 4 |
+| Three-row and light backgrounds | 18 | `panel3`, `light3` and `light6` sit on the slot grid in their colours, with a readable title and inventory label, at GUI scales 2 and 4 |
+| Merged fonts and item models | 12 | An imported TTF font, a space provider, spacing merged into `minecraft:default` and an imported item model, at GUI scales 2 and 4 |
+| Loop smoothness | 6 | A keyframe loop ending on a whole turn and the `float` preset sampled about 30 times a second over several loops: no step beyond the interpolation |
 
 A text prompt keeps private the answer and, for `chat-input.grace-millis` after it (1.5 s by default), any further chat from that player, who is told the answer was already received; chat typed later is ordinary chat, so a correction sent after the window is public. The window is covered by unit tests and the protocol-level client; the real client checks only that chat sent after the window is public.
 
 ## Not yet checked
 
-- In a real client: custom pack assets (own glyphs, item models, menu icons), light and three-row backgrounds, merged packs beyond one bitmap font, badges in the tab list and name tags, keyframe loops, and cursor feel and animation smoothness as judged by a person.
+- In a real client: badges in name tags, glyphs through `default-font` in the tab list, and cursor feel and animation smoothness as judged by a person (smoothness is only measured by sampling the client's transformations).
 - A transfer through a real BungeeCord or Velocity proxy (only the plugin message was checked).
 - Bedrock clients, high latency, multi-player load and performance on recorded hardware.
 - Paper builds other than 1.21.4.
@@ -66,10 +70,8 @@ These still need a person at a real Java client on the recorded version with the
 
 1. On `/vibecore screen open example`, confirm that the cursor feels accurate, including near element edges.
 2. Buy and sell in `/vcfarmshop` with the shift-click types.
-3. Watch `animated` and `keyframes` holograms and item and block lines; motion must be smooth with no jumps when a loop restarts.
-4. Build and send a pack with custom assets; check glyphs and menu icons in chat, tab list and menus.
-5. Open the light and three-row backgrounds in menus and shops; titles must stay readable.
-6. Check a badge written by another plugin through `%vibecore_badge_vip%` in the tab list and name tags.
+3. Watch `animated` and `keyframes` holograms and item and block lines; motion must look smooth to the eye.
+4. Check a badge written by another plugin through `%vibecore_badge_vip%` in the tab list and name tags.
 
 ## Ongoing checks
 
