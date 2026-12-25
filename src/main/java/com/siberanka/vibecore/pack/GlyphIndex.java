@@ -51,6 +51,21 @@ public final class GlyphIndex {
         return Optional.ofNullable(glyphs.get(id));
     }
 
+    /**
+     * The client multiplies a picture by the text colour, and menu titles (dark grey) and item lore (purple)
+     * have one even when the author chose none. Colours glyphs white where no colour was written around them.
+     */
+    public static Component untinted(Component text) {
+        if (text.color() != null) {
+            return text;
+        }
+        if (FONT.equals(text.font())) {
+            return text.color(NamedTextColor.WHITE);
+        }
+        return text.children().isEmpty() ? text
+                : text.children(text.children().stream().map(GlyphIndex::untinted).toList());
+    }
+
     public Optional<Component> component(String id) {
         Integer code = glyphs.get(id);
         return code == null ? Optional.empty() : Optional.of(font(new String(Character.toChars(code))));

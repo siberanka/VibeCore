@@ -103,8 +103,8 @@ public final class ViewerText {
                 legacy(ChatProfiles.of(viewer).prefix())));
         TagResolver suffix = TagResolver.resolver("suffix", (arguments, ignored) -> Tag.selfClosingInserting(
                 legacy(ChatProfiles.of(viewer).suffix())));
-        return miniMessage.deserialize(MiniText.clean(template), variable, data, papi, glyph, space, prefix, suffix,
-                Placeholder.unparsed("player", viewer.getName()),
-                PanelTags.render(panel, viewer), extra);
+        return GlyphIndex.untinted(miniMessage.deserialize(MiniText.clean(template), variable, data, papi, glyph,
+                space, prefix, suffix, Placeholder.unparsed("player", viewer.getName()),
+                PanelTags.render(panel, viewer), extra));
     }
 }
