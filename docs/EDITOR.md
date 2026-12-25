@@ -26,7 +26,7 @@ If someone edits a live file after the draft was made, applying reports a **conf
 
 - Click an item, then another slot: move it. An item already there swaps places.
 - Right-click an item, then empty slots: make copies.
-- Press the drop key (Q) on an item: remove it from that slot.
+- Press the drop key (Q) on an item: remove it from that slot. Shift-clicks, number keys and double clicks do nothing.
 - Click something in your own inventory, then empty slots: add an item of that material. Only the material is used.
 - `/vibecore editor title <text>` and `rows <1-6>` change the menu you opened last.
 

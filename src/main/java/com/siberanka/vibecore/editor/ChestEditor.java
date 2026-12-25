@@ -235,12 +235,16 @@ public final class ChestEditor implements Listener {
         }
         ClickType click = event.getClick();
         boolean remove = click == ClickType.DROP || click == ClickType.CONTROL_DROP;
-        if (!click.isLeftClick() && !click.isRightClick() && !remove) {
+        // shift, number-key and double clicks must not act as the plain click
+        if (click != ClickType.LEFT && click != ClickType.RIGHT && !remove) {
             return;
         }
         try {
             MenuFile.Layout layout;
             if (slot >= holder.inventory.getSize()) {
+                if (remove) {
+                    return;
+                }
                 choose(player, session, event.getCurrentItem());
                 layout = MenuFile.layout(read(session));
             } else {
