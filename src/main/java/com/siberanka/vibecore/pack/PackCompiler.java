@@ -47,7 +47,7 @@ public final class PackCompiler {
     public static final int MAX_SPACE_STEP = 512;
 
     /** A background's character, the pixels it advances the text and where it is drawn. */
-    public record Backdrop(int codePoint, int advance, int offsetX) {
+    public record Backdrop(int codePoint, int advance, int offsetX, boolean dark) {
     }
 
     /** A built pack and the code points it assigned; {@code spaces} maps a shift in pixels to its character. */
@@ -124,7 +124,8 @@ public final class PackCompiler {
             // the client's bitmap font advance: visible width scaled to the display height, plus one pixel
             float scale = (float) background.height() / background.image().height();
             int advance = (int) (0.5 + background.image().visibleWidth() * scale) + 1;
-            backdrops.put(background.id(), new Backdrop(code.orThrow(), advance, background.offsetX()));
+            backdrops.put(background.id(), new Backdrop(code.orThrow(), advance, background.offsetX(),
+                    background.dark()));
         }
         Map<Integer, Integer> spaces = new TreeMap<>();
         if (screens) {

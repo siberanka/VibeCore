@@ -419,7 +419,7 @@ backgrounds:
   vault: {image: vault.png, ascent: 13, offset-x: -8}  # your own picture, at most 256x256; these are the defaults
 ```
 
-- A background is drawn behind the title; the title itself stays in place. A shop with a background has no border unless `filler` is set.
+- A background is drawn behind the title; the title itself stays in place. On a dark drawn panel a title without a colour is written white, and a light plate keeps the client's "Inventory" label readable. A shop with a background has no border unless `filler` is set.
 - `model: ruby` on a menu item, state, page entry, shop entry or shop category shows a pack item (checked against `assets/pack.yml`). `model: invisible` with `hide-tooltip: true` makes a click area with nothing in it, for buttons painted on a background.
 - `<space:-8>` moves the following text by that many pixels, in any VibeCore text. It and `model: invisible` need a pack with at least one background.
 - Upgrading a server does not add backgrounds or badges by itself, so its pack stays as it was; declare them to use them.

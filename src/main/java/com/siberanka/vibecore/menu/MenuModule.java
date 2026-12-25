@@ -549,8 +549,8 @@ public final class MenuModule implements VibeModule, Listener {
 
     /** Puts the menu's background, if it has one and the viewer can show it, in front of the title. */
     private Component backed(MenuDefinition menu, Player viewer, Component title) {
-        return menu.background() == null ? title : context.glyphs().background(menu.background(), viewer.getUniqueId())
-                .map(background -> (Component) Component.textOfChildren(background, title)).orElse(title);
+        return menu.background() == null ? title
+                : context.glyphs().behind(menu.background(), viewer.getUniqueId(), title);
     }
 
     private MenuPlaceholders.Context placeholders(Player viewer, MenuSession session) {

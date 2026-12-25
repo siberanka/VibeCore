@@ -78,7 +78,8 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
     }
 
     /** A picture drawn behind an inventory title; {@code offsetX} moves it left (negative) or right. */
-    public record Background(String id, AssetImage image, int height, int ascent, int offsetX) {
+    /** {@code dark} is known for panels VibeCore draws; an own picture counts as not dark. */
+    public record Background(String id, AssetImage image, int height, int ascent, int offsetX, boolean dark) {
     }
 
     /** Another pack to merge; {@code licence} is recorded in the pack's mapping file. */
@@ -300,7 +301,9 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             problems.add(new Problem(path, "source", "set exactly one of image or rows"));
             return Optional.empty();
         }
-        Result<AssetImage> read = drawn ? panel(path, entry) : readImage(images, file, path + ".image", 256, 256);
+        boolean[] dark = new boolean[1];
+        Result<AssetImage> read = drawn ? panel(path, entry, dark)
+                : readImage(images, file, path + ".image", 256, 256);
         problems.addAll(read.problems());
         if (!read.isAccepted()) {
             return Optional.empty();
@@ -311,10 +314,10 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         if (ascent > height) {
             entry.report("ascent", "range", "must not be greater than height");
         }
-        return Optional.of(new Background(id, read.orThrow(), height, ascent, offset));
+        return Optional.of(new Background(id, read.orThrow(), height, ascent, offset, dark[0]));
     }
 
-    private static Result<AssetImage> panel(String path, MapReader entry) {
+    private static Result<AssetImage> panel(String path, MapReader entry, boolean[] dark) {
         int rows = entry.integer("rows", 3, 1, 6);
         String name = entry.text("theme", "dark", 16);
         if (!name.equals("dark") && !name.equals("light")) {
@@ -323,6 +326,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         GuiPanel.Theme base = name.equals("light") ? GuiPanel.Theme.LIGHT : GuiPanel.Theme.DARK;
         GuiPanel.Theme theme = new GuiPanel.Theme(color(entry, "fill", base.fill()),
                 color(entry, "border", base.border()), color(entry, "slot", base.slot()), base.slotShade());
+        dark[0] = theme.dark();
         return AssetImage.of(path, GuiPanel.draw(rows, theme));
     }
 

@@ -328,7 +328,7 @@ backgrounds:
   vault: {image: vault.png, ascent: 13, offset-x: -8}  # kendi resminiz, en fazla 256x256; bunlar varsayılanlardır
 ```
 
-- Arka plan başlığın arkasına çizilir; başlık yerinde kalır. Arka planlı mağazada `filler` yazılmadıkça çerçeve olmaz.
+- Arka plan başlığın arkasına çizilir; başlık yerinde kalır. Koyu çizilmiş panelde rengi yazılmamış başlık beyaz yazılır ve istemcinin "Envanter" yazısı açık renkli bir şerit sayesinde okunur kalır. Arka planlı mağazada `filler` yazılmadıkça çerçeve olmaz.
 - Menü item'ı, state, sayfa girdisi, mağaza girdisi veya mağaza kategorisinde `model: ruby` paket item'ını gösterir (`assets/pack.yml` ile denetlenir). `model: invisible` ve `hide-tooltip: true`, arka plana çizilmiş düğmeler için boş görünen tıklama alanı yapar.
 - `<space:-8>` VibeCore metinlerinde sonraki yazıyı o kadar piksel kaydırır. Bu ve `model: invisible` için pakette en az bir arka plan olmalıdır.
 - Sunucu güncellemesi kendiliğinden arka plan veya rozet eklemez; paketiniz olduğu gibi kalır, kullanmak için tanımlayın.

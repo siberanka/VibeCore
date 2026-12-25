@@ -33,6 +33,16 @@ public final class GlyphIndex {
         this.backgrounds = Map.copyOf(backgrounds);
     }
 
+    /**
+     * An inventory title with its background in front. On a dark background a title without a colour of its own
+     * is written white instead of the client's dark grey.
+     */
+    public Component behind(String id, UUID viewer, Component title) {
+        return background(id, viewer).map(background -> (Component) Component.textOfChildren(background,
+                backgrounds.get(id) != null && backgrounds.get(id).dark()
+                        ? title.colorIfAbsent(NamedTextColor.WHITE) : title)).orElse(title);
+    }
+
     /** Records whether a player's client is known to lack the pack, so backgrounds are not drawn for them. */
     public void packMissing(UUID player, boolean missing) {
         if (missing) {
