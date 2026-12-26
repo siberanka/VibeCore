@@ -27,7 +27,7 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 
 ### Real client
 
-Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 322 checks in two suites:
+Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 421 checks in four suites:
 
 | Area | Checks | What is covered |
 | --- | --- | --- |
@@ -36,7 +36,7 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 | Cursor layout | 106 | Admin panel in English and Turkish, the example screen and a screen with tabs and text inputs, at GUI scales 2 and 4: texts inside the panel, no overlaps or unintended wrapping, at least 11 px line height, backdrop matching the panel, one text size across list rows, module cells and tabs, list rows at a scale of 0.5 or more |
 | List tooltips | 24 | Long rows shortened with an ellipsis (ids in the middle, so no two rows read the same), the full text shown in a tooltip inside the panel while hovered and removed afterwards, in English and Turkish at GUI scales 2 and 4 |
 | GUI scale and FOV matrix | 16 | Aim, hover and click on the example screen at GUI scales 2 and 4 with fields of view 70 and 110 |
-| Tabs and text input | 18 | Tab click and wheel switching with the held slot kept, hidden widgets not hit-testable, chat prompt, typed value rendered and stored, the answer cancelled on the server and never shown in chat, ordinary chat public afterwards |
+| Tabs and text input | 19 | Tab click and wheel switching with the held slot kept, hidden widgets not hit-testable, chat prompt, typed value rendered and stored, the answer cancelled on the server and never shown in chat, ordinary chat public afterwards |
 | Item and block hologram lines | 12 | Item, block state and text rendered together, following the float animation with client interpolation, item spin, removal |
 | Custom currency shop | 5 | Title and price format of a variable-backed currency, refusal without balance, selling and buying |
 | Shop | 7 | `/vcfarmshop` title and lore, left-click buy, right-click sell, page changes, closing |
@@ -49,16 +49,30 @@ Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harn
 | Layered badges | 6 | Frame, half-transparent painting and translucent shadow: colours sampled from the built picture and from chat at GUI scales 2 and 4 |
 | Link effect | 3 | Clicking the chat link opens the client's confirm-link screen, which is only closed |
 | Sidebar | 4 | Title and lines in order with placeholders, a conditional line appearing and disappearing, the previous sidebar restored on hide |
-| Setup | 7 | Client and server connection, starting state, the pack hosted and loaded |
+| Chest menu editor | 16 | Add, move, swap, copy and remove items by real clicks, title, item form, apply and undo |
+| Setup | 11 | Client and server connection, starting state, the pack hosted and loaded |
 | Own glyphs and item models | 16 | A glyph pixel for pixel and in its own colours in a menu title, item name, item lore, a menu message, chat and the tab list, and an item model in its slot, at GUI scales 2 and 4 |
 | Three-row and light backgrounds | 18 | `panel3`, `light3` and `light6` sit on the slot grid in their colours, with a readable title and inventory label, at GUI scales 2 and 4 |
 | Merged fonts and item models | 12 | An imported TTF font, a space provider, spacing merged into `minecraft:default` and an imported item model, at GUI scales 2 and 4 |
+| Hologram media and admin forms | 4 | Images, an animated GIF, faces, heads and a QR code on a free canvas, the badge form and painter |
+| Pack declined | 15 | The custom menu, admin hub, badge form, shop, badge chat, hologram and HUD of a player who declined carry no pack character and no pack item model; accepting brings them back |
+| Light hub theme | 4 | Light and dark backgrounds sampled from the frame, pack icons on the tiles |
+| Badge layer editing | 6 | Add, hide, show, opacity and remove by real clicks, checked in the draft file |
+| Crosshair | 6 | The dot and the cross drawn pixel for pixel in the middle of the screen |
+| HUD anchoring | 10 | Five elements at their anchors at GUI scales 2 and 4; fixed anchoring on the assumed screen; a boss bar shown first pushes elements down by 19 pixels, one shown later does not |
+| Ultrawide window (2560x1080) | 9 | HUD elements at their anchors, the hub and a cursor screen |
+| Turkish client | 25 | Hub pages and forms without English words, HUD and hologram text with Turkish letters |
 | Loop smoothness | 6 | A keyframe loop ending on a whole turn and the `float` preset sampled about 30 times a second over several loops: no step beyond the interpolation |
 
 A text prompt keeps private the answer and, for `chat-input.grace-millis` after it (1.5 s by default), any further chat from that player, who is told the answer was already received; chat typed later is ordinary chat, so a correction sent after the window is public. The window is covered by unit tests and the protocol-level client; the real client checks only that chat sent after the window is public.
 
+## Upgrade from 0.1.0
+
+A data folder created by the 0.1.0 JAR with the bundled files, the token shop example, a custom glyph and a placed hologram was started with the current JAR: every module starts, the placement and the glyph characters are kept, no file outside `packs/` changes, and the only pack differences are the label plate of `panel3` and `panel6` and the fixed file order (see [UPGRADING.md](UPGRADING.md)).
+
 ## Not yet checked
 
+- Shader mods and other packs that replace the text shader, and a light hub theme judged by a person.
 - In a real client: badges in name tags, glyphs through `default-font` in the tab list, and cursor feel and animation smoothness as judged by a person (smoothness is only measured by sampling the client's transformations).
 - A transfer through a real BungeeCord or Velocity proxy (only the plugin message was checked).
 - Bedrock clients, high latency, multi-player load and performance on recorded hardware.
