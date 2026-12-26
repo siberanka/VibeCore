@@ -7,7 +7,7 @@ vibecore deliver <txid> <player> <package>
 vibecore deliver refund <txid>
 ```
 
-Both work from the server console (and RCON) only; players (also through `/execute`) and command blocks are refused. A data pack function acts with the server's own authority, so install only data packs you trust. In your store's command field, use its placeholders for the transaction id and the player name. With Tebex, for example:
+Both work from the server console (and RCON) only; players (also through `/execute`) and command blocks are refused. A store plugin has to dispatch the command as the server console; a sender the plugin creates itself is refused. A data pack function acts with the server's own authority, so install only data packs you trust. In your store's command field, use its placeholders for the transaction id and the player name. With Tebex, for example:
 
 ```
 vibecore deliver {transaction} {username} vip_rank
