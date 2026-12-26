@@ -37,7 +37,7 @@ public final class HubModel {
     public enum Section {
         HOME, MENUS, SHOPS, HUD, ELEMENT, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
         DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES,
-        VARIABLES, SETTINGS, PLAYERS, CONFIRM
+        VARIABLES, SETTINGS, PLAYERS, CONFIRM, DELIVERIES
     }
 
     /**
@@ -97,6 +97,9 @@ public final class HubModel {
     public record Entry(String id, String detail) {
     }
 
+    /** One delivery: its transaction and package, state key, player and time. */
+    public record Delivery(String tx, String pkg, String state, String player, String time, String note) { }
+
     /** What the server holds at the moment a page is built. */
     public interface Data {
         List<Module> modules();
@@ -107,6 +110,11 @@ public final class HubModel {
         List<String> ids(String kind);
 
         List<Entry> placements();
+
+        /** Recent store deliveries, newest first. */
+        default List<Delivery> deliveries() {
+            return List.of();
+        }
 
         /** The plugin version. */
         default String version() {
@@ -166,6 +174,7 @@ public final class HubModel {
             case EDITOR, DRAFT, DRAFT_MENUS, DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES -> has.test("vibecore.editor.use");
             case VARIABLES -> has.test("vibecore.variables");
             case SETTINGS -> has.test("vibecore.admin.settings");
+            case DELIVERIES -> has.test("vibecore.deliver.view");
         };
     }
 
@@ -188,6 +197,7 @@ public final class HubModel {
             case DRAFT_HOLOGRAMS -> draftFiles(page, "hologram", "designs", "end_crystal");
             case DRAFT_BADGES -> draftFiles(page, "badge", "badges", "name_tag");
             case SETTINGS -> settings();
+            case DELIVERIES -> deliveries(page);
             case VARIABLES -> variables(page);
             case PLAYERS -> players(page);
             case CONFIRM -> {
@@ -214,6 +224,10 @@ public final class HubModel {
                 new Tile(29, "writable_book", Section.EDITOR, "editor"),
                 new Tile(32, "repeater", Section.VARIABLES, ""));
         header();
+        if (allowed(Section.DELIVERIES, has)) {
+            add(33, "chest_minecart", Label.of("hub.section.deliveries"), lore("hub.desc.section-deliveries"),
+                    new Action.Open(page.open(Section.DELIVERIES, "")), null, null, null);
+        }
         Map<String, Module> modules = new LinkedHashMap<>();
         data.modules().forEach(module -> modules.put(module.key(), module));
         for (Tile tile : tiles) {
@@ -572,6 +586,24 @@ public final class HubModel {
                 Label.literal(id), lore("hub.click.variable"), new Action.Ask("hub.variable.prompt",
                         "vibecore var set " + id + " - {input}", ".{1,128}", true), leave("vibecore var get " + id),
                 null, confirm(page, "vibecore var reset " + id)));
+    }
+
+    /** Read only: what was delivered and what still waits. Refunds stay a console command. */
+    private void deliveries(Page page) {
+        List<Delivery> recent = data.deliveries();
+        Map<String, Delivery> byId = new LinkedHashMap<>();
+        recent.forEach(delivery -> byId.put(delivery.tx() + " " + delivery.pkg(), delivery));
+        entries(page, "delivery", List.copyOf(byId.keySet()), "paper", (slot, id) -> {
+            Delivery delivery = byId.get(id);
+            boolean waits = delivery.state().equals("queued") || delivery.state().equals("refund-queued");
+            add(slot, waits ? "clock" : "paper", Label.literal(delivery.pkg()), List.of(
+                    Label.of("hub.delivery.state." + delivery.state()),
+                    Label.of("hub.delivery.player", "player", delivery.player()),
+                    Label.of("hub.delivery.tx", "tx", delivery.tx()),
+                    Label.of("hub.delivery.time", "time", delivery.time()),
+                    Label.of("hub.delivery.note", "note", delivery.note().isEmpty() ? "-" : delivery.note())),
+                    null, null, null, null);
+        });
     }
 
     private void settings() {

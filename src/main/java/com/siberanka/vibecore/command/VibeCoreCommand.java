@@ -40,7 +40,8 @@ public final class VibeCoreCommand implements TabExecutor {
         HOLOGRAM("hologram", "vibecore.hologram"),
         BADGE("badge", "vibecore.badge"),
         EDITOR("editor", EditorCommand.USE),
-        VAR("var", VariableCommand.PERMISSION);
+        VAR("var", VariableCommand.PERMISSION),
+        DELIVER("deliver", "vibecore.deliver");
 
         private final String label;
         private final String permission;
@@ -76,7 +77,10 @@ public final class VibeCoreCommand implements TabExecutor {
     private final EditorCommand editor;
     private final VariableCommand variables;
 
+    private final DeliverCommand deliver;
+
     public VibeCoreCommand(VibeCorePlugin plugin, Messages messages) {
+        this.deliver = new DeliverCommand(plugin, messages);
         this.plugin = plugin;
         this.messages = messages;
         this.menus = new MenuCommand(plugin, messages);
@@ -125,6 +129,7 @@ public final class VibeCoreCommand implements TabExecutor {
             case BADGE -> badges.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case EDITOR -> editor.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case VAR -> variables.execute(sender, Arrays.copyOfRange(args, 1, args.length));
+            case DELIVER -> deliver.execute(sender, Arrays.copyOfRange(args, 1, args.length));
         }
         return true;
     }

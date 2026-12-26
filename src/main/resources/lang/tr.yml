@@ -8,6 +8,7 @@ command:
   busy: "<yellow>Arka plan işçileri meşgul. Birazdan tekrar dene.</yellow>"
 
 help:
+  deliver: "Mağaza satın alımlarını teslim et (yalnız konsol)"
   var: "Değişkenleri oku ve değiştir"
   admin: "Bütün modülleri sandık menülerinden yönet"
   editor: "Tasarım dosyalarını taslakla düzenler; fark ve geri alma"
@@ -294,6 +295,13 @@ bedrock:
   form-failed: "<red>Menü gösterilemedi.</red>"
 
 editor:
+  import:
+    usage: "<gray>Kullanım: <white>/vibecore editor import [taslak] <kod></white>, <white>import [taslak] part <i/n> <parça></white>, <white>import [taslak] file <ad></white> veya <white>inbox</white></gray>"
+    inbox: "<gray>web-editor/inbox: <white><list></white></gray>"
+    part: "<gray><white><total></white> parçadan <white><part></white>. parça alındı (toplam <count>). Kalanları beş dakika içinde gönderin.</gray>"
+    refused: "<red>Hiçbir şey içe aktarılmadı: <reason>.</red>"
+    full: "<red>Çok fazla taslak var; önce birini uygulayın veya atın.</red>"
+    done: "<green><white><draft></white> taslağında artık: <white><files></white>.</green> <gray><white>/vibecore editor diff <draft></white> ile inceleyin, sonra uygulayın.</gray>"
   title:
     item: "Eşya <key> (<draft>)"
     left-click: "<key>: sol tık"
@@ -382,7 +390,7 @@ editor:
     line-prompt: "<yellow>Satırı yazın (MiniMessage kullanılabilir).</yellow>"
   badge-name: "<red>Rozet adı 1-24 karakter a-z, 0-9 ve _ olmalı.</red>"
   disabled: "<red>Editör modülü etkin değil.</red>"
-  usage: "<gray>Kullanım: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><taslak></white> | history, undo, redo, revert <white><numara></white> | menu <white><taslak> <menü> [satır]</white> | title <white><metin></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white> | badge <white><draft> <badge></white></gray>"
+  usage: "<gray>Kullanım: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><taslak></white> | history, undo, redo, revert <white><numara></white> | menu <white><taslak> <menü> [satır]</white> | title <white><metin></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white> | badge <white><draft> <badge></white> | import [taslak] <white><kod></white> | inbox</gray>"
   name: "<red>Taslak adı 1-32 karakter olmalı: a-z, 0-9, _ ve -.</red>"
   unknown: "<red><white><draft></white> adlı bir taslak yok.</red>"
   exists: "<red><white><draft></white> taslağı zaten var.</red>"
@@ -431,7 +439,21 @@ variable:
   value: "<gray><variable> (<player>): <white><value></white></gray>"
 
 hub:
+  delivery:
+    player: "<gray>Oyuncu: <white><player></white></gray>"
+    tx: "<gray>İşlem: <white><tx></white></gray>"
+    time: "<gray><time></gray>"
+    note: "<gray>Not: <white><note></white></gray>"
+    state:
+      queued: "<yellow>Bekliyor</yellow>"
+      delivering: "<yellow>Veriliyor</yellow>"
+      delivered: "<green>Teslim edildi</green>"
+      interrupted: "<red>Yarıda kaldı, elle bakın</red>"
+      cancelled: "<gray>İptal edildi</gray>"
+      refund-queued: "<yellow>İade bekliyor</yellow>"
+      refunded: "<gray>İade edildi</gray>"
   desc:
+    section-deliveries: "<white>Son satın alımlar ve bekleyenler</white>"
     badge-new: "<white>Ad verin, sonra boyayıp katman ekleyin</white>"
     draft-new-badge: "<white>Rozet adıyla başlar</white>"
     draft-badges: "<white>Bu taslaktaki rütbe rozetleri</white>"
@@ -501,6 +523,7 @@ hub:
     entry-hologram: "<white>Hologram tasarımı</white>"
     entry-badge: "<white>Rütbe rozeti</white>"
     entry-screen: "<white>İmleç ekranı</white>"
+    entry-delivery: "<white>Bir mağaza satın alımı</white>"
     entry-draft: "<white>Tasarım taslağı</white>"
     entry-player: "<white>Şu an çevrim içi</white>"
     entry-variable: "<white>Tanımlı bir değişken</white>"
@@ -526,6 +549,7 @@ hub:
   diagnostics: "<aqua>Tanı</aqua>"
   status: "<aqua>Modül durumu</aqua>"
   title:
+    deliveries: "Mağaza teslimatları"
     element: "HUD öğesi: <name>"
     draft_badges: "<name> rozetleri"
     variables: "Değişkenler"
@@ -547,6 +571,7 @@ hub:
     players: "Oyuncu seçin"
     confirm: "Onaylayın"
   section:
+    deliveries: "<white>Mağaza teslimatları</white>"
     variables: "<white>Değişkenler</white>"
     menus: "<white>Menüler</white>"
     shops: "<green>Mağazalar</green>"
@@ -663,3 +688,16 @@ hub:
     en: "<white>English</white>"
     tr: "<white>Türkçe</white>"
     current: "<green>Geçerli varsayılan dil</green>"
+delivery:
+  usage: "<gray>Kullanım: <white>/vibecore deliver <işlem> <oyuncu> <paket></white> veya <white>deliver refund <işlem></white></gray>"
+  console-only: "<red>Satın alımları yalnız sunucu konsolu teslim edebilir.</red>"
+  unavailable: "<red>Teslimat günlüğü kullanılamıyor; hiçbir şey verilmedi. Sunucu günlüğüne bakın.</red>"
+  invalid: "<red>Geçersiz işlem kimliği, oyuncu veya paket.</red>"
+  duplicate: "<yellow><tx> / <package> zaten işlendi.</yellow>"
+  refunded-before: "<yellow><tx> iade edilmiş; hiçbir şey verilmiyor.</yellow>"
+  player-mismatch: "<red><tx> başka bir oyuncuya ait; reddedildi.</red>"
+  done: "<green><tx> / <package> teslim edildi.</green>"
+  queued: "<yellow><tx> / <package> sıraya alındı (<note>).</yellow>"
+  refund: "<gray><tx> iadesi: <count> kayıt değişti.</gray>"
+  received: "<green>Satın alımınız ulaştı. Teşekkürler!</green>"
+  full: "<yellow>Bekleyen bir satın alımınız var: envanterde yer açın.</yellow>"

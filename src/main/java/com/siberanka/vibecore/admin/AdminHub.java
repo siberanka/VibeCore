@@ -264,6 +264,16 @@ public final class AdminHub implements Listener {
             }
 
             @Override
+            public List<HubModel.Delivery> deliveries() {
+                var time = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
+                        .withZone(java.time.ZoneId.systemDefault());
+                return plugin.deliveries().recent(180).stream().map(record -> new HubModel.Delivery(record.tx(),
+                        record.pkg(), record.state().name().toLowerCase(Locale.ROOT).replace('_', '-'),
+                        record.player(), time.format(java.time.Instant.ofEpochMilli(record.time())),
+                        record.note())).toList();
+            }
+
+            @Override
             public boolean setting(String key) {
                 return AdminAction.setting(plugin.state().get().settings(), key);
             }

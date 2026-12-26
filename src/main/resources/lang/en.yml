@@ -8,6 +8,7 @@ command:
   busy: "<yellow>Background workers are busy. Try again shortly.</yellow>"
 
 help:
+  deliver: "Deliver store purchases (console only)"
   var: "Read and change variables"
   admin: "Manage every module from chest menus"
   editor: "Edit design files through drafts, with diff and undo"
@@ -294,6 +295,13 @@ bedrock:
   form-failed: "<red>The menu could not be shown.</red>"
 
 editor:
+  import:
+    usage: "<gray>Usage: <white>/vibecore editor import [draft] <code></white>, <white>import [draft] part <i/n> <chunk></white>, <white>import [draft] file <name></white> or <white>inbox</white></gray>"
+    inbox: "<gray>web-editor/inbox: <white><list></white></gray>"
+    part: "<gray>Part <white><part></white> of <white><total></white> received (<count> so far). Send the rest within five minutes.</gray>"
+    refused: "<red>Nothing was imported: <reason>.</red>"
+    full: "<red>Too many drafts; apply or discard one first.</red>"
+    done: "<green>Draft <white><draft></white> now holds: <white><files></white>.</green> <gray>Review it with <white>/vibecore editor diff <draft></white>, then apply.</gray>"
   title:
     item: "Item <key> (<draft>)"
     left-click: "left click of <key>"
@@ -382,7 +390,7 @@ editor:
     line-prompt: "<yellow>Type the line (MiniMessage is allowed).</yellow>"
   badge-name: "<red>Badge names are 1 to 24 of a-z, 0-9 and _.</red>"
   disabled: "<red>The editor module is not enabled.</red>"
-  usage: "<gray>Usage: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><draft></white> | history, undo, redo, revert <white><number></white> | menu <white><draft> <menu> [rows]</white> | title <white><text></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white> | badge <white><draft> <badge></white></gray>"
+  usage: "<gray>Usage: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><draft></white> | history, undo, redo, revert <white><number></white> | menu <white><draft> <menu> [rows]</white> | title <white><text></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white> | badge <white><draft> <badge></white> | import [draft] <white><code></white> | inbox</gray>"
   name: "<red>Draft names are 1 to 32 of a-z, 0-9, _ and -.</red>"
   unknown: "<red>There is no draft <white><draft></white>.</red>"
   exists: "<red>The draft <white><draft></white> already exists.</red>"
@@ -431,7 +439,21 @@ variable:
   value: "<gray><variable> (<player>): <white><value></white></gray>"
 
 hub:
+  delivery:
+    player: "<gray>Player: <white><player></white></gray>"
+    tx: "<gray>Transaction: <white><tx></white></gray>"
+    time: "<gray><time></gray>"
+    note: "<gray>Note: <white><note></white></gray>"
+    state:
+      queued: "<yellow>Waiting</yellow>"
+      delivering: "<yellow>Being given</yellow>"
+      delivered: "<green>Delivered</green>"
+      interrupted: "<red>Interrupted, check by hand</red>"
+      cancelled: "<gray>Cancelled</gray>"
+      refund-queued: "<yellow>Refund waiting</yellow>"
+      refunded: "<gray>Refunded</gray>"
   desc:
+    section-deliveries: "<white>Recent purchases and what still waits</white>"
     badge-new: "<white>A name, then paint and layer it</white>"
     draft-new-badge: "<white>Starts from the badge name</white>"
     draft-badges: "<white>Rank badges of this draft</white>"
@@ -501,6 +523,7 @@ hub:
     entry-hologram: "<white>A hologram design</white>"
     entry-badge: "<white>A rank badge</white>"
     entry-screen: "<white>A cursor screen</white>"
+    entry-delivery: "<white>A store purchase</white>"
     entry-draft: "<white>A draft of the designs</white>"
     entry-player: "<white>Online now</white>"
     entry-variable: "<white>A declared variable</white>"
@@ -526,6 +549,7 @@ hub:
   diagnostics: "<aqua>Diagnostics</aqua>"
   status: "<aqua>Module status</aqua>"
   title:
+    deliveries: "Store deliveries"
     element: "HUD element: <name>"
     draft_badges: "Badges of <name>"
     variables: "Variables"
@@ -547,6 +571,7 @@ hub:
     players: "Choose a player"
     confirm: "Please confirm"
   section:
+    deliveries: "<white>Store deliveries</white>"
     variables: "<white>Variables</white>"
     menus: "<white>Menus</white>"
     shops: "<green>Shops</green>"
@@ -663,3 +688,16 @@ hub:
     en: "<white>English</white>"
     tr: "<white>Türkçe</white>"
     current: "<green>Current default language</green>"
+delivery:
+  usage: "<gray>Usage: <white>/vibecore deliver <txid> <player> <package></white> or <white>deliver refund <txid></white></gray>"
+  console-only: "<red>Only the server console can deliver purchases.</red>"
+  unavailable: "<red>The delivery journal is unavailable; nothing was given. See the server log.</red>"
+  invalid: "<red>Invalid transaction id, player or package.</red>"
+  duplicate: "<yellow><tx> / <package> was already handled.</yellow>"
+  refunded-before: "<yellow><tx> was refunded; nothing is given.</yellow>"
+  player-mismatch: "<red><tx> belongs to another player; refused.</red>"
+  done: "<green>Delivered <tx> / <package>.</green>"
+  queued: "<yellow>Queued <tx> / <package> (<note>).</yellow>"
+  refund: "<gray>Refund of <tx>: <count> record(s) changed.</gray>"
+  received: "<green>Your purchase has arrived. Thank you!</green>"
+  full: "<yellow>A purchase is waiting: free some inventory slots.</yellow>"

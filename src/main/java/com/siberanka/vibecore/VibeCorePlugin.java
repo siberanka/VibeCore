@@ -32,6 +32,7 @@ import com.siberanka.vibecore.core.text.Messages;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.cursor.CursorModule;
+import com.siberanka.vibecore.delivery.DeliveryService;
 import com.siberanka.vibecore.hologram.HologramModule;
 import com.siberanka.vibecore.hud.HudModule;
 import com.siberanka.vibecore.integration.placeholder.PlaceholderApi;
@@ -76,6 +77,7 @@ public final class VibeCorePlugin extends JavaPlugin {
     private VariableService variables;
     private AdminPanel panel;
     private AdminHub hub;
+    private DeliveryService deliveries;
 
     @Override
     public void onEnable() {
@@ -88,13 +90,14 @@ public final class VibeCorePlugin extends JavaPlugin {
                 "shops/example.yml", "shops/hub.yml", "huds/example.yml", "popups/example.yml",
                 "holograms/example.yml", "holograms/animated.yml", "holograms/keyframes.yml",
                 "holograms/media.yml", "screens/example.yml",
-                "screens/admin.yml")) {
+                "screens/admin.yml", "stores.yml")) {
             saveIfMissing(resource);
         }
         if (firstInstall) {
             List.of("assets/pack.yml", "badges/vip.yml", "badges/mvp.yml", "badges/staff.yml")
                     .forEach(this::saveIfMissing);
         }
+        installWebEditor();
         // before anything reads the design files
         recoverEditor();
         // before anything reads the files that may contain glyph characters
@@ -151,12 +154,23 @@ public final class VibeCorePlugin extends JavaPlugin {
         placeholderValues = new PlaceholderValues(
                 variables::store, glyphs,
                 () -> modules.running(ModuleId.BADGE, BadgeModule.class).map(BadgeModule::catalog));
+        deliveries = new DeliveryService(this, messages);
+        deliveries.start();
         diagnostics = new Diagnostics(getPluginMeta().getVersion(), getServer(), state, modules, workers, tasks);
 
         PluginCommand command = Objects.requireNonNull(getCommand("vibecore"), "vibecore command missing");
         VibeCoreCommand executor = new VibeCoreCommand(this, messages);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
+    }
+
+    /** Writes the offline editor page; it is opened from disk and never served. */
+    private void installWebEditor() {
+        try (var page = getResource("web-editor/index.html")) {
+            new com.siberanka.vibecore.editor.WebEditorFiles(getDataFolder().toPath()).install(page);
+        } catch (IOException failure) {
+            getLogger().log(Level.WARNING, "The web editor page could not be written", failure);
+        }
     }
 
     private void recoverEditor() {
@@ -265,6 +279,10 @@ public final class VibeCorePlugin extends JavaPlugin {
         return hub;
     }
 
+    public DeliveryService deliveries() {
+        return deliveries;
+    }
+
     public AdminPanel panel() {
         return panel;
     }
@@ -341,6 +359,7 @@ public final class VibeCorePlugin extends JavaPlugin {
         } else {
             moduleProblems.addAll(modules.reloadRunning());
         }
+        moduleProblems.addAll(deliveries.reload());
         if (!moduleProblems.isEmpty()) {
             logProblems("Some files were rejected; their previous state stays active", moduleProblems);
         }

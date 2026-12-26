@@ -1,0 +1,16 @@
+# Packages a store delivers with: /vibecore deliver <txid> <player> <package>
+# Console only. See docs/STORE.md. Changes apply on /vibecore reload.
+# Each reward names one of: permission, badge, variable (with add or set), item (with amount),
+# message, sound, open (a menu). "reversible: true" lets /vibecore deliver refund <txid> take
+# permission, badge and variable rewards back; items are never taken back.
+schema-version: 1
+packages: {}
+#  vip_rank:
+#    rewards:
+#      - {permission: myserver.vip, reversible: true}
+#      - {badge: vip, reversible: true}
+#      - {variable: example/clicks, add: 100, reversible: true}
+#      - {item: diamond, amount: 5}
+#      - {message: "<green>Thank you, <player>!"}
+#      - {sound: entity.player.levelup}
+#      - {open: example}

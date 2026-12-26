@@ -120,6 +120,12 @@ permissions:
   vibecore.variables:
     description: Reads and changes declared variables of the server and of players.
     default: op
+  vibecore.deliver:
+    description: Store delivery; the command additionally refuses anyone but the console.
+    default: op
+  vibecore.deliver.view:
+    description: Lists recent store deliveries in the admin hub.
+    default: op
   vibecore.admin:
     description: Grants the listed administration permissions only.
     default: op
@@ -159,6 +165,7 @@ permissions:
       vibecore.hologram.wand: true
       vibecore.badge: true
       vibecore.variables: true
+      vibecore.deliver.view: true
   vibecore.editor.use:
     description: Lists, compares and validates editor drafts and shows the editor history.
     default: op

@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-uu2grDydqC9V8CYuQF6j3RyJoEl+sz4ZqBqF9+8pHaU='; style-src 'sha256-mzHliu0luoLT0iE0E04UlKe1UCPSbnPbHP7RRUzwzww='; img-src data: blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>VibeCore web editor</title>
+<style>
+:root { color-scheme: dark; --bg: #0d1117; --panel: #161b26; --line: #2b3447; --text: #e6e9f0; --muted: #8b93a7; --accent: #8b5cf6; --accent2: #22d3ee; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 13px/1.4 system-ui, sans-serif; background: var(--bg); color: var(--text); }
+header { display: flex; gap: 12px; align-items: center; padding: 8px 14px; border-bottom: 1px solid var(--line); background: var(--panel); }
+header b { background: linear-gradient(90deg, var(--accent), var(--accent2)); -webkit-background-clip: text; background-clip: text; color: transparent; font-size: 16px; }
+header span { color: var(--muted); }
+.layout { display: grid; grid-template-columns: 260px 1fr 320px; gap: 10px; padding: 10px; }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px; min-width: 0; }
+h3 { margin: 0 0 8px; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+button, select, input, textarea { font: inherit; color: var(--text); background: #0f141e; border: 1px solid var(--line); border-radius: 5px; padding: 4px 8px; }
+button { cursor: pointer; } button:hover { border-color: var(--accent); }
+button.on { background: var(--accent); border-color: var(--accent); }
+input, textarea, select { width: 100%; } input[type=checkbox], input[type=file] { width: auto; } input[type=color] { width: 44px; height: 26px; padding: 1px; }
+textarea { min-height: 70px; font-family: ui-monospace, monospace; font-size: 12px; resize: vertical; }
+label { display: block; margin: 6px 0 2px; color: var(--muted); }
+.row { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin: 4px 0; }
+.files button { display: block; width: 100%; text-align: left; margin: 2px 0; overflow: hidden; text-overflow: ellipsis; }
+.grid { display: grid; grid-template-columns: repeat(9, 58px); gap: 3px; }
+.cell { width: 58px; height: 58px; font-size: 10px; overflow: hidden; word-break: break-all; padding: 2px; }
+.cell.filled { background: #1f2740; } .cell.sel { outline: 2px solid var(--accent2); }
+.stage { position: relative; background: #05070c; border: 1px solid var(--line); overflow: hidden; }
+.box { position: absolute; border: 1px solid var(--accent2); background: rgba(34, 211, 238, 0.12); font-size: 11px; overflow: hidden; cursor: move; white-space: nowrap; padding: 1px 3px; user-select: none; }
+.box.sel { border-color: #fff; background: rgba(139, 92, 246, 0.35); }
+.handle { position: absolute; right: 0; bottom: 0; width: 10px; height: 10px; background: var(--accent2); cursor: nwse-resize; }
+canvas.pixels { image-rendering: pixelated; border: 1px solid var(--line); touch-action: none; cursor: crosshair; }
+.swatch { width: 20px; height: 20px; padding: 0; }
+.msg { color: var(--accent2); min-height: 18px; } .warn { color: #fbbf24; }
+@media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header><b>VibeCore web editor</b><span>Offline: nothing is sent anywhere. Export a design code and review it in game before it goes live.</span></header>
+<div class="layout">
+  <aside class="panel" id="side"></aside>
+  <main class="panel" id="main"></main>
+  <aside class="panel" id="props"></aside>
+</div>
+<script>
+'use strict';
+/*<codec>*/
+const LIMITS = { code: 256 * 1024, unpacked: 1024 * 1024, files: 32, yaml: 256 * 1024, png: 512 * 1024, depth: 16 };
+const SEG = '[a-z0-9_-]{1,48}';
+const YAML_PATH = new RegExp('^(menus|shops|screens|holograms|huds|popups|badges)/(' + SEG + '/){0,3}' + SEG + '\\.yml$');
+const PNG_PATH = new RegExp('^assets/images/(' + SEG + '/){0,2}' + SEG + '\\.png$');
+function allowedPath(path) {
+  return path.length <= 160 && (YAML_PATH.test(path) || PNG_PATH.test(path) || path === 'assets/pack.yml');
+}
+
+/* A YAML subset: block and flow collections, quoted and plain scalars, block text, comments.
+   Anchors, aliases, tags and merge keys are refused, as is anything it does not understand. */
+function parseYaml(text) {
+  if (text.length > LIMITS.yaml) throw new Error('the file is too large');
+  const lines = text.replace(/^\uFEFF/, '').split(/\r\n|\n|\r/);
+  let at = 0;
+  const fail = why => { throw new Error('line ' + (at + 1) + ': ' + why); };
+  const indentOf = line => line.match(/^ */)[0].length;
+  const blank = line => /^\s*(#.*)?$/.test(line);
+  function peek() {
+    while (at < lines.length && (blank(lines[at]) || (lines[at] === '---' && at === 0))) at++;
+    if (at >= lines.length) return null;
+    if (/^ *\t/.test(lines[at])) fail('tabs cannot indent');
+    return { indent: indentOf(lines[at]), body: lines[at].slice(indentOf(lines[at])) };
+  }
+  function scalar(word) {
+    if (word === '' || word === '~' || /^(null|Null|NULL)$/.test(word)) return null;
+    if (/^(true|True|TRUE|yes|Yes|YES|on|On|ON)$/.test(word)) return true;
+    if (/^(false|False|FALSE|no|No|NO|off|Off|OFF)$/.test(word)) return false;
+    if (/^[-+]?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][-+]?[0-9]+)?$/.test(word)) return Number(word);
+    if (/^[&*!%@`|>]/.test(word) || /^[?] /.test(word)) fail('anchors, aliases and tags are not supported');
+    return word;
+  }
+  /* reads a quoted string starting at s[i]; returns [value, next index] */
+  function quoted(s, i) {
+    const quote = s[i++];
+    let out = '';
+    for (; i < s.length; i++) {
+      const c = s[i];
+      if (c === quote) {
+        if (quote === "'" && s[i + 1] === "'") { out += "'"; i++; continue; }
+        return [out, i + 1];
+      }
+      if (c === '\\' && quote === '"') {
+        const e = s[++i];
+        const simple = { n: '\n', t: '\t', r: '\r', '"': '"', '\\': '\\', '/': '/', '0': '\0', ' ': ' ', e: '\x1b' };
+        if (e in simple) out += simple[e];
+        else if (e === 'x' || e === 'u' || e === 'U') {
+          const n = e === 'x' ? 2 : e === 'u' ? 4 : 8;
+          const hex = s.substr(i + 1, n);
+          if (!new RegExp('^[0-9a-fA-F]{' + n + '}$').test(hex)) fail('bad escape');
+          out += String.fromCodePoint(parseInt(hex, 16));
+          i += n;
+        } else fail('bad escape');
+      } else out += c;
+    }
+    return fail('unclosed quote');
+  }
+  function flow(s, i, depth) {
+    if (depth > LIMITS.depth) fail('nested too deeply');
+    const skip = () => { while (i < s.length && (s[i] === ' ' || s[i] === '\n')) i++; };
+    skip();
+    if (s[i] === '[' || s[i] === '{') {
+      const map = s[i] === '{';
+      const close = map ? '}' : ']';
+      const out = map ? {} : [];
+      i++;
+      for (;;) {
+        skip();
+        if (s[i] === close) return [out, i + 1];
+        let pair;
+        if (map) {
+          let key;
+          if (s[i] === '"' || s[i] === "'") [key, i] = quoted(s, i);
+          else { const m = /^[^:,{}\[\]]+/.exec(s.slice(i)); if (!m) fail('expected a key'); key = m[0].trim(); i += m[0].length; }
+          skip();
+          if (s[i] !== ':') fail('expected a colon');
+          pair = flow(s, i + 1, depth + 1);
+          put(out, key, pair[0]);
+        } else {
+          pair = flow(s, i, depth + 1);
+          out.push(pair[0]);
+        }
+        i = pair[1];
+        skip();
+        if (s[i] === ',') i++;
+        else if (s[i] !== close) fail('expected , or ' + close);
+      }
+    }
+    if (s[i] === '"' || s[i] === "'") return quoted(s, i);
+    const m = /^([^,\[\]{}:]|:(?![ ,\]}]))*/.exec(s.slice(i));
+    return [scalar(m[0].trim()), i + m[0].length];
+  }
+  function put(map, key, value) {
+    if (key === '__proto__' || key === '<<') fail('this key is not supported');
+    if (Object.prototype.hasOwnProperty.call(map, key)) fail('duplicate key ' + key);
+    map[key] = value;
+  }
+  function stripComment(s) {
+    let quote = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (quote) {
+        if (c === '\\' && quote === '"') i++;
+        else if (c === quote) quote = '';
+      } else if ((c === '"' || c === "'") && (i === 0 || /[\s\[{,:]/.test(s[i - 1]))) quote = c;
+      else if (c === '#' && (i === 0 || /\s/.test(s[i - 1]))) return s.slice(0, i).trimEnd();
+    }
+    return s.trimEnd();
+  }
+  function depthOf(s) {
+    let depth = 0;
+    let quote = '';
+    for (let i = 0; i < s.length; i++) {
+      const c = s[i];
+      if (quote) { if (c === '\\' && quote === '"') i++; else if (c === quote) quote = ''; }
+      else if (c === '"' || c === "'") quote = c;
+      else if (c === '[' || c === '{') depth++;
+      else if (c === ']' || c === '}') depth--;
+    }
+    return depth;
+  }
+  function blockText(style, parent) {
+    const folded = style[0] === '>';
+    const chomp = style[1] || '';
+    let indent = null;
+    const out = [];
+    for (; at < lines.length; at++) {
+      const line = lines[at];
+      if (line.trim() === '') { out.push(''); continue; }
+      const n = indentOf(line);
+      if (n <= parent) break;
+      if (indent === null) indent = n;
+      if (n < indent) fail('bad text indentation');
+      out.push(line.slice(indent));
+    }
+    let trailing = 0;
+    while (out.length && out[out.length - 1] === '') { out.pop(); trailing++; }
+    let body = folded ? out.reduce((a, l, i) => i === 0 ? l : a + (l === '' || out[i - 1] === '' ? '\n' : ' ') + l, '') : out.join('\n');
+    if (chomp !== '-' && out.length) body += chomp === '+' ? '\n'.repeat(trailing + 1) : '\n';
+    return body;
+  }
+  /* the value written after "key:" or "-" on the line that is at */
+  function inline(rest, indent, depth, inList) {
+    let value = stripComment(rest);
+    if (value === '') {
+      at++;
+      const next = peek();
+      if (next && (next.indent > indent || (!inList && next.indent === indent && /^-( |$)/.test(next.body)))) return block(next.indent, depth + 1);
+      return null;
+    }
+    if (/^[|>][-+]?$/.test(value)) { at++; return blockText(value, indent); }
+    if (value[0] === '[' || value[0] === '{') {
+      while (depthOf(value) > 0) {
+        if (++at >= lines.length) fail('unclosed bracket');
+        value += '\n' + stripComment(lines[at].trim());
+      }
+      const [out, end] = flow(value, 0, depth);
+      if (value.slice(end).trim() !== '') fail('text after a closing bracket');
+      at++;
+      return out;
+    }
+    if (value[0] === '"' || value[0] === "'") {
+      const [out, end] = quoted(value, 0);
+      if (value.slice(end).trim() !== '') fail('text after a quoted value');
+      at++;
+      return out;
+    }
+    if (/: |:$/.test(value)) fail('a value with ": " needs quotes');
+    at++;
+    const next = peek();
+    if (next && next.indent > indent) fail('values over several lines are not supported');
+    return scalar(value);
+  }
+  function splitKey(body) {
+    if (body[0] === '"' || body[0] === "'") {
+      const [key, end] = quoted(body, 0);
+      const rest = /^ *:( +|$)/.exec(body.slice(end));
+      return rest ? [key, body.slice(end + rest[0].length)] : null;
+    }
+    const m = /^([^\s\[{#&*!|>'"%@`][^#]*?) *:( +|$)/.exec(body);
+    return m ? [m[1], body.slice(m[0].length)] : null;
+  }
+  function block(indent, depth) {
+    if (depth > LIMITS.depth) fail('nested too deeply');
+    const first = peek();
+    if (/^-( |$)/.test(first.body)) {
+      const list = [];
+      for (let line = first; line && line.indent === indent && /^-( |$)/.test(line.body); line = peek()) {
+        const rest = line.body.slice(1).replace(/^ +/, '');
+        const column = indent + line.body.length - rest.length;
+        if (rest !== '' && (/^-( |$)/.test(rest) || splitKey(rest))) {
+          lines[at] = ' '.repeat(column) + rest;
+          list.push(block(column, depth + 1));
+        } else {
+          list.push(inline(rest, indent, depth, true));
+        }
+      }
+      return list;
+    }
+    if (!splitKey(first.body)) {
+      if (depth === 0) fail('expected key: value');
+      return inline(first.body, indent - 1, depth, false);
+    }
+    const map = {};
+    for (let line = first; line && line.indent === indent; line = peek()) {
+      const pair = splitKey(line.body);
+      if (!pair) fail('expected key: value');
+      const key = pair[0];
+      put(map, key, inline(pair[1], indent, depth, false));
+    }
+    return map;
+  }
+  const first = peek();
+  if (!first) return {};
+  const value = block(first.indent, 0);
+  if (peek()) fail('unexpected indentation');
+  return value;
+}
+
+const PLAIN_KEY = /^[A-Za-z_][A-Za-z0-9_.\/-]*$/;
+const RESERVED = /^(true|false|yes|no|on|off|null)$/i;
+function quote(text) {
+  return '"' + String(text).replace(/[\\"\u0000-\u001f\u007f-\u009f\u2028\u2029\ufeff]/g, c => {
+    if (c === '"' || c === '\\') return '\\' + c;
+    if (c === '\n') return '\\n';
+    if (c === '\t') return '\\t';
+    return '\\u' + c.charCodeAt(0).toString(16).padStart(4, '0');
+  }) + '"';
+}
+const isMap = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+function emitScalar(v) {
+  if (v === null || v === undefined) return 'null';
+  if (typeof v === 'number') return Number.isFinite(v) ? String(v) : '0';
+  if (typeof v === 'boolean') return String(v);
+  return quote(v);
+}
+function flowValue(v) {
+  if (Array.isArray(v)) return '[' + v.map(flowValue).join(', ') + ']';
+  if (isMap(v)) return '{' + Object.keys(v).map(k => emitKey(k) + ': ' + flowValue(v[k])).join(', ') + '}';
+  return emitScalar(v);
+}
+const emitKey = k => PLAIN_KEY.test(k) && !RESERVED.test(k) ? k : quote(k);
+const simple = v => !Array.isArray(v) && !isMap(v);
+function emitYaml(value, indent = 0) {
+  const pad = ' '.repeat(indent);
+  let out = '';
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      if (simple(item)) out += pad + '- ' + emitScalar(item) + '\n';
+      else if (Array.isArray(item) || Object.keys(item).length === 0) out += pad + '- ' + flowValue(item) + '\n';
+      else out += pad + '- ' + emitYaml(item, indent + 2).slice(indent + 2);
+    }
+    return out;
+  }
+  for (const key of Object.keys(value)) {
+    const child = value[key];
+    if (child === undefined) continue;
+    if (simple(child)) out += pad + emitKey(key) + ': ' + emitScalar(child) + '\n';
+    else if (Array.isArray(child) ? child.every(simple) : Object.keys(child).length === 0) out += pad + emitKey(key) + ': ' + flowValue(child) + '\n';
+    else out += pad + emitKey(key) + ':\n' + emitYaml(child, indent + 2);
+  }
+  return out;
+}
+
+const utf8 = new TextEncoder();
+async function pipe(bytes, stream, max) {
+  const reader = new Blob([bytes]).stream().pipeThrough(stream).getReader();
+  const chunks = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.length;
+    if (size > max) { await reader.cancel(); throw new Error('the unpacked size does not match'); }
+    chunks.push(value);
+  }
+  return concat(chunks);
+}
+function concat(chunks) {
+  const out = new Uint8Array(chunks.reduce((n, c) => n + c.length, 0));
+  let at = 0;
+  for (const c of chunks) { out.set(c, at); at += c.length; }
+  return out;
+}
+/* files: array of [path, Uint8Array] */
+async function encodeCode(files) {
+  if (!files.length || files.length > LIMITS.files) throw new Error('a code holds 1 to ' + LIMITS.files + ' files');
+  const parts = [utf8.encode('VCFILES 1\n')];
+  for (const [path, bytes] of files) {
+    if (!allowedPath(path)) throw new Error('this file name cannot be imported: ' + path);
+    if (bytes.length > (path.endsWith('.png') ? LIMITS.png : LIMITS.yaml)) throw new Error(path + ' is too large');
+    parts.push(utf8.encode(path + ' ' + bytes.length + '\n'), bytes, utf8.encode('\n'));
+  }
+  const data = concat(parts);
+  if (data.length > LIMITS.unpacked) throw new Error('the design is too large for one code');
+  const packed = await pipe(data, new CompressionStream('gzip'), LIMITS.unpacked * 2);
+  let binary = '';
+  for (let i = 0; i < packed.length; i += 0x8000) binary += String.fromCharCode.apply(null, packed.subarray(i, i + 0x8000));
+  const code = 'VC1:' + data.length + ':' + btoa(binary);
+  if (code.length > LIMITS.code) throw new Error('the code is longer than 256 KiB; export fewer files');
+  return code;
+}
+async function decodeCode(text) {
+  if (text.length > LIMITS.code) throw new Error('the code is longer than 256 KiB');
+  const m = /^VC1:([0-9]{1,8}):([A-Za-z0-9+\/]+={0,2})$/.exec(text.replace(/\s+/g, ''));
+  if (!m) throw new Error('this is not a design code');
+  const size = Number(m[1]);
+  if (size < 1 || size > LIMITS.unpacked) throw new Error('bad declared size');
+  const packed = Uint8Array.from(atob(m[2]), c => c.charCodeAt(0));
+  const data = await pipe(packed, new DecompressionStream('gzip'), size);
+  if (data.length !== size) throw new Error('the unpacked size does not match');
+  let at = 0;
+  const line = () => {
+    const end = data.indexOf(10, at);
+    if (end < 0 || end - at > 200) throw new Error('damaged content');
+    const out = new TextDecoder().decode(data.subarray(at, end));
+    at = end + 1;
+    return out;
+  };
+  if (line() !== 'VCFILES 1') throw new Error('unknown content');
+  const files = [];
+  while (at < data.length) {
+    const entry = /^(\S+) ([0-9]{1,7})$/.exec(line());
+    if (!entry || !allowedPath(entry[1]) || files.length >= LIMITS.files) throw new Error('damaged content');
+    const length = Number(entry[2]);
+    if (at + length >= data.length || data[at + length] !== 10) throw new Error('damaged content');
+    files.push([entry[1], data.slice(at, at + length)]);
+    at += length + 1;
+  }
+  return files;
+}
+
+/* Painting operations for a pixel grid: filled rectangles of one colour, merged over equal rows. */
+function gridToOps(grid, width, height) {
+  const open = new Map();
+  const ops = [];
+  for (let y = 0; y <= height; y++) {
+    const seen = new Set();
+    for (let x = 0; y < height && x < width;) {
+      const color = grid[y * width + x];
+      let n = 1;
+      while (x + n < width && grid[y * width + x + n] === color) n++;
+      if (color) {
+        const key = x + ',' + n + ',' + color;
+        seen.add(key);
+        if (open.has(key)) open.get(key).rect[3]++;
+        else {
+          const op = { rect: [x, y, n, 1], color: color, filled: true };
+          open.set(key, op);
+          ops.push(op);
+        }
+      }
+      x += n;
+    }
+    for (const key of [...open.keys()]) if (!seen.has(key)) open.delete(key);
+  }
+  return ops;
+}
+/* The grid of operations this editor can show (filled rectangles and single points), or null. */
+function opsToGrid(ops, width, height) {
+  const grid = new Array(width * height).fill('');
+  const paint = (x, y, w, h, color) => {
+    for (let j = Math.max(0, y); j < Math.min(height, y + h); j++)
+      for (let i = Math.max(0, x); i < Math.min(width, x + w); i++) grid[j * width + i] = color;
+  };
+  for (const op of ops || []) {
+    const color = typeof op.color === 'string' && /^#[0-9a-fA-F]{6}([0-9a-fA-F]{2})?$/.test(op.color) ? op.color : null;
+    if (Array.isArray(op.rect) && op.filled === true && color) paint(op.rect[0], op.rect[1], op.rect[2], op.rect[3], color);
+    else if (Array.isArray(op.pencil) && op.pencil.length === 1 && color && !op.brush) paint(op.pencil[0][0], op.pencil[0][1], 1, 1, color);
+    else return null;
+  }
+  return grid;
+}
+function expandSlots(item) {
+  const out = [];
+  for (const entry of [].concat(item.slots !== undefined ? item.slots : item.slot !== undefined ? item.slot : [])) {
+    const m = /^([0-9]+)-([0-9]+)$/.exec(String(entry));
+    if (m) for (let i = Number(m[1]); i <= Math.min(Number(m[2]), 53); i++) out.push(i);
+    else if (Number.isInteger(Number(entry))) out.push(Number(entry));
+  }
+  return out;
+}
+function setSlots(item, slots) {
+  delete item.slot;
+  delete item.slots;
+  if (slots.length === 1) item.slot = slots[0];
+  else item.slots = slots.slice().sort((a, b) => a - b);
+}
+/* Moves what sits in one menu slot to another; two items swap. */
+function moveSlot(items, from, to) {
+  if (from === to) return;
+  const owner = slot => Object.keys(items).find(k => expandSlots(items[k]).includes(slot));
+  const a = owner(from);
+  const b = owner(to);
+  if (!a || a === b) return;
+  setSlots(items[a], expandSlots(items[a]).map(s => s === from ? to : s));
+  if (b) setSlots(items[b], expandSlots(items[b]).map(s => s === to ? from : s));
+}
+/*</codec>*/
+
+/* ---------- interface: only DOM calls with text, never markup built from data ---------- */
+const project = new Map();   // path -> { doc } or { png: Uint8Array }
+let current = null;
+let selected = null;
+let dirty = false;
+
+function el(tag, props, ...children) {
+  const node = document.createElement(tag);
+  for (const [key, value] of Object.entries(props || {})) {
+    if (key.startsWith('on')) node.addEventListener(key.slice(2), value);
+    else if (key === 'css') Object.assign(node.style, value);
+    else node[key] = value;
+  }
+  node.append(...children.filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+const $ = id => document.getElementById(id);
+let message = '';
+function say(text) { message = text; const node = $('msg'); if (node) node.textContent = text; }
+const button = (text, onclick, on) => el('button', { type: 'button', textContent: text, onclick, className: on ? 'on' : '' });
+function changed() { dirty = true; render(); }
+const plain = text => String(text === undefined || text === null ? '' : text).replace(/<[^<>]*>/g, '');
+
+function field(label, value, set, options) {
+  let input;
+  if (options) {
+    input = el('select', {}, ...options.map(o => el('option', { value: o, textContent: o || '(default)' })));
+    input.value = value === undefined || value === null ? '' : String(value);
+  } else input = el('input', { value: value === undefined || value === null ? '' : String(value) });
+  input.addEventListener('change', () => { set(input.value); changed(); });
+  return el('div', {}, el('label', { textContent: label }), input);
+}
+function text(obj, key, label, options) {
+  return field(label || key, obj[key], v => { if (v === '') delete obj[key]; else obj[key] = v; }, options);
+}
+function num(obj, key, label) {
+  return field(label || key, obj[key], v => { if (v === '' || !Number.isFinite(Number(v))) delete obj[key]; else obj[key] = Number(v); });
+}
+function check(obj, key, label) {
+  const input = el('input', { type: 'checkbox', checked: obj[key] === true, onchange: () => { obj[key] = input.checked; changed(); } });
+  return el('div', { className: 'row' }, input, el('span', { textContent: label || key }));
+}
+/* any value as YAML, for everything without its own control */
+function yamlField(obj, key, label) {
+  const value = obj[key];
+  const area = el('textarea', { value: value === undefined ? '' : simple(value) ? emitScalar(value) + '\n' : emitYaml(value), spellcheck: false });
+  area.addEventListener('change', () => {
+    try {
+      if (area.value.trim() === '') delete obj[key];
+      else obj[key] = parseYaml('v:\n' + area.value.split('\n').map(l => '  ' + l).join('\n')).v;
+      changed();
+    } catch (error) { say(label + ': ' + error.message); }
+  });
+  return el('div', {}, el('label', { textContent: label }), area);
+}
+
+/* ---------- files ---------- */
+const TEMPLATES = {
+  menus: () => ({ 'schema-version': 1, title: 'New menu', rows: 3, items: {} }),
+  screens: () => ({ 'schema-version': 1, width: 4, height: 2.5, distance: 3, elements: [] }),
+  holograms: () => ({ 'schema-version': 1, billboard: 'center', slides: [{ seconds: 5, lines: ['Hello'] }] }),
+  huds: () => ({ 'schema-version': 1, priority: 0, elements: {} }),
+  badges: () => ({ 'schema-version': 1, name: 'Badge', style: { text: 'VIP', preset: 'gold' } })
+};
+const kindOf = path => path.startsWith('assets/images/') ? 'texture' : path.split('/')[0];
+function addYaml(path, source) {
+  if (!allowedPath(path) || path.endsWith('.png')) throw new Error('use a path such as menus/shop.yml');
+  const doc = parseYaml(source);
+  if (!isMap(doc)) throw new Error('the file is not a YAML mapping');
+  project.set(path, { doc });
+  current = path;
+  selected = null;
+}
+const bytesOf = path => project.get(path).png || utf8.encode(emitYaml(project.get(path).doc));
+function download(name, bytes, type) {
+  const link = el('a', { href: URL.createObjectURL(new Blob([bytes], { type })), download: name });
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+}
+async function load(files) {
+  for (const [path, bytes] of files) {
+    if (path.endsWith('.png')) project.set(path, { png: bytes });
+    else addYaml(path, new TextDecoder().decode(bytes));
+    current = path;
+  }
+  selected = null;
+  changed();
+}
+
+function side() {
+  const paste = el('textarea', { placeholder: 'Paste YAML or a design code', spellcheck: false });
+  const path = el('input', { placeholder: 'menus/shop.yml (for pasted YAML)' });
+  const kind = el('select', {}, ...Object.keys(TEMPLATES).concat('texture').map(k => el('option', { value: k, textContent: k })));
+  const name = el('input', { placeholder: 'name' });
+  const file = el('input', { type: 'file', accept: '.yml,.png,.txt', multiple: true });
+  file.addEventListener('change', async () => {
+    try {
+      for (const picked of file.files) {
+        if (picked.size > LIMITS.unpacked) throw new Error(picked.name + ' is too large');
+        const bytes = new Uint8Array(await picked.arrayBuffer());
+        const base = picked.name.toLowerCase().replace(/[^a-z0-9_.-]/g, '_');
+        if (base.endsWith('.png')) await load([['assets/images/' + base, bytes]]);
+        else {
+          const source = new TextDecoder().decode(bytes);
+          if (source.startsWith('VC1:')) await load(await decodeCode(source));
+          else {
+            const marked = /^# vibecore-path: (\S+)/.exec(source);
+            const target = marked ? marked[1] : path.value || (base === 'pack.yml' ? 'assets/pack.yml' : 'menus/' + base);
+            addYaml(target, source);
+            changed();
+          }
+        }
+      }
+      say('Loaded.');
+    } catch (error) { say(error.message); }
+  });
+  $('side').replaceChildren(
+    el('h3', { textContent: 'Files' }),
+    el('div', { className: 'files' }, ...[...project.keys()].map(p => button(p, () => { current = p; selected = null; render(); }, p === current))),
+    current ? button('Close this file', () => { project.delete(current); current = null; selected = null; changed(); }) : null,
+    el('label', { textContent: 'New' }), el('div', { className: 'row' }, kind, name,
+      button('Add', () => {
+        const id = name.value.trim().toLowerCase();
+        const target = kind.value === 'texture' ? 'assets/images/' + id + '.png' : kind.value + '/' + id + '.yml';
+        if (!allowedPath(target)) return say('Use lower-case letters, digits, _ and - in names.');
+        if (project.has(target)) return say('That file is already open.');
+        current = target;
+        selected = null;
+        project.set(target, kind.value === 'texture' ? { png: null, size: [16, 16] } : { doc: TEMPLATES[kind.value]() });
+        changed();
+      })),
+    el('label', { textContent: 'Open from disk' }), file,
+    el('label', { textContent: 'Paste' }), paste, path,
+    button('Import pasted text', async () => {
+      try {
+        const source = paste.value;
+        if (source.trim().startsWith('VC1:')) await load(await decodeCode(source.trim()));
+        else { addYaml(path.value.trim(), source); changed(); }
+        say('Imported.');
+      } catch (error) { say(error.message); }
+    }),
+    el('h3', { textContent: 'Export' }),
+    exportPanel(),
+    el('div', { id: 'msg', className: 'msg', textContent: message }));
+}
+function exportPanel() {
+  const out = el('textarea', { readOnly: true, placeholder: 'The design code appears here' });
+  const make = async paths => {
+    try {
+      const files = paths.filter(p => project.get(p).doc || project.get(p).png).map(p => [p, bytesOf(p)]);
+      out.value = await encodeCode(files);
+      out.select();
+      const parts = Math.ceil(out.value.length / 200);
+      say(out.value.length + ' characters. In game: /vibecore editor import <code>' + (parts > 1
+        ? ', or save it as a file in plugins/VibeCore/web-editor/inbox/ and run /vibecore editor import file <name>' : ''));
+    } catch (error) { say(error.message); }
+  };
+  return el('div', {},
+    el('div', { className: 'row' },
+      button('Code: this file', () => current ? make([current]) : say('Open a file first.')),
+      button('Code: all files', () => make([...project.keys()]))),
+    out,
+    el('div', { className: 'row' },
+      button('Download code', () => out.value ? download('design.txt', out.value, 'text/plain') : say('Make a code first.')),
+      button('Download this file', () => {
+        if (!current || !(project.get(current).doc || project.get(current).png)) return say('Open a file first.');
+        const entry = project.get(current);
+        const base = current.split('/').pop();
+        if (entry.png) download(base, entry.png, 'image/png');
+        else download(base, '# vibecore-path: ' + current + '\n' + emitYaml(entry.doc), 'text/yaml');
+      })));
+}
+
+/* ---------- dragging ---------- */
+function drag(node, onMove, onEnd) {
+  node.addEventListener('pointerdown', down => {
+    down.preventDefault();
+    down.stopPropagation();
+    const move = event => onMove(event.clientX - down.clientX, event.clientY - down.clientY);
+    const up = () => {
+      window.removeEventListener('pointermove', move);
+      window.removeEventListener('pointerup', up);
+      onEnd();
+    };
+    window.addEventListener('pointermove', move);
+    window.addEventListener('pointerup', up);
+  });
+}
+
+/* ---------- menus ---------- */
+function menuEditor(doc) {
+  if (!isMap(doc.items)) doc.items = {};
+  const rows = Math.min(6, Math.max(1, Number(doc.rows) || 3));
+  const owner = {};
+  for (const [key, item] of Object.entries(doc.items)) if (isMap(item)) for (const slot of expandSlots(item)) owner[slot] = key;
+  const cells = [];
+  for (let slot = 0; slot < rows * 9; slot++) {
+    const key = owner[slot];
+    const item = key === undefined ? null : doc.items[key];
+    const cell = el('button', {
+      type: 'button', className: 'cell' + (item ? ' filled' : '') + (selected === slot ? ' sel' : ''),
+      textContent: item ? (plain(item.name) || String(item.material || '?')) : '', title: item ? key + ': ' + item.material : 'slot ' + slot,
+      draggable: !!item,
+      onclick: () => { selected = slot; render(); },
+      ondragstart: event => event.dataTransfer.setData('text/plain', String(slot)),
+      ondragover: event => event.preventDefault(),
+      ondrop: event => {
+        event.preventDefault();
+        const from = event.dataTransfer.getData('text/plain');
+        if (/^[0-9]{1,2}$/.test(from)) { moveSlot(doc.items, Number(from), slot); selected = slot; changed(); }
+      }
+    });
+    cells.push(cell);
+  }
+  const props = [el('h3', { textContent: 'Menu' }), text(doc, 'title'), num(doc, 'rows'), text(doc, 'permission'),
+    yamlField(doc, 'open-command', 'open-command'), yamlField(doc, 'on-open', 'on-open actions')];
+  if (selected !== null) {
+    const key = owner[selected];
+    if (key === undefined) {
+      props.unshift(el('h3', { textContent: 'Slot ' + selected }), button('Add item here', () => {
+        let n = 1;
+        while (doc.items['item' + n]) n++;
+        doc.items['item' + n] = { slot: selected, material: 'stone', name: 'Item' };
+        changed();
+      }));
+    } else {
+      const item = doc.items[key];
+      // written into the item only once there is an action, so an untouched item stays as it was
+      const actions = isMap(item.actions) ? item.actions : {};
+      const keep = () => { if (Object.keys(actions).length) item.actions = actions; else delete item.actions; };
+      const lore = el('textarea', { value: [].concat(item.lore || []).join('\n') });
+      lore.addEventListener('change', () => { if (lore.value === '') delete item.lore; else item.lore = lore.value.split('\n'); changed(); });
+      props.unshift(el('h3', { textContent: 'Item ' + key + ' (slot ' + selected + ')' }), text(item, 'material'), num(item, 'amount'),
+        text(item, 'name'), el('label', { textContent: 'lore (one line each)' }), lore, check(item, 'glow'),
+        actionEditor(actions, 'left', keep), actionEditor(actions, 'right', keep), stateEditor(item),
+        yamlField(item, 'visible', 'visible condition'),
+        el('div', { className: 'row' }, button('Remove from this slot', () => {
+          const left = expandSlots(item).filter(s => s !== selected);
+          if (left.length) setSlots(item, left); else delete doc.items[key];
+          changed();
+        }), button('Also in next slot', () => {
+          const free = [...Array(rows * 9).keys()].find(s => s > selected && owner[s] === undefined);
+          if (free !== undefined) { setSlots(item, expandSlots(item).concat(free)); changed(); }
+        })), el('hr'));
+    }
+  }
+  return [[el('h3', { textContent: 'Drag items to move or swap them' }), el('div', { className: 'grid' }, ...cells)], props];
+}
+function actionEditor(actions, click, keep) {
+  const holder = {};
+  if (actions[click] !== undefined) holder.v = actions[click];
+  const set = list => { actions[click] = list; keep(); changed(); };
+  const add = el('select', {}, ...['add action', 'message', 'open menu', 'close', 'sound', 'command'].map(o => el('option', { textContent: o })));
+  add.addEventListener('change', () => {
+    const emit = {
+      message: { type: 'message', text: 'Hello' }, 'open menu': { type: 'open', menu: 'example' }, close: { type: 'close' },
+      sound: { type: 'sound', sound: 'ui.button.click' }, command: { type: 'command', as: 'console', run: 'say hello' }
+    }[add.value];
+    if (add.value === 'command') say('Command actions need the editor admin permission and editor.allow-command-effects on the server.');
+    if (emit) set([].concat(actions[click] || [], [{ emit }]));
+  });
+  const area = yamlField(holder, 'v', click + ' click actions');
+  area.querySelector('textarea').addEventListener('change', () => {
+    if (holder.v === undefined) delete actions[click]; else actions[click] = holder.v;
+    keep();
+    changed();
+  });
+  return el('div', {}, area, add);
+}
+function stateEditor(item) {
+  const states = Array.isArray(item.states) ? item.states : [];
+  return el('div', {}, el('label', { textContent: 'states (first matching wins)' }),
+    ...states.map((state, i) => el('div', { className: 'panel' }, yamlField(state, 'when', 'when'), text(state, 'material'),
+      text(state, 'name'), button('Remove state', () => { states.splice(i, 1); if (!states.length) delete item.states; changed(); }))),
+    button('Add state', () => {
+      item.states = states.concat({ when: { compare: { left: { var: 'example/clicks' }, op: '>=', right: 1 } }, name: 'State' });
+      changed();
+    }));
+}
+
+/* ---------- cursor screens ---------- */
+const WIDGETS = {
+  button: { text: 'Button', click: [{ emit: { type: 'close' } }] },
+  toggle: { var: 'example/sound', 'text-on': 'On', 'text-off': 'Off' },
+  slider: { var: 'example/clicks', min: 0, max: 10, step: 1, text: 'Value' },
+  progress: { value: 5, min: 0, max: 10, text: 'Progress' },
+  list: { 'rows-visible': 3, 'row-height': 0.1, entries: [{ key: 'one', text: 'One' }] },
+  'text-input': { var: 'example/nickname', text: 'Name', prompt: 'Type a name' },
+  modal: { elements: [] }
+};
+function stageBox(obj, width, height, label, isSelected, choose) {
+  const snap = v => Math.round(v * 40) / 40;
+  const box = el('div', { className: 'box' + (isSelected ? ' sel' : ''), textContent: label,
+    css: { left: obj.x * width + 'px', top: obj.y * height + 'px', width: obj.width * width + 'px', height: obj.height * height + 'px' } });
+  const handle = el('div', { className: 'handle' });
+  box.append(handle);
+  const start = { x: obj.x, y: obj.y, w: obj.width, h: obj.height };
+  drag(box, (dx, dy) => {
+    obj.x = Math.min(1 - obj.width, Math.max(0, snap(start.x + dx / width)));
+    obj.y = Math.min(1 - obj.height, Math.max(0, snap(start.y + dy / height)));
+    box.style.left = obj.x * width + 'px';
+    box.style.top = obj.y * height + 'px';
+  }, () => { choose(); dirty = true; render(); });
+  drag(handle, (dx, dy) => {
+    obj.width = Math.min(1 - obj.x, Math.max(0.025, snap(start.w + dx / width)));
+    obj.height = Math.min(1 - obj.y, Math.max(0.025, snap(start.h + dy / height)));
+    box.style.width = obj.width * width + 'px';
+    box.style.height = obj.height * height + 'px';
+  }, () => { choose(); dirty = true; render(); });
+  return box;
+}
+function screenEditor(doc) {
+  if (!Array.isArray(doc.elements)) doc.elements = [];
+  const width = 640;
+  const height = Math.round(width * (Number(doc.height) || 2.5) / (Number(doc.width) || 4));
+  const boxes = doc.elements.map((e, i) => isMap(e) ? stageBox(e, width, height, plain(e.text || e['text-on'] || e.key), selected === i, () => selected = i) : null);
+  const kind = el('select', {}, ...Object.keys(WIDGETS).map(k => el('option', { textContent: k })));
+  const center = [el('h3', { textContent: 'Drag to move, drag the corner to resize (snaps to 1/40)' }),
+    el('div', { className: 'row' }, kind, button('Add widget', () => {
+      let n = 1;
+      while (doc.elements.some(e => e.key === 'widget' + n)) n++;
+      const extra = JSON.parse(JSON.stringify(WIDGETS[kind.value]));
+      doc.elements.push(Object.assign({ key: 'widget' + n, type: kind.value, x: 0.35, y: 0.4, width: 0.3, height: 0.1 }, extra));
+      selected = doc.elements.length - 1;
+      changed();
+    })),
+    el('div', { className: 'stage', css: { width: width + 'px', height: height + 'px' } }, ...boxes)];
+  const props = [el('h3', { textContent: 'Screen' }), num(doc, 'width'), num(doc, 'height'), num(doc, 'distance'),
+    text(doc, 'background', 'background #AARRGGBB'), text(doc, 'permission'), yamlField(doc, 'tabs', 'tabs')];
+  const e = doc.elements[selected];
+  if (isMap(e)) {
+    const own = [el('h3', { textContent: 'Widget ' + e.key }), text(e, 'key'), num(e, 'x'), num(e, 'y'), num(e, 'width'), num(e, 'height')];
+    for (const key of Object.keys(e).filter(k => !['key', 'x', 'y', 'width', 'height', 'type'].includes(k))) own.push(yamlField(e, key, key));
+    if ((e.type || 'button') === 'button' && !e.click) own.push(yamlField(e, 'click', 'click'));
+    own.push(button('Remove widget', () => { doc.elements.splice(selected, 1); selected = null; changed(); }), el('hr'));
+    props.unshift(...own);
+  }
+  return [center, props];
+}
+
+/* ---------- holograms ---------- */
+let slideIndex = 0;
+function hologramEditor(doc) {
+  if (!Array.isArray(doc.slides) || !doc.slides.length) doc.slides = [{ seconds: 5, lines: ['Hello'] }];
+  slideIndex = Math.min(slideIndex, doc.slides.length - 1);
+  const slide = doc.slides[slideIndex];
+  const tabs = el('div', { className: 'row' }, ...doc.slides.map((s, i) => button('Slide ' + (i + 1), () => { slideIndex = i; selected = null; render(); }, i === slideIndex)),
+    button('Add slide', () => { doc.slides.push({ seconds: 5, lines: ['Text'] }); slideIndex = doc.slides.length - 1; changed(); }),
+    button('Remove slide', () => { if (doc.slides.length > 1) { doc.slides.splice(slideIndex, 1); slideIndex = 0; changed(); } }));
+  const kinds = { text: 'Text', item: { item: { material: 'diamond', scale: 0.5 } }, block: { block: { data: 'minecraft:stone', scale: 0.4 } }, qr: { qr: { text: 'https://example.com' } } };
+  const center = [tabs, num(slide, 'seconds')];
+  const props = [el('h3', { textContent: 'Hologram' }), text(doc, 'billboard', 'billboard', ['', 'center', 'vertical', 'horizontal', 'fixed']),
+    num(doc, 'view-range'), num(doc, 'scale'), check(doc, 'shadow'), text(doc, 'background', 'background #AARRGGBB'), yamlField(doc, 'animation', 'animation')];
+  const list = slide.elements || slide.lines || (slide.lines = []);
+  const add = el('select', {}, ...['add', ...Object.keys(kinds)].map(k => el('option', { textContent: k })));
+  add.addEventListener('change', () => {
+    if (add.value === 'add') return;
+    const made = JSON.parse(JSON.stringify(kinds[add.value]));
+    list.push(slide.elements ? (typeof made === 'string' ? { text: made } : made) : made);
+    selected = list.length - 1;
+    changed();
+  });
+  if (slide.elements) {
+    const size = 480;
+    const unit = 80;
+    const boxes = list.map((e, i) => {
+      const offset = Array.isArray(e.offset) ? e.offset : [0, 0, 0];
+      const label = plain(e.text !== undefined ? e.text : Object.keys(e).find(k => ['item', 'block', 'head', 'face', 'image', 'qr'].includes(k)));
+      const box = el('div', { className: 'box' + (selected === i ? ' sel' : ''), textContent: label,
+        css: { left: size / 2 + offset[0] * unit - 30 + 'px', top: size / 2 - offset[1] * unit - 10 + 'px', minWidth: '60px', height: '20px' } });
+      drag(box, (dx, dy) => {
+        e.offset = [Math.round((offset[0] + dx / unit) * 20) / 20, Math.round((offset[1] - dy / unit) * 20) / 20, offset[2]];
+        box.style.left = size / 2 + e.offset[0] * unit - 30 + 'px';
+        box.style.top = size / 2 - e.offset[1] * unit - 10 + 'px';
+      }, () => { selected = i; dirty = true; render(); });
+      return box;
+    });
+    center.push(el('h3', { textContent: 'Canvas (1 square = 1 block; drag elements)' }), add,
+      el('div', { className: 'stage', css: { width: size + 'px', height: size + 'px' } }, ...boxes));
+  } else {
+    center.push(el('h3', { textContent: 'Lines, top to bottom' }), ...list.map((line, i) => el('div', { className: 'row' },
+      typeof line === 'string'
+        ? el('input', { value: line, css: { width: '420px' }, onchange: event => { list[i] = event.target.value; changed(); } })
+        : button(Object.keys(line)[0] + ' line', () => { selected = i; render(); }, selected === i),
+      button('Up', () => { if (i) { list.splice(i - 1, 0, list.splice(i, 1)[0]); changed(); } }),
+      button('Remove', () => { list.splice(i, 1); selected = null; changed(); }))), add,
+      button('Turn into a free canvas', () => {
+        slide.elements = slide.lines.map((line, i) => Object.assign(typeof line === 'string' ? { text: line } : line, { offset: [0, -0.3 * i, 0] }));
+        delete slide.lines;
+        selected = null;
+        changed();
+      }));
+  }
+  const e = list[selected];
+  if (e !== undefined && isMap(e)) {
+    const holder = { v: e };
+    const area = yamlField(holder, 'v', 'selected ' + (slide.elements ? 'element' : 'line'));
+    area.querySelector('textarea').addEventListener('change', () => { if (isMap(holder.v)) { list[selected] = holder.v; changed(); } });
+    props.unshift(area, button('Remove', () => { list.splice(selected, 1); selected = null; changed(); }), el('hr'));
+  }
+  return [center, props];
+}
+
+/* ---------- HUD elements ---------- */
+const ANCHORS = ['top-left', 'top', 'top-right', 'left', 'center', 'right', 'bottom-left', 'bottom', 'bottom-right'];
+function hudEditor(doc) {
+  if (!isMap(doc.elements)) doc.elements = {};
+  const W = 427, H = 240, zoom = 1.6;
+  const origin = anchor => {
+    const x = /left/.test(anchor) ? 0 : /right/.test(anchor) ? W : W / 2;
+    const y = /top/.test(anchor) ? 0 : /bottom/.test(anchor) ? H : H / 2;
+    return [x, y];
+  };
+  const place = (box, e) => {
+    const anchor = e.anchor || 'top-left';
+    const [x, y] = origin(anchor);
+    const w = e.type === 'bar' ? 81 : 60, h = 9;
+    box.style.left = (x + (e.x || 0) - (/right/.test(anchor) ? w : /left/.test(anchor) ? 0 : w / 2)) * zoom + 'px';
+    box.style.top = (y + (e.y || 0) - (/bottom/.test(anchor) ? h : /top/.test(anchor) ? 0 : h / 2)) * zoom + 'px';
+    box.style.width = w * zoom + 'px';
+    box.style.height = h * zoom + 'px';
+  };
+  const boxes = Object.entries(doc.elements).map(([name, e]) => {
+    const box = el('div', { className: 'box' + (selected === name ? ' sel' : ''), textContent: e.type === 'text' ? plain(e.text) : name });
+    place(box, e);
+    const start = [e.x || 0, e.y || 0];
+    drag(box, (dx, dy) => { e.x = Math.round(start[0] + dx / zoom); e.y = Math.round(start[1] + dy / zoom); place(box, e); },
+      () => { selected = name; dirty = true; render(); });
+    return box;
+  });
+  const kind = el('select', {}, ...['text', 'bar', 'image'].map(k => el('option', { textContent: k })));
+  const center = [el('h3', { textContent: 'Screen preview (approximate, GUI pixels); drag elements' }),
+    el('div', { className: 'row' }, kind, button('Add element', () => {
+      let n = 1;
+      while (doc.elements['element' + n]) n++;
+      const base = { type: kind.value, anchor: 'center', x: 0, y: 0 };
+      if (kind.value === 'text') base.text = 'Text';
+      if (kind.value === 'bar') base.source = 'health';
+      if (kind.value === 'image') base.image = 'picture.png';
+      doc.elements['element' + n] = base;
+      selected = 'element' + n;
+      changed();
+    })),
+    el('div', { className: 'stage', css: { width: W * zoom + 'px', height: H * zoom + 'px' } }, ...boxes)];
+  const props = [el('h3', { textContent: 'HUD' }), num(doc, 'priority'), num(doc, 'refresh-ticks'), text(doc, 'actionbar'),
+    yamlField(doc, 'bossbar', 'bossbar'), yamlField(doc, 'sidebar', 'sidebar'), yamlField(doc, 'when', 'when')];
+  const e = doc.elements[selected];
+  if (isMap(e)) {
+    const own = [el('h3', { textContent: selected }), text(e, 'anchor', 'anchor', ANCHORS), num(e, 'x'), num(e, 'y')];
+    for (const key of Object.keys(e).filter(k => !['anchor', 'x', 'y', 'type'].includes(k))) own.push(yamlField(e, key, key));
+    own.push(button('Remove element', () => { delete doc.elements[selected]; selected = null; changed(); }), el('hr'));
+    props.unshift(...own);
+  }
+  return [center, props];
+}
+
+/* ---------- pixels ---------- */
+let tool = 'pencil';
+let color = '#8b5cf6';
+const PALETTE = ['#000000', '#ffffff', '#8b5cf6', '#22d3ee', '#ef4444', '#f59e0b', '#facc15', '#22c55e', '#3b82f6', '#ec4899', '#78350f', '#6b7280', '#c9d1d9', '#1e293b'];
+function toolbar(extra) {
+  const picker = el('input', { type: 'color', value: color.slice(0, 7), oninput: () => color = picker.value });
+  return el('div', {},
+    el('div', { className: 'row' }, ...['pencil', 'erase', 'fill', 'pick'].map(t => button(t, () => { tool = t; render(); }, tool === t)), picker, ...extra),
+    el('div', { className: 'row' }, ...PALETTE.map(c => el('button', { type: 'button', className: 'swatch', title: c, css: { background: c }, onclick: () => { color = c; render(); } }))));
+}
+/* draws a grid of '' or #rrggbb[aa] cells and applies the current tool */
+function painter(grid, width, height, below, onDone) {
+  const zoom = Math.max(4, Math.floor(480 / Math.max(width, height)));
+  const canvas = el('canvas', { className: 'pixels', width: width * zoom, height: height * zoom });
+  const ctx = canvas.getContext('2d');
+  const draw = () => {
+    for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+      ctx.fillStyle = (x + y) % 2 ? '#1b2233' : '#232b40';
+      ctx.fillRect(x * zoom, y * zoom, zoom, zoom);
+      for (const c of [below && below[y * width + x], grid[y * width + x]]) if (c) { ctx.fillStyle = c; ctx.fillRect(x * zoom, y * zoom, zoom, zoom); }
+    }
+  };
+  let down = false;
+  let last = null;
+  const cell = (event) => {
+    const r = canvas.getBoundingClientRect();
+    return [Math.floor((event.clientX - r.left) / zoom), Math.floor((event.clientY - r.top) / zoom)];
+  };
+  /* a fast stroke skips cells between two events, so the line between them is painted */
+  const apply = event => {
+    const to = cell(event);
+    const from = last || to;
+    const steps = Math.max(Math.abs(to[0] - from[0]), Math.abs(to[1] - from[1]), 1);
+    for (let s = 1; s <= steps; s++) point(Math.round(from[0] + (to[0] - from[0]) * s / steps), Math.round(from[1] + (to[1] - from[1]) * s / steps));
+    last = to;
+  };
+  const point = (x, y) => {
+    if (x < 0 || y < 0 || x >= width || y >= height) return;
+    const i = y * width + x;
+    if (tool === 'pick') { if (grid[i]) color = grid[i]; return; }
+    if (tool === 'fill') {
+      const from = grid[i];
+      if (from === color) return;
+      const todo = [i];
+      while (todo.length) {
+        const k = todo.pop();
+        if (grid[k] !== from) continue;
+        grid[k] = color;
+        if (k % width) todo.push(k - 1);
+        if (k % width < width - 1) todo.push(k + 1);
+        if (k >= width) todo.push(k - width);
+        if (k < width * (height - 1)) todo.push(k + width);
+      }
+    } else grid[i] = tool === 'erase' ? '' : color;
+    draw();
+  };
+  canvas.addEventListener('pointerdown', e => { down = true; last = null; canvas.setPointerCapture(e.pointerId); apply(e); });
+  canvas.addEventListener('pointermove', e => { if (down && tool !== 'fill') apply(e); });
+  canvas.addEventListener('pointerup', () => { down = false; onDone(); });
+  draw();
+  return canvas;
+}
+
+/* ---------- badges ---------- */
+function badgeEditor(doc) {
+  if (!isMap(doc.style)) doc.style = { text: 'VIP', preset: 'gold' };
+  const style = doc.style;
+  const layers = Array.isArray(style.layers) ? style.layers : null;
+  const center = [];
+  const props = [el('h3', { textContent: 'Badge' }), text(doc, 'name'), text(doc, 'description'), text(style, 'text'),
+    text(style, 'preset', 'preset', ['', 'dark', 'gold', 'ruby', 'diamond', 'emerald', 'amethyst', 'iron']),
+    yamlField(style, 'background', 'background'), text(style, 'border'), yamlField(style, 'text-color', 'text-color'),
+    num(style, 'width', 'width (pixels)'), num(style, 'rows', 'rows (canvas height, layers only)'), num(style, 'height'), num(style, 'ascent')];
+  if (!layers) {
+    center.push(el('p', { textContent: 'This badge is drawn from text and preset. Turn it into layers to paint on it.' }),
+      button('Use layers', () => {
+        style.layers = [{ type: 'frame' }, { type: 'text' }, { type: 'painting', ops: [] }];
+        style.width = style.width || 32;
+        style.rows = style.rows || 9;
+        changed();
+      }));
+  } else {
+    center.push(el('h3', { textContent: 'Layers, drawn top to bottom' }), ...layers.map((layer, i) => el('div', { className: 'row' },
+      button(i + 1 + '. ' + layer.type + (layer.visible === false ? ' (hidden)' : ''), () => { selected = i; render(); }, selected === i),
+      button('Show/hide', () => { if (layer.visible === false) delete layer.visible; else layer.visible = false; changed(); }),
+      button('Up', () => { if (i) { layers.splice(i - 1, 0, layers.splice(i, 1)[0]); changed(); } }),
+      button('Remove', () => { layers.splice(i, 1); selected = null; changed(); }))),
+    el('div', { className: 'row' }, ...['frame', 'highlight', 'text', 'shadow', 'painting'].map(type => button('+ ' + type, () => {
+      layers.push(type === 'painting' ? { type, ops: [] } : { type });
+      selected = layers.length - 1;
+      changed();
+    }))));
+    const layer = layers[selected];
+    if (isMap(layer)) {
+      const own = [el('h3', { textContent: 'Layer ' + layer.type }), num(layer, 'x'), num(layer, 'y'), num(layer, 'opacity')];
+      for (const key of Object.keys(layer).filter(k => !['type', 'x', 'y', 'opacity', 'ops', 'visible'].includes(k))) own.push(yamlField(layer, key, key));
+      if (layer.type === 'painting') {
+        const width = Math.min(128, Math.max(1, Number(style.width) || 32));
+        const height = Math.min(64, Math.max(4, Number(style.rows) || 9));
+        const grid = opsToGrid(layer.ops, width, height);
+        if (grid) {
+          center.push(toolbar([]), painter(grid, width, height, null, () => {
+            const ops = gridToOps(grid, width, height);
+            if (ops.length > 256) say('Too many shapes for one painting layer (' + ops.length + ' of 256); simplify it or add a layer.');
+            else layer.ops = ops;
+            changed();
+          }));
+        } else {
+          center.push(el('p', { className: 'warn', textContent: 'This painting uses tools the grid cannot show; edit its operations as text.' }));
+        }
+        own.push(yamlField(layer, 'ops', 'operations'));
+      }
+      props.unshift(...own, el('hr'));
+    }
+  }
+  return [center, props];
+}
+
+/* ---------- texture studio ---------- */
+function textureEditor(entry) {
+  if (!entry.layers) {
+    const [w, h] = entry.size || [16, 16];
+    entry.width = w;
+    entry.height = h;
+    entry.layers = [{ grid: new Array(w * h).fill(''), visible: true }];
+    entry.layer = 0;
+    if (entry.png) decodePng(entry);
+  }
+  const { width, height, layers } = entry;
+  const below = new Array(width * height).fill('');
+  layers.forEach((l, i) => { if (i < entry.layer && l.visible) l.grid.forEach((c, k) => { if (c) below[k] = c; }); });
+  const sizeField = (label, value, set) => field(label, value, v => {
+    const n = Math.min(128, Math.max(1, Math.round(Number(v)) || value));
+    set(n);
+  });
+  const resize = (w, h) => {
+    for (const layer of layers) {
+      const next = new Array(w * h).fill('');
+      for (let y = 0; y < Math.min(h, entry.height); y++) for (let x = 0; x < Math.min(w, entry.width); x++) next[y * w + x] = layer.grid[y * entry.width + x];
+      layer.grid = next;
+    }
+    entry.width = w;
+    entry.height = h;
+    save(entry);
+  };
+  const center = [toolbar([]), painter(layers[entry.layer].grid, width, height, below, () => { save(entry); dirty = true; render(); })];
+  const props = [el('h3', { textContent: 'Texture' }), sizeField('width', width, n => resize(n, entry.height)),
+    sizeField('height', height, n => resize(entry.width, n)), el('h3', { textContent: 'Layers' }),
+    ...layers.map((layer, i) => el('div', { className: 'row' },
+      button('Layer ' + (i + 1), () => { entry.layer = i; render(); }, entry.layer === i),
+      button(layer.visible ? 'Hide' : 'Show', () => { layer.visible = !layer.visible; save(entry); changed(); }),
+      button('Remove', () => { if (layers.length > 1) { layers.splice(i, 1); entry.layer = 0; save(entry); changed(); } }))),
+    button('Add layer', () => { layers.push({ grid: new Array(width * height).fill(''), visible: true }); entry.layer = layers.length - 1; changed(); }),
+    el('p', { textContent: 'The PNG is exported with the design. To use it as a glyph or item, declare it in assets/pack.yml.' })];
+  const pack = project.get('assets/pack.yml');
+  if (pack) {
+    props.push(button('Declare as glyph in pack.yml', () => {
+      const id = current.split('/').pop().replace('.png', '').replace(/-/g, '_');
+      if (!isMap(pack.doc.glyphs)) pack.doc.glyphs = {};
+      pack.doc.glyphs[id] = { image: current.slice('assets/images/'.length), height: Math.min(64, entry.height), ascent: Math.min(64, entry.height) - 1 };
+      say('Declared glyph ' + id + ' in assets/pack.yml.');
+      changed();
+    }));
+  }
+  return [center, props];
+}
+function composite(entry) {
+  const canvas = el('canvas', { width: entry.width, height: entry.height });
+  const ctx = canvas.getContext('2d');
+  for (const layer of entry.layers) {
+    if (!layer.visible) continue;
+    layer.grid.forEach((c, i) => { if (c) { ctx.fillStyle = c; ctx.fillRect(i % entry.width, Math.floor(i / entry.width), 1, 1); } });
+  }
+  return canvas;
+}
+function save(entry) {
+  const data = composite(entry).toDataURL('image/png').split(',')[1];
+  entry.png = Uint8Array.from(atob(data), c => c.charCodeAt(0));
+}
+function decodePng(entry) {
+  const url = URL.createObjectURL(new Blob([entry.png], { type: 'image/png' }));
+  const image = new Image();
+  image.onload = () => {
+    URL.revokeObjectURL(url);
+    if (image.width > 128 || image.height > 128) {
+      say('Pictures larger than 128 pixels are kept as they are and cannot be painted.');
+      entry.locked = true;
+    } else {
+      const canvas = el('canvas', { width: image.width, height: image.height });
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(image, 0, 0);
+      const data = ctx.getImageData(0, 0, image.width, image.height).data;
+      const hex = n => n.toString(16).padStart(2, '0');
+      entry.width = image.width;
+      entry.height = image.height;
+      entry.layers = [{ visible: true, grid: Array.from({ length: image.width * image.height }, (_, i) =>
+        data[i * 4 + 3] === 0 ? '' : '#' + hex(data[i * 4]) + hex(data[i * 4 + 1]) + hex(data[i * 4 + 2]) + (data[i * 4 + 3] === 255 ? '' : hex(data[i * 4 + 3]))) }];
+    }
+    render();
+  };
+  image.onerror = () => { URL.revokeObjectURL(url); say('That PNG cannot be read.'); };
+  image.src = url;
+}
+
+/* ---------- page ---------- */
+function render() {
+  side();
+  const entry = current && project.get(current);
+  let center = [el('p', { textContent: 'Create a file on the left, open one from disk, or paste a design.' })];
+  let props = [];
+  if (entry) {
+    try {
+      const kind = kindOf(current);
+      if (kind === 'texture') {
+        if (entry.locked) center = [el('p', { textContent: 'This picture is too large to paint; it is exported unchanged.' })];
+        else [center, props] = textureEditor(entry);
+      } else {
+        const editors = { menus: menuEditor, screens: screenEditor, holograms: hologramEditor, huds: hudEditor, badges: badgeEditor };
+        if (editors[kind]) [center, props] = editors[kind](entry.doc);
+        else center = [el('p', { textContent: 'This file has no visual editor; edit it as text below.' })];
+        const raw = el('textarea', { value: emitYaml(entry.doc), css: { minHeight: '220px' }, spellcheck: false });
+        center.push(el('h3', { textContent: 'YAML (comments are not kept)' }), raw, button('Apply text', () => {
+          try {
+            const doc = parseYaml(raw.value);
+            if (!isMap(doc)) throw new Error('not a YAML mapping');
+            entry.doc = doc;
+            selected = null;
+            changed();
+          } catch (error) { say(error.message); }
+        }));
+      }
+    } catch (error) {
+      center = [el('p', { className: 'warn', textContent: 'This file cannot be shown: ' + error.message })];
+    }
+  }
+  $('main').replaceChildren(el('h3', { textContent: current || 'VibeCore' }), ...center);
+  $('props').replaceChildren(...props);
+}
+window.addEventListener('beforeunload', event => { if (dirty) event.preventDefault(); });
+render();
+</script>
+</body>
+</html>

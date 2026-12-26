@@ -93,6 +93,14 @@
                 </includes>
             </resource>
             <resource>
+                <directory>${project.basedir}/docs/web-editor</directory>
+                <targetPath>web-editor</targetPath>
+                <filtering>false</filtering>
+                <includes>
+                    <include>index.html</include>
+                </includes>
+            </resource>
+            <resource>
                 <directory>${project.basedir}</directory>
                 <targetPath>META-INF</targetPath>
                 <filtering>false</filtering>

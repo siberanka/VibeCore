@@ -8,6 +8,9 @@ import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.editor.MenuFile;
 import com.siberanka.vibecore.project.Identifier;
+import com.siberanka.vibecore.editor.DesignCode;
+import com.siberanka.vibecore.editor.ImportBuffer;
+import com.siberanka.vibecore.editor.WebEditorFiles;
 import com.siberanka.vibecore.editor.DesignDiff;
 import com.siberanka.vibecore.editor.DesignEditor;
 import com.siberanka.vibecore.editor.DraftStore;
@@ -48,10 +51,11 @@ final class EditorCommand {
             Map.entry("history", USE), Map.entry("undo", APPLY), Map.entry("redo", APPLY),
             Map.entry("revert", APPLY), Map.entry("menu", EDIT), Map.entry("title", EDIT),
             Map.entry("rows", EDIT), Map.entry("shop", EDIT), Map.entry("hologram", EDIT),
-            Map.entry("badge", EDIT));
+            Map.entry("badge", EDIT), Map.entry("import", EDIT), Map.entry("inbox", EDIT));
 
     private final VibeCorePlugin plugin;
     private final Messages messages;
+    private final ImportBuffer parts = new ImportBuffer(System::currentTimeMillis);
 
     EditorCommand(VibeCorePlugin plugin, Messages messages) {
         this.plugin = plugin;
@@ -94,12 +98,97 @@ final class EditorCommand {
                 }
                 case "menu", "title", "rows" -> menu(sender, module.get(), action, args);
                 case "shop", "hologram", "badge" -> form(sender, module.get(), action, args);
+                case "import" -> importCode(sender, editor, args);
+                case "inbox" -> {
+                    List<String> files = web().inbox();
+                    messages.send(sender, "editor.import.inbox",
+                            "list", files.isEmpty() ? "-" : String.join(", ", files));
+                }
                 default -> draft(sender, editor, action, args);
             }
         } catch (IOException | IllegalArgumentException failure) {
             plugin.getLogger().log(Level.WARNING, "Editor command failed", failure);
             messages.send(sender, "editor.failed");
         }
+    }
+
+    private WebEditorFiles web() {
+        return new WebEditorFiles(plugin.getDataFolder().toPath());
+    }
+
+    /**
+     * {@code import [draft] <code>}, {@code import [draft] part i/n <chunk>} and {@code import [draft] file <name>}.
+     * The result is only ever a draft: it goes live through the normal review and apply.
+     */
+    private void importCode(CommandSender sender, DesignEditor editor, String[] args) throws IOException {
+        int next = 1;
+        String draft = null;
+        if (args.length > 1 && !args[1].startsWith("VC") && !args[1].equals("part") && !args[1].equals("file")) {
+            draft = args[1].toLowerCase(Locale.ROOT);
+            next = 2;
+            if (!DraftStore.validName(draft)) {
+                messages.send(sender, "editor.name");
+                return;
+            }
+        }
+        if (args.length <= next) {
+            messages.send(sender, "editor.import.usage");
+            return;
+        }
+        try {
+            if (args[next].equals("file")) {
+                if (args.length != next + 2) {
+                    messages.send(sender, "editor.import.usage");
+                    return;
+                }
+                WebEditorFiles web = web();
+                if (into(sender, editor, draft, web.read(args[next + 1]))) {
+                    web.done(args[next + 1]);
+                }
+            } else if (args[next].equals("part")) {
+                if (args.length < next + 3 || !args[next + 1].matches("[0-9]{1,3}/[0-9]{1,3}")) {
+                    messages.send(sender, "editor.import.usage");
+                    return;
+                }
+                String[] of = args[next + 1].split("/");
+                String key = owner(sender);
+                String code = parts.add(key, Integer.parseInt(of[0]), Integer.parseInt(of[1]),
+                        String.join("", Arrays.copyOfRange(args, next + 2, args.length)));
+                if (code == null) {
+                    messages.send(sender, "editor.import.part", "part", of[0], "total", of[1],
+                            "count", Integer.toString(parts.received(key)));
+                } else {
+                    into(sender, editor, draft, DesignCode.decode(code));
+                }
+            } else {
+                into(sender, editor, draft, DesignCode.decode(String.join("",
+                        Arrays.copyOfRange(args, next, args.length))));
+            }
+        } catch (DesignCode.Refused refused) {
+            messages.send(sender, "editor.import.refused", "reason", refused.getMessage());
+        }
+    }
+
+    private boolean into(CommandSender sender, DesignEditor editor, String draft, Map<String, byte[]> files)
+            throws IOException {
+        DraftStore drafts = editor.drafts();
+        String name = draft == null ? WebEditorFiles.freeDraft(drafts) : draft;
+        if (!drafts.exists(name)) {
+            if (drafts.names().size() >= DraftStore.MAX_DRAFTS) {
+                messages.send(sender, "editor.import.full");
+                return false;
+            }
+            drafts.create(name, owner(sender));
+        } else if (!mayChange(sender, drafts, name)) {
+            messages.send(sender, "editor.owner");
+            return false;
+        }
+        for (Map.Entry<String, byte[]> file : files.entrySet()) {
+            drafts.write(name, file.getKey(), file.getValue());
+        }
+        editor.note(actor(sender), "import " + name + " " + String.join(",", files.keySet()));
+        messages.send(sender, "editor.import.done", "draft", name, "files", String.join(", ", files.keySet()));
+        return true;
     }
 
     private void draft(CommandSender sender, DesignEditor editor, String action, String[] args) throws IOException {
@@ -351,7 +440,18 @@ final class EditorCommand {
         if (args.length == 1) {
             ACTIONS.keySet().stream().filter(action -> action.startsWith(typed)
                     && sender.hasPermission(ACTIONS.get(action))).sorted().forEach(matches::add);
+        } else if (args.length == 3 && args[0].equalsIgnoreCase("import") && args[1].equals("file")
+                && sender.hasPermission(EDIT)) {
+            try {
+                web().inbox().stream().filter(name -> name.toLowerCase(Locale.ROOT).startsWith(typed))
+                        .forEach(matches::add);
+            } catch (IOException ignored) {
+                return matches;
+            }
         } else if (args.length == 2) {
+            if (args[0].equalsIgnoreCase("import") && "file".startsWith(typed)) {
+                matches.add("file");
+            }
             try {
                 module.get().editor().drafts().names().stream().filter(name -> name.startsWith(typed))
                         .forEach(matches::add);
