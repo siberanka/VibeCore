@@ -45,6 +45,30 @@ The same pages are in `/vibecore admin` under Editor drafts. Nothing is live unt
 
 The offline [web editor](WEB-EDITOR.md) makes design codes and files. `/vibecore editor import <code>`, `import part 1/3 <chunk>` or `import file <name>` (from `web-editor/inbox/`) turns them into a draft, which you review and apply like any other.
 
+## Building cursor screens in game
+
+With the cursor module running, `/vibecore editor screen <draft> <name>` opens the builder of `screens/<name>.yml`. `/vibecore admin` leads there too: Cursor screens (drop key on a screen, or "New screen", both in the draft `hub`) and Editor drafts.
+
+A new name first asks for a theme (midnight, slate, forest, crimson, amber, violet) and a template: blank, panel, shop front, profile or settings. Widgets of a template that need a variable are bound to the first declared one of that type, or left out when there is none.
+
+The builder lists the widgets, parts of a window included. Left click opens a widget, right click starts placing it, the drop key deletes it.
+
+- Add: label, button, switch, slider, progress bar, list, text input, picture (a glyph of the built pack) and window, which comes with a button that opens it. Widgets that need a variable use a declared one; declare it in `variables.yml` first if there is none.
+- Per widget: its texts, colour (16 named colours or `#rrggbb`), variable, limits, list entries, click action, tab, position and size by the grid step (0.01, 0.02, 0.05 or 0.1), drawing order, duplicate and delete.
+- Screen: width, height, distance, theme, background, permission to open and tabs. Adding the first tab moves the widgets below the tab bar.
+
+**Placing with the crosshair** shows the draft as the real cursor screen with every widget outlined. Click a widget to pick it and click a spot to centre it there, on the grid. The wheel moves or resizes it by one step; the swap-hands key (F) changes what the wheel does (left/right, up/down, width, height). Sneak to return to the builder. Number keys act like the wheel.
+
+**Try it out** shows the screen as players would see it: hover, tabs, lists and windows work. Nothing else is run or saved; clicks only say what they would do.
+
+A change that would make the screen file invalid is refused with the reason. Every change goes into the draft, so validate, diff and apply it as usual. The command action is offered only to `vibecore.editor.admin` while `editor.allow-command-effects` is on, and applying follows the rules below.
+
+## Hologram slides and animation
+
+The hologram form of a draft design (`/vibecore editor hologram <draft> <design>`) edits one slide at a time. The bookshelf lists the slides: left click edits one, right click moves it earlier, the drop key removes it; add an empty slide or copy the current one (at most 16). The clock changes how long the slide is shown, by a second per click.
+
+The animation page picks a preset (float, spin, pulse, bounce, sway) and sets its amplitude, period, phase and loop. Keyframe animations are edited in the file; the page shows how many there are and the drop key removes them. Preview shows the draft design, one slide or all of them, a few blocks ahead for 30 seconds; sneak to return.
+
 ## History
 
 Every apply is recorded. `/vibecore editor history` lists the revisions, `undo`, `redo` and `revert <number>` restore them, with the same checks as an apply. This history is separate from `/vibecore pack history`. A restore only removes files of the kinds its revision covered.
@@ -68,7 +92,7 @@ All default to operators. None includes another.
 | Permission | Allows |
 | --- | --- |
 | `vibecore.editor.use` | `drafts`, `status`, `diff`, `validate`, `history` |
-| `vibecore.editor.edit` | `new`, `rebase`, `discard` and the in-game menu editor, for your own drafts |
+| `vibecore.editor.edit` | `new`, `rebase`, `discard` and the in-game menu, shop, hologram, badge and screen editors, for your own drafts |
 | `vibecore.editor.apply` | `apply`, `undo`, `redo`, `revert` |
 | `vibecore.editor.admin` | `rebase`, `discard`, `apply` and editing on other people's drafts; changes that bear on command effects |
 

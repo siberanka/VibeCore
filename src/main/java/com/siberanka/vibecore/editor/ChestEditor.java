@@ -271,7 +271,8 @@ public final class ChestEditor implements Listener {
             render(holder, layout);
         } catch (MenuFile.Refused refused) {
             session.clear();
-            context.messages().send(player, "editor.menu-refused", "reason", refused.getMessage());
+            context.messages().send(player, "editor.menu-refused", "reason", context.messages()
+                    .reason(context.messages().localeOf(player), refused.getMessage()));
         } catch (IOException failure) {
             context.plugin().getLogger().log(Level.WARNING, "The menu editor could not save", failure);
             context.messages().send(player, "editor.failed");

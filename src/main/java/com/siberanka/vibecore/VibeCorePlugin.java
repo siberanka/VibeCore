@@ -149,7 +149,9 @@ public final class VibeCorePlugin extends JavaPlugin {
         modules.register(new BedrockModule(this, bedrock));
         DesignEditor editor = new DesignEditor(getDataFolder().toPath(), this::validateDesign, this::reloadDesign,
                 () -> state.get().settings().editorCommandEffects());
-        modules.register(new EditorModule(context, editor));
+        modules.register(new EditorModule(context, editor,
+                () -> modules.running(ModuleId.CURSOR, CursorModule.class),
+                () -> modules.running(ModuleId.HOLOGRAM, HologramModule.class)));
         modules.apply(state.get().settings().enabledModules());
         placeholderValues = new PlaceholderValues(
                 variables::store, glyphs,

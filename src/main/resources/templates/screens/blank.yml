@@ -1,0 +1,14 @@
+# Built in game
+schema-version: 1
+width: 3.6
+height: 2.4
+distance: 2.5
+background: "{background}"
+elements:
+  - key: title
+    type: label
+    x: 0.1
+    y: 0.06
+    width: 0.8
+    height: 0.14
+    text: "<{accent}><bold>{title}</bold>"

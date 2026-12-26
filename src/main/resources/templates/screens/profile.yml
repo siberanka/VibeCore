@@ -1,0 +1,50 @@
+# Built in game
+schema-version: 1
+width: 3.6
+height: 2.4
+distance: 2.5
+background: "{background}"
+elements:
+  - key: title
+    type: label
+    x: 0.06
+    y: 0.05
+    width: 0.88
+    height: 0.14
+    text: "<{accent}><bold><player></bold>"
+  - key: subtitle
+    type: label
+    x: 0.06
+    y: 0.2
+    width: 0.88
+    height: 0.1
+    text: "<gray>{profile}"
+  - key: health
+    type: progress
+    x: 0.08
+    y: 0.34
+    width: 0.84
+    height: 0.18
+    value: {data: health}
+    min: 0
+    max: 20
+    text: "<red>{health} <white>{percent}"
+  - key: food
+    type: progress
+    x: 0.08
+    y: 0.56
+    width: 0.84
+    height: 0.18
+    value: {data: food}
+    min: 0
+    max: 20
+    text: "<gold>{food} <white>{percent}"
+  - key: close
+    x: 0.3
+    y: 0.82
+    width: 0.4
+    height: 0.12
+    text: "<gray>{close}"
+    hover-text: "<red>{close}"
+    click:
+      - emit: {type: close}

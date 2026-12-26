@@ -44,6 +44,11 @@ import org.joml.Vector3f;
 final class CursorSession {
     private static final double LAYER_DEPTH = 0.002;
     private static final Color TRANSPARENT = Color.fromARGB(0);
+    private static final Color OUTLINE = Color.fromARGB(0xB0FFFFFF);
+    private static final Color SELECTED = Color.fromARGB(0xFFFFD54A);
+    /** Border widths in blocks; a filled quad in front would hide the translucent text behind it. */
+    private static final double OUTLINE_WIDTH = 0.01;
+    private static final double SELECTED_WIDTH = 0.022;
     private static final Color MODAL_BACKGROUND = Color.fromARGB(0xFF182431);
     private static final double TOOLTIP_SCALE = 0.6;
     private static final Color TOOLTIP_BACKGROUND = Color.fromARGB(250, 8, 12, 20);
@@ -80,14 +85,34 @@ final class CursorSession {
     record Hit(Element element, Entry entry) {
     }
 
+    /** The builder's view of this screen, or null for a screen in use. */
+    private final ScreenPreview preview;
+
     CursorSession(ModuleContext context, Player viewer, ScreenDefinition screen,
                   Map<String, ShopCurrency> currencies) {
+        this(context, viewer, screen, currencies, null, null);
+    }
+
+    /** @param anchor where an earlier session of the same preview stood, so the panel does not jump */
+    CursorSession(ModuleContext context, Player viewer, ScreenDefinition screen,
+                  Map<String, ShopCurrency> currencies, ScreenPreview preview, CursorSession anchor) {
+        this.preview = preview;
         this.context = context;
         this.viewer = viewer;
         this.screen = screen;
         Location eye = viewer.getEyeLocation();
-        anchorWorld = eye.getWorld();
-        geometry = new ScreenGeometry(vector(eye), eye.getYaw(), screen.width(), screen.height(), screen.distance());
+        anchorWorld = anchor == null ? eye.getWorld() : anchor.anchorWorld;
+        geometry = new ScreenGeometry(anchor == null ? vector(eye) : anchor.geometry.eye(),
+                anchor == null ? eye.getYaw() : anchor.geometry.yawDegrees(), screen.width(), screen.height(),
+                screen.distance());
+        if (anchor != null) {
+            activeTab = anchor.activeTab;
+            hoveredTab = anchor.hoveredTab;
+            if (preview != null && !preview.design() && anchor.modal != null) {
+                modal = screen.elements().stream().filter(element -> element.widget() instanceof Modal
+                        && element.key().equals(anchor.modal.key())).findFirst().orElse(null);
+            }
+        }
         world = context.world(viewer, currencies);
         variables = VariableContext.session(viewer.getUniqueId(), id);
         store = context.variables().store();
@@ -105,6 +130,59 @@ final class CursorSession {
 
     Player viewer() {
         return viewer;
+    }
+
+    ScreenPreview preview() {
+        return preview;
+    }
+
+    boolean designing() {
+        return preview != null && preview.design();
+    }
+
+    /** The widget under the pointer in design mode, whether or not it can be clicked in use. */
+    String widgetAt(ScreenGeometry.Point point) {
+        return screen.widgetAt(point, modal, this::onTab).map(Element::key).orElse(null);
+    }
+
+    /** Outlines of every widget, the selected one brighter; a modal is open while it or a part is selected. */
+    private void spawnOutlines(double depth) {
+        String selected = preview.selected();
+        for (Element element : screen.elements()) {
+            if (element.widget() instanceof Modal group && selected != null && (element.key().equals(selected)
+                    || group.elements().stream().anyMatch(child -> child.key().equals(selected)))) {
+                modal = element;
+            }
+        }
+        for (Element element : screen.layer(modal)) {
+            if (!(element.widget() instanceof Modal)) {
+                setOutline(element, element.key().equals(selected), depth);
+            }
+        }
+        if (modal != null) {
+            setOutline(modal, modal.key().equals(selected), depth);
+        }
+    }
+
+    private void setOutline(Element element, boolean selected, double depth) {
+        if (!onTab(element)) {
+            return;
+        }
+        Bounds bounds = element.bounds();
+        Color color = selected ? SELECTED : OUTLINE;
+        double size = selected ? SELECTED_WIDTH : OUTLINE_WIDTH;
+        double u = Math.min(bounds.width() / 2, size / screen.width());
+        double v = Math.min(bounds.height() / 2, size / screen.height());
+        double front = selected ? depth : depth - LAYER_DEPTH / 4;
+        for (Bounds edge : List.of(
+                new Bounds(bounds.x(), bounds.y(), bounds.width(), v),
+                new Bounds(bounds.x(), bounds.y() + bounds.height() - v, bounds.width(), v),
+                new Bounds(bounds.x(), bounds.y() + v, u, bounds.height() - 2 * v),
+                new Bounds(bounds.x() + bounds.width() - u, bounds.y() + v, u, bounds.height() - 2 * v))) {
+            if (edge.width() > 0 && edge.height() > 0) {
+                setVisible(background(edge, front, color), true);
+            }
+        }
     }
 
     ScreenDefinition screen() {
@@ -168,6 +246,13 @@ final class CursorSession {
             share("tabs", tabLabels.get(i));
         }
         markerDepth = (layer + 1) * LAYER_DEPTH;
+        if (designing()) {
+            if (activeTab == null && !screen.tabs().isEmpty()) {
+                activeTab = screen.tabs().getFirst().id();
+            }
+            spawnOutlines(markerDepth);
+            markerDepth += LAYER_DEPTH * 2;
+        }
         marker = spawn(0.5, 0.5, markerDepth, 0.5f, 0.5f, 64, TRANSPARENT,
                 Component.text("+", NamedTextColor.YELLOW), true);
     }
@@ -373,7 +458,7 @@ final class CursorSession {
     }
 
     private boolean allowed(ScreenDefinition.Tab tab) {
-        return tab.permission() == null || viewer.hasPermission(tab.permission());
+        return preview != null || tab.permission() == null || viewer.hasPermission(tab.permission());
     }
 
     boolean overTabBar(ScreenGeometry.Point point) {
@@ -513,7 +598,7 @@ final class CursorSession {
     }
 
     private void drawElement(Element element, boolean active, Hit hovered, Predicate<Condition> test) {
-        boolean shown = active && onTab(element) && test.test(element.visible());
+        boolean shown = active && onTab(element) && (designing() || test.test(element.visible()));
         boolean focused = hovered != null && hovered.element() == element;
         Label label = labels.get(element.key());
         switch (element.widget()) {
@@ -541,6 +626,7 @@ final class CursorSession {
             case ScreenDefinition.TextInput input -> render(input.text().replace("{value}",
                     "<var:" + input.variable() + ">"));
             case Button button -> render(focused ? button.hoverText() : button.text());
+            case ScreenDefinition.Label label -> render(label.text());
             case Toggle toggle -> {
                 boolean on = toggle.state() != null ? world.test(toggle.state()).orThrow()
                         : value(new Operand.Variable(toggle.variable()))

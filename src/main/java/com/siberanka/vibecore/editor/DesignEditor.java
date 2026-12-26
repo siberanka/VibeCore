@@ -76,6 +76,11 @@ public final class DesignEditor {
         this.commandsAllowed = commandsAllowed;
     }
 
+    /** Whether {@code editor.allow-command-effects} is on. */
+    public boolean commandsAllowed() {
+        return commandsAllowed.getAsBoolean();
+    }
+
     public DraftStore drafts() {
         return drafts;
     }

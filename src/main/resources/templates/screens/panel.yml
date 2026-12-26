@@ -1,0 +1,40 @@
+# Built in game
+schema-version: 1
+width: 3.6
+height: 2.4
+distance: 2.5
+background: "{background}"
+elements:
+  - key: title
+    type: label
+    x: 0.06
+    y: 0.05
+    width: 0.88
+    height: 0.14
+    text: "<{accent}><bold>{title}</bold>"
+  - key: message
+    type: label
+    x: 0.08
+    y: 0.26
+    width: 0.84
+    height: 0.24
+    text: "<gray>{body}"
+  - key: confirm
+    x: 0.1
+    y: 0.64
+    width: 0.36
+    height: 0.14
+    text: "<green>{confirm}"
+    hover-text: "<yellow>{confirm}"
+    click:
+      - emit: {type: message, text: "<green>{confirm}"}
+      - emit: {type: close}
+  - key: close
+    x: 0.54
+    y: 0.64
+    width: 0.36
+    height: 0.14
+    text: "<gray>{close}"
+    hover-text: "<red>{close}"
+    click:
+      - emit: {type: close}

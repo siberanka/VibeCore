@@ -157,7 +157,7 @@ Rearrange a menu in a draft without touching the live file. See the [editor guid
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
 | Bedrock pack | Planned |
 | Admin hub: chest menus that manage every module, and a `var` command for variables | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
-| Editor: drafts, diff, apply, undo, and an in-game menu layout editor; off by default | Experimental |
+| Editor: drafts, diff, apply, undo, and in-game editors for menus, shops, cursor screens, holograms and badges; off by default | Experimental |
 | Bedrock access through Floodgate: menus and shops as forms; other surfaces hidden | Experimental; unit tested and checked on a live server with real Floodgate and a protocol-level client posing as a Geyser player; not yet checked with a Bedrock device |
 
 Enabling a planned module in `config.yml` reports it as `not-implemented` in `/vibecore status`; nothing claims to work before it does. See [the roadmap](docs/ROADMAP.md).
@@ -235,7 +235,7 @@ Players whose client loaded the VibeCore resource pack see it dressed: its own d
 | Badges | Preview and copy |
 | Resource pack | Status, build, send, design history, undo and redo |
 | Variables | Read, set and reset declared variables |
-| Editor | Drafts with diff, validate, apply and undo; menu layout and item properties; shop entries and prices; hologram text |
+| Editor | Drafts with diff, validate, apply and undo; menu layout and item properties; shop entries and prices; cursor screen builder; hologram content, slides, timing and animation preset |
 
 The editor pages work while the editor module runs; see [the editor guide](docs/EDITOR.md). Other keys of `config.yml`, such as the command allow list and `editor.allow-command-effects`, stay file-only.
 
@@ -383,6 +383,8 @@ Every completed shop transaction is appended to `data/transactions.log` (the sam
 
 Set `modules.cursor: true`, reload, and run `/vibecore screen open example`. Aim with your crosshair, click with either mouse button, and sneak to close. The panel stays where you opened it and closes if you move more than three blocks from the opening position. The bundled counter shares the saved click count with the example menu. Enable `modules.menu` to use the example's menu button.
 
+Screens can also be built in game, without editing files: templates, themes, placing widgets with the crosshair and the wheel, and a try-out view (see [the editor guide](docs/EDITOR.md#building-cursor-screens-in-game)).
+
 Screen files live in `screens/`. For example, `screens/shop/main.yml` is `vibecore:shop/main`. Set `schema-version: 1`, width and height from 0.5 to 6 blocks, and distance from 1 to 5 blocks. Optional settings include a viewer `permission`, a quoted eight-digit ARGB `background`, and a MiniMessage `sneak-hint`. Set the hint to an empty string to hide it.
 
 Each element has a unique `key` and normalized `x`, `y`, `width` and `height` from the top-left corner of its parent. The last visible and enabled interactive element under the cursor receives the input. Widgets accept an optional `visible` condition, except for modal wrappers. Buttons, toggles, sliders and lists also accept `enabled`. Conditions are checked again at input time. Actions use menu syntax, including the command allowlist. Reload keeps the previous catalog if validation fails.
@@ -390,6 +392,7 @@ Each element has a unique `key` and normalized `x`, `y`, `width` and `height` fr
 | `type` | Widget keys |
 | --- | --- |
 | `button` (default) | `text`, optional `hover-text`, `click` |
+| `label` | `text`, which may be a `<glyph:id>` picture. Cannot be clicked. |
 | `toggle` | Boolean `var`, `text-on`, `text-off`, optional `hover-text-on`, `hover-text-off`, `on-change` |
 | `slider` | Number `var`, `min`, `max`, `step`, optional `text`, `hover-text`, `on-change`. Click along the track (the whole first and last cell select `min` and `max`) or scroll while hovering. |
 | `progress` | Numeric `value` operand (literal, `{var: key}` or `{data: name}`), `min`, `max`, optional `text` with `{percent}`. Display only. |

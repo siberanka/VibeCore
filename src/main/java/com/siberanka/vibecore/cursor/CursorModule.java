@@ -54,6 +54,7 @@ import org.bukkit.event.player.PlayerChangedWorldEvent;
 import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerInteractEvent;
 import org.bukkit.event.player.PlayerItemHeldEvent;
+import org.bukkit.event.player.PlayerSwapHandItemsEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerTeleportEvent;
 import org.bukkit.event.player.PlayerToggleSneakEvent;
@@ -62,6 +63,8 @@ import org.bukkit.scheduler.BukkitTask;
 
 /** Owns all cursor sessions and handles their input on the server thread. */
 public final class CursorModule implements VibeModule, Listener {
+    private static final Set<String> LOCAL_EFFECTS = Set.of("tab", "next-tab", "previous-tab", "modal",
+            "scroll");
     private static final long DEBOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(150);
     private static final long WHEEL_DEBOUNCE_NANOS = TimeUnit.MILLISECONDS.toNanos(40);
     private static final double MAX_TRAVEL_SQUARED = 9;
@@ -198,6 +201,45 @@ public final class CursorModule implements VibeModule, Listener {
         }
     }
 
+    /**
+     * Shows a screen for the builder: in design mode clicks and the wheel change it, otherwise it can be tried
+     * out and nothing it would do happens. The caller checks the editor permissions.
+     */
+    public boolean preview(Player viewer, ScreenPreview preview) {
+        if (!viewer.isOnline() || viewer.isDead() || context.bedrock().player(viewer.getUniqueId())) {
+            return false;
+        }
+        context.chatInput().cancelViewer(viewer.getUniqueId());
+        viewer.closeInventory();
+        close(viewer);
+        return show(new CursorSession(context, viewer, preview.screen(), currencies, preview, null));
+    }
+
+    private boolean show(CursorSession session) {
+        Player viewer = session.viewer();
+        sessions.put(viewer.getUniqueId(), session);
+        try {
+            session.spawn();
+            draw(session, viewer.getEyeLocation());
+            viewer.sendActionBar(session.preview().status());
+            return true;
+        } catch (RuntimeException failure) {
+            failed(session, failure);
+            return false;
+        }
+    }
+
+    /** Rebuilds a preview after an edit, where it stood. */
+    private void redraw(CursorSession session) {
+        if (!current(session)) {
+            return;
+        }
+        CursorSession next = new CursorSession(context, session.viewer(), session.preview().screen(), currencies,
+                session.preview(), session);
+        session.close();
+        show(next);
+    }
+
     public boolean close(Player viewer) {
         CursorSession session = sessions.remove(viewer.getUniqueId());
         if (session == null) {
@@ -219,7 +261,8 @@ public final class CursorModule implements VibeModule, Listener {
     }
 
     private boolean usable(CursorSession session, Location eye) {
-        if (!session.viewer().isOnline() || session.viewer().isDead() || !mayOpen(session.viewer(), session.screen())
+        if (!session.viewer().isOnline() || session.viewer().isDead()
+                || session.preview() == null && !mayOpen(session.viewer(), session.screen())
                 || !session.inRange(eye, MAX_TRAVEL_SQUARED)) {
             close(session.viewer());
             return false;
@@ -236,6 +279,9 @@ public final class CursorModule implements VibeModule, Listener {
                 Location eye = session.viewer().getEyeLocation();
                 if (usable(session, eye)) {
                     draw(session, eye);
+                    if (session.preview() != null && context.plugin().getServer().getCurrentTick() % 20 == 0) {
+                        session.viewer().sendActionBar(session.preview().status());
+                    }
                 }
             } catch (RuntimeException failure) {
                 failed(session, failure);
@@ -272,11 +318,22 @@ public final class CursorModule implements VibeModule, Listener {
                 return;
             }
             var point = session.hit(eye).orElse(null);
+            if (session.designing()) {
+                if (point != null && !session.overTabBar(point)) {
+                    session.preview().click(session.widgetAt(point), point.u(), point.v());
+                    redraw(session);
+                }
+                return;
+            }
             if (session.overTabBar(point)) {
                 session.selectTab(session.tabAt(point));
             } else if (!session.dismissOutside(point) && point != null) {
                 session.target(point, condition -> test(session, condition)).ifPresent(element -> {
                     var hit = session.rowTarget(element, point, condition -> test(session, condition), true);
+                    if (session.preview() != null) {
+                        tryOut(session, element, hit);
+                        return;
+                    }
                     switch (element.widget()) {
                         case Button button -> run(session, button.click());
                         case ScreenDefinition.TextInput input -> requestInput(session, element, input);
@@ -309,6 +366,42 @@ public final class CursorModule implements VibeModule, Listener {
             failed(session, failure);
         } finally {
             gate.end();
+        }
+    }
+
+    /** A click while trying a preview: only what stays inside the panel happens, the rest is named. */
+    private void tryOut(CursorSession session, ScreenDefinition.Element element, CursorSession.Hit hit) {
+        List<Action> actions = switch (element.widget()) {
+            case Button button -> button.click();
+            case Toggle toggle -> {
+                if (toggle.variable() != null) {
+                    session.preview().effect("toggle", String.valueOf(toggle.variable()));
+                }
+                yield toggle.onChange();
+            }
+            case Slider slider -> {
+                session.preview().effect("set", String.valueOf(slider.variable()));
+                yield slider.onChange();
+            }
+            case ScreenDefinition.TextInput input -> {
+                session.preview().effect("ask", String.valueOf(input.variable()));
+                yield List.of();
+            }
+            case ScrollList ignored -> hit.entry() == null ? List.of() : hit.entry().button().click();
+            default -> List.of();
+        };
+        for (Action action : actions) {
+            if (!current(session)) {
+                return;
+            }
+            if (action instanceof Action.Emit emit && (emit.type().startsWith("tab:")
+                    || LOCAL_EFFECTS.contains(emit.type()))) {
+                perform(session, emit);
+            } else if (action instanceof Action.Emit emit) {
+                session.preview().effect("other", emit.type() + " " + emit.arguments());
+            } else {
+                session.preview().effect("other", action.getClass().getSimpleName());
+            }
         }
     }
 
@@ -430,6 +523,22 @@ public final class CursorModule implements VibeModule, Listener {
         }
         int direction = WidgetMath.wheelDirection(event.getPreviousSlot(), event.getNewSlot());
         if (direction == 0) {
+            return;
+        }
+        if (session.designing()) {
+            event.setCancelled(true);
+            ClickGate gate = wheelGates.computeIfAbsent(viewer.getUniqueId(),
+                    ignored -> new ClickGate(System::nanoTime, WHEEL_DEBOUNCE_NANOS));
+            if (gate.begin(context.plugin().getServer().getCurrentTick())) {
+                try {
+                    session.preview().wheel(direction);
+                    redraw(session);
+                } catch (RuntimeException failure) {
+                    failed(session, failure);
+                } finally {
+                    gate.end();
+                }
+            }
             return;
         }
         try {
@@ -590,10 +699,24 @@ public final class CursorModule implements VibeModule, Listener {
         }
     }
 
+    /** The swap-hands key changes what the wheel does while designing. */
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void onSwapHands(PlayerSwapHandItemsEvent event) {
+        CursorSession session = sessions.get(event.getPlayer().getUniqueId());
+        if (session != null && session.designing()) {
+            event.setCancelled(true);
+            session.preview().nextMode();
+            event.getPlayer().sendActionBar(session.preview().status());
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onSneak(PlayerToggleSneakEvent event) {
         if (event.isSneaking()) {
-            close(event.getPlayer());
+            CursorSession session = sessions.get(event.getPlayer().getUniqueId());
+            if (close(event.getPlayer()) && session.preview() != null) {
+                context.tasks().runLater(session.preview()::left, 1);
+            }
         }
     }
 

@@ -48,11 +48,15 @@ public record ScreenDefinition(Identifier id, double width, double height, doubl
         }
     }
 
-    public sealed interface Widget permits Button, Toggle, Slider, Progress, ScrollList, Modal, TextInput {
+    public sealed interface Widget permits Button, Toggle, Slider, Progress, ScrollList, Modal, TextInput, Label {
     }
 
     public record TextInput(Identifier variable, String text, String prompt, int timeout, int maxLength,
                             java.util.regex.Pattern pattern) implements Widget {}
+
+    /** Text or a pack picture that cannot be clicked. */
+    public record Label(String text) implements Widget {
+    }
 
     public record Button(String text, String hoverText, List<Action> click) implements Widget {
         public Button {
@@ -131,11 +135,24 @@ public record ScreenDefinition(Identifier id, double width, double height, doubl
         List<Element> layer = layer(modal);
         for (int index = layer.size() - 1; index >= 0; index--) {
             Element element = layer.get(index);
-            if (!(element.widget() instanceof Modal || element.widget() instanceof Progress)
+            if (!(element.widget() instanceof Modal || element.widget() instanceof Progress
+                    || element.widget() instanceof Label)
                     && element.bounds().contains(point) && eligible.test(element)) {
                 return Optional.of(element);
             }
         }
         return Optional.empty();
+    }
+
+    /** The topmost widget under a point of one layer, clickable or not; for the builder. */
+    Optional<Element> widgetAt(ScreenGeometry.Point point, Element modal, Predicate<Element> eligible) {
+        List<Element> layer = layer(modal);
+        for (int index = layer.size() - 1; index >= 0; index--) {
+            Element element = layer.get(index);
+            if (!(element.widget() instanceof Modal) && element.bounds().contains(point) && eligible.test(element)) {
+                return Optional.of(element);
+            }
+        }
+        return Optional.ofNullable(modal).filter(group -> group.bounds().contains(point));
     }
 }

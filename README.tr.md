@@ -181,7 +181,7 @@ VibeCore kaynak paketini yükleyen oyuncular menüyü giydirilmiş görür: kend
 | Rozetler | Önizleme ve kopyalama |
 | Kaynak paketi | Durum, derleme, gönderme, tasarım geçmişi, geri alma ve yineleme |
 | Değişkenler | Tanımlı değişkenleri okuma, ayarlama, sıfırlama |
-| Editör | Fark, doğrulama, uygulama ve geri alma ile taslaklar; menü yerleşimi ve eşya özellikleri; mağaza ürünleri ve fiyatları; hologram yazıları |
+| Editör | Fark, doğrulama, uygulama ve geri alma ile taslaklar; menü yerleşimi ve eşya özellikleri; mağaza ürünleri ve fiyatları; hologram yazıları; imleç ekranı oluşturucu; hologram slaytları, süreleri ve hazır animasyon |
 
 Editör sayfaları editör modülü çalışırken kullanılır ([kılavuz](docs/EDITOR.md)). `config.yml` içindeki diğer anahtarlar (komut izin listesi ve `editor.allow-command-effects` gibi) yalnız dosyadan değişir.
 
@@ -321,6 +321,8 @@ Komutlar: `/vibecore shop` (merkez), `/vibecore shop open <mağaza> [oyuncu] [pa
 
 `modules.cursor: true` ile açılır; yeniden yükleyip `/vibecore screen open example` çalıştırın. Nişangâhla hedefleyin, iki fare tuşundan biriyle tıklayın, kapatmak için eğilin. Panel açıldığı yerde kalır; açılış noktasından üç bloktan fazla uzaklaşınca, menü açılınca, ışınlanma, dünya değişimi, ölüm, çıkış veya yeniden yüklemede kapanır. Ekran açıkken blok kırma, koyma ve saldırı engellenir. Panel yalnız açan oyuncuya gösterilir ve dünyaya kaydedilmez.
 
+Ekranlar dosya düzenlemeden oyun içinde de kurulabilir: şablonlar, temalar, nişangâh ve tekerlekle öğe yerleştirme ve deneme görünümü ([editör kılavuzu](docs/EDITOR.md#building-cursor-screens-in-game), İngilizce).
+
 Ekran dosyaları `screens/` altındadır; `screens/shop/main.yml` dosyası `vibecore:shop/main` olur. `schema-version: 1`, 0,5–6 blok genişlik/yükseklik ve 1–5 blok `distance` gerekir; isteğe bağlı `permission`, sekiz haneli ARGB `background` ve MiniMessage `sneak-hint` verilebilir.
 
 Her öğe benzersiz bir `key` ve üst kapsayıcının sol üst köşesinden normalleştirilmiş `x`, `y`, `width`, `height` alır. İmlecin altındaki son görünür ve etkin etkileşimli öğe girdiyi alır. Modal kapsayıcısı dışındaki öğeler isteğe bağlı `visible` koşulu kabul eder. Düğme, anahtar, kaydırıcı ve listelerde `enabled` da kullanılabilir. Koşullar girdi anında yeniden denetlenir. Eylemler menü sözdizimini ve komut izin listesini kullanır. Doğrulama başarısız olursa yeniden yükleme önceki kataloğu korur.
@@ -328,6 +330,7 @@ Her öğe benzersiz bir `key` ve üst kapsayıcının sol üst köşesinden norm
 | `type` | Öğe anahtarları |
 | --- | --- |
 | `button` (varsayılan) | `text`, isteğe bağlı `hover-text`, `click` |
+| `label` | `text`; `<glyph:id>` resmi olabilir. Tıklanamaz. |
 | `toggle` | Mantıksal `var`, `text-on`, `text-off`, isteğe bağlı `hover-text-on`, `hover-text-off`, `on-change` |
 | `slider` | Sayısal `var`, `min`, `max`, `step`, isteğe bağlı `text`, `hover-text`, `on-change`. Çubuğa tıklayın (ilk ve son hücrenin tamamı `min` ve `max` değerini seçer) veya üzerindeyken tekerleği çevirin. |
 | `progress` | Sayısal `value` (sabit değer, `{var: key}` veya `{data: name}`), `min`, `max`, isteğe bağlı `{percent}` içeren `text`. Yalnızca gösterim içindir. |

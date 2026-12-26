@@ -1,6 +1,6 @@
 # Hologram content
 
-Designs live in `holograms/<name>.yml`. A slide has either `lines`, stacked from top to bottom, or `elements`, a free canvas. Both can be edited from `/vibecore admin` (Holograms, drop key on a design), which works on a draft that you validate and apply.
+Designs live in `holograms/<name>.yml`. A slide has either `lines`, stacked from top to bottom, or `elements`, a free canvas. Both can be edited from `/vibecore admin` (Holograms, drop key on a design), which works on a draft that you validate and apply; slides, their timing, the animation preset and a preview are there too (see [EDITOR.md](EDITOR.md#hologram-slides-and-animation)).
 
 ## Content
 

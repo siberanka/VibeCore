@@ -1,0 +1,109 @@
+# Built in game
+schema-version: 1
+width: 3.8
+height: 2.6
+distance: 2.6
+background: "{background}"
+elements:
+  - key: title
+    type: label
+    x: 0.06
+    y: 0.05
+    width: 0.88
+    height: 0.13
+    text: "<{accent}><bold>{shop}</bold>"
+  - key: offers
+    type: list
+    x: 0.06
+    y: 0.22
+    width: 0.56
+    height: 0.52
+    rows-visible: 4
+    row-height: 0.13
+    entries:
+      - key: offer-1
+        text: "{offer} 1"
+        hover-text: "{offer} 1  >"
+        click:
+          - emit: {type: modal, open: details}
+      - key: offer-2
+        text: "{offer} 2"
+        hover-text: "{offer} 2  >"
+        click:
+          - emit: {type: modal, open: details}
+      - key: offer-3
+        text: "{offer} 3"
+        hover-text: "{offer} 3  >"
+        click:
+          - emit: {type: modal, open: details}
+      - key: offer-4
+        text: "{offer} 4"
+        hover-text: "{offer} 4  >"
+        click:
+          - emit: {type: modal, open: details}
+      - key: offer-5
+        text: "{offer} 5"
+        hover-text: "{offer} 5  >"
+        click:
+          - emit: {type: modal, open: details}
+  - key: up
+    x: 0.68
+    y: 0.24
+    width: 0.26
+    height: 0.12
+    text: "<white>{up}"
+    hover-text: "<yellow>{up}"
+    click:
+      - emit: {type: scroll, list: offers, by: -1}
+  - key: down
+    x: 0.68
+    y: 0.4
+    width: 0.26
+    height: 0.12
+    text: "<white>{down}"
+    hover-text: "<yellow>{down}"
+    click:
+      - emit: {type: scroll, list: offers, by: 1}
+  - key: close
+    x: 0.3
+    y: 0.82
+    width: 0.4
+    height: 0.12
+    text: "<gray>{close}"
+    hover-text: "<red>{close}"
+    click:
+      - emit: {type: close}
+  - key: details
+    type: modal
+    x: 0.14
+    y: 0.22
+    width: 0.72
+    height: 0.56
+    dismiss-outside: true
+    elements:
+      - key: details-title
+        type: label
+        x: 0.06
+        y: 0.08
+        width: 0.88
+        height: 0.22
+        text: "<{accent}>{details}"
+      - key: details-buy
+        x: 0.08
+        y: 0.66
+        width: 0.38
+        height: 0.22
+        text: "<green>{buy}"
+        hover-text: "<yellow>{buy}"
+        click:
+          - emit: {type: message, text: "<green>{buy}"}
+          - emit: {type: modal, close: true}
+      - key: details-back
+        x: 0.54
+        y: 0.66
+        width: 0.38
+        height: 0.22
+        text: "<gray>{back}"
+        hover-text: "<yellow>{back}"
+        click:
+          - emit: {type: modal, close: true}

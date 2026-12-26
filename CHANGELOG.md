@@ -14,6 +14,13 @@
 - An upgraded server keeps its pack free of the new hub art and preview characters until it asks for them: `hub-theme` is `none` when `pack.yml` has no such line, and new installs write `hub-theme: dark`.
 - Editor form titles, property names and layer names, and the badge copy hint, follow the player's language (Turkish showed English words).
 
+### Screen builder and hologram slides
+
+- Cursor screens can be built in game in a draft (`/vibecore editor screen`, or from `/vibecore admin`): templates and themes, adding, placing, resizing, ordering and deleting widgets, texts, colours, variables, list entries, actions and tabs. See [docs/EDITOR.md](docs/EDITOR.md).
+- Placing with the crosshair on the real screen (wheel to move or resize, swap-hands to change what it does), and a try-out view that runs nothing.
+- New cursor widget type `label` for text and pictures that cannot be clicked.
+- Hologram forms edit every slide: add, copy, reorder, remove, timing, animation preset and parameters, and an in-world preview.
+
 ### Holograms and badges
 
 - Images and animated GIFs from `assets/images/` as pack characters, one text display and one small change per frame, with hard limits and checks before decoding.

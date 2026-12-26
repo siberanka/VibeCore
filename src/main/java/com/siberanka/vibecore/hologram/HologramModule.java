@@ -51,6 +51,7 @@ import org.bukkit.event.EventPriority;
 import org.bukkit.event.HandlerList;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
+import org.bukkit.event.player.PlayerToggleSneakEvent;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.Transformation;
 import org.joml.Quaternionf;
@@ -149,6 +150,27 @@ public final class HologramModule implements VibeModule, Listener {
         }
     }
 
+    private static final long PREVIEW_MILLIS = 30_000;
+
+    /** A design shown to one player only, from the editor. */
+    private static final class Preview {
+        private final HologramPlacements.Placement at;
+        private final HologramDesign design;
+        private final int slide;
+        private final long started = System.currentTimeMillis();
+        private final Runnable done;
+        private Shown shown;
+
+        private Preview(HologramPlacements.Placement at, HologramDesign design, int slide, Runnable done) {
+            this.at = at;
+            this.design = design;
+            this.slide = slide;
+            this.done = done;
+        }
+    }
+
+    private final Map<UUID, Preview> previews = new HashMap<>();
+
     public HologramModule(ModuleContext context) {
         this.context = context;
         this.placementsFile = context.plugin().getDataFolder().toPath().resolve("data").resolve("holograms.txt");
@@ -220,6 +242,7 @@ public final class HologramModule implements VibeModule, Listener {
         }
         shown.values().forEach(viewers -> viewers.values().forEach(this::remove));
         shown.clear();
+        List.copyOf(previews.keySet()).forEach(viewer -> endPreview(viewer, false));
         framedParts.clear();
     }
 
@@ -241,6 +264,67 @@ public final class HologramModule implements VibeModule, Listener {
         shown.values().forEach(viewers -> viewers.values().forEach(this::remove));
         shown.clear();
         return List.of();
+    }
+
+    /**
+     * Shows a design a few blocks ahead of one player for half a minute, or until they sneak.
+     *
+     * @param slide the slide to stay on, or -1 to play them all
+     * @param done  called when the player or the time ends it
+     */
+    public boolean preview(Player viewer, HologramDesign design, int slide, Runnable done) {
+        if (context.bedrock().player(viewer.getUniqueId()) || design.slides().size() <= slide) {
+            return false;
+        }
+        endPreview(viewer.getUniqueId(), false);
+        Location eye = viewer.getEyeLocation();
+        Location at = eye.clone().add(eye.getDirection().setY(0).normalize().multiply(3.5)).add(0, -0.4, 0);
+        previews.put(viewer.getUniqueId(), new Preview(new HologramPlacements.Placement("preview", design.id(),
+                at.getWorld().getUID(), at.getX(), at.getY(), at.getZ()), design, slide, done));
+        step();
+        return true;
+    }
+
+    private void endPreview(UUID viewer, boolean back) {
+        Preview preview = previews.remove(viewer);
+        if (preview != null) {
+            if (preview.shown != null) {
+                remove(preview.shown);
+            }
+            if (back) {
+                context.tasks().runLater(preview.done, 1);
+            }
+        }
+    }
+
+    private void stepPreviews(long now) {
+        for (var entry : List.copyOf(previews.entrySet())) {
+            Preview preview = entry.getValue();
+            Player player = context.plugin().getServer().getPlayer(entry.getKey());
+            if (player == null || !player.getWorld().getUID().equals(preview.at.world())
+                    || now - preview.started > PREVIEW_MILLIS) {
+                endPreview(entry.getKey(), player != null);
+                continue;
+            }
+            var slide = preview.slide < 0 ? preview.design.slideAt(now - preview.started)
+                    : preview.design.slides().get(preview.slide);
+            boolean textOnly = textOnly(slide);
+            if (preview.shown == null || !preview.shown.valid()
+                    || preview.shown.slide() != slide && !(textOnly && textOnly(preview.shown.slide()))) {
+                if (preview.shown != null) {
+                    remove(preview.shown);
+                }
+                preview.shown = spawn(player.getWorld(), preview.at, preview.design, player, slide, textOnly);
+            }
+            refreshText(preview.shown, slide, textOnly, player, context.world(player, currencies));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void onSneak(PlayerToggleSneakEvent event) {
+        if (event.isSneaking()) {
+            endPreview(event.getPlayer().getUniqueId(), true);
+        }
     }
 
     public HologramCatalog catalog() {
@@ -461,6 +545,7 @@ public final class HologramModule implements VibeModule, Listener {
                 despawn(id);
             }
         }
+        stepPreviews(now);
     }
 
     private boolean meets(HologramDesign design, Player player, PlayerWorld facts) {
@@ -860,6 +945,7 @@ public final class HologramModule implements VibeModule, Listener {
     public void onQuit(PlayerQuitEvent event) {
         UUID viewer = event.getPlayer().getUniqueId();
         history.forget(viewer);
+        endPreview(viewer, false);
         for (Map<UUID, Shown> viewers : shown.values()) {
             Shown display = viewers.remove(viewer);
             if (display != null) {

@@ -32,11 +32,12 @@ public final class HubModel {
             "screen.close", "screen.close-player", "editor.new", "editor.history", "editor.undo", "editor.redo",
             "draft.status", "draft.diff", "draft.validate", "draft.apply", "draft.rebase", "draft.discard",
             "draft.menus", "draft.shops", "draft.holograms", "draft.new-menu", "draft.new-shop",
-            "draft.new-hologram", "draft.new-badge", "draft.badges", "badge.new");
+            "draft.new-hologram", "draft.new-badge", "draft.new-screen", "draft.badges", "badge.new", "draft.screens",
+            "screen.new");
 
     public enum Section {
         HOME, MENUS, SHOPS, HUD, ELEMENT, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
-        DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES,
+        DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES, DRAFT_SCREENS,
         VARIABLES, SETTINGS, PLAYERS, CONFIRM, DELIVERIES
     }
 
@@ -171,7 +172,7 @@ public final class HubModel {
             case BADGES -> has.test("vibecore.badge");
             case PACK -> has.test("vibecore.pack.status");
             case SCREENS -> has.test("vibecore.screen.list");
-            case EDITOR, DRAFT, DRAFT_MENUS, DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES -> has.test("vibecore.editor.use");
+            case EDITOR, DRAFT, DRAFT_MENUS, DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES, DRAFT_SCREENS -> has.test("vibecore.editor.use");
             case VARIABLES -> has.test("vibecore.variables");
             case SETTINGS -> has.test("vibecore.admin.settings");
             case DELIVERIES -> has.test("vibecore.deliver.view");
@@ -196,6 +197,7 @@ public final class HubModel {
             case DRAFT_SHOPS -> draftFiles(page, "shop", "shops", "emerald");
             case DRAFT_HOLOGRAMS -> draftFiles(page, "hologram", "designs", "end_crystal");
             case DRAFT_BADGES -> draftFiles(page, "badge", "badges", "name_tag");
+            case DRAFT_SCREENS -> draftFiles(page, "screen", "screens", "compass");
             case SETTINGS -> settings();
             case DELIVERIES -> deliveries(page);
             case VARIABLES -> variables(page);
@@ -508,6 +510,7 @@ public final class HubModel {
     }
 
     private void screens(Page page) {
+        boolean edit = edits();
         entries(page, "screen", data.ids("screens"), "compass", (slot, id) -> {
             List<Label> lore = new ArrayList<>(lore("hub.click.open-self"));
             Action right = null;
@@ -515,8 +518,17 @@ public final class HubModel {
                 lore.add(Label.of("hub.click.open-player"));
                 right = pick(page, "vibecore screen open " + id + " {player}");
             }
-            add(slot, "compass", Label.literal(id), lore, leave("vibecore screen open " + id), right, null, null);
+            Action drop = null;
+            if (edit) {
+                lore.add(Label.of("hub.click.edit-screen"));
+                drop = leave("vibecore editor screen hub " + id);
+            }
+            add(slot, "compass", Label.literal(id), lore, leave("vibecore screen open " + id), right, null, drop);
         });
+        if (edit) {
+            button(52, "anvil", Label.of("hub.screen.new"), new Action.Ask("hub.draft.screen-prompt",
+                    "vibecore editor screen hub {input}", "[a-z0-9_-]{1,48}", false));
+        }
         button(46, "barrier", Label.of("hub.screen.close"), new Action.Run("vibecore screen close"));
         if (has.test("vibecore.screen.close.others")) {
             button(47, "player_head", Label.of("hub.screen.close-player"),
@@ -560,6 +572,8 @@ public final class HubModel {
                     new Action.Open(page.open(Section.DRAFT_HOLOGRAMS, name)));
             button(33, "name_tag", Label.of("hub.draft.badges"),
                     new Action.Open(page.open(Section.DRAFT_BADGES, name)));
+            button(34, "compass", Label.of("hub.draft.screens"),
+                    new Action.Open(page.open(Section.DRAFT_SCREENS, name)));
         }
     }
 

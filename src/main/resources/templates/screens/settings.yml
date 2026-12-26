@@ -1,0 +1,52 @@
+# Built in game
+schema-version: 1
+width: 3.6
+height: 2.4
+distance: 2.5
+background: "{background}"
+elements:
+  - key: title
+    type: label
+    x: 0.06
+    y: 0.05
+    width: 0.88
+    height: 0.13
+    text: "<{accent}><bold>{settings}</bold>"
+  - key: switch
+    type: toggle
+    x: 0.12
+    y: 0.23
+    width: 0.76
+    height: 0.12
+    var: $boolean
+    text-on: "<green>{option}: {on}"
+    text-off: "<gray>{option}: {off}"
+  - key: amount
+    type: slider
+    x: 0.12
+    y: 0.39
+    width: 0.76
+    height: 0.18
+    var: $number
+    min: 0
+    max: 20
+    step: 1
+    text: "<{accent}>{amount} <white><var:$number>"
+  - key: nickname
+    type: text-input
+    x: 0.12
+    y: 0.62
+    width: 0.76
+    height: 0.12
+    var: $text
+    text: "<white>{nickname}: {value}"
+    prompt: "<yellow>{nickname}"
+  - key: close
+    x: 0.3
+    y: 0.82
+    width: 0.4
+    height: 0.12
+    text: "<gray>{close}"
+    hover-text: "<red>{close}"
+    click:
+      - emit: {type: close}

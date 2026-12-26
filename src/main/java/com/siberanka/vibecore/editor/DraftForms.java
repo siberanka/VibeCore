@@ -1,6 +1,10 @@
 package com.siberanka.vibecore.editor;
 
 import com.siberanka.vibecore.core.io.AtomicFiles;
+import com.siberanka.vibecore.cursor.CursorModule;
+import com.siberanka.vibecore.hologram.HologramCatalog;
+import com.siberanka.vibecore.hologram.HologramDesign;
+import com.siberanka.vibecore.hologram.HologramModule;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.runtime.ModuleContext;
@@ -17,8 +21,10 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Set;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
@@ -48,9 +54,10 @@ public final class DraftForms implements Listener {
     private static final Pattern PRICE = Pattern.compile("[0-9]{1,9}(\\.[0-9]{1,2})?");
     private static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,48}");
     /** Properties whose value is one of a few words. */
-    private static final Set<String> CHOICES = Set.of("gradient", "highlight", "rounded");
+    private static final Set<String> CHOICES = Set.of("gradient", "highlight", "rounded", "loop");
     private static final Set<String> SELF_DESCRIBED = Set.of("editor.form.line", "editor.form.element",
-            "editor.form.entry", "editor.form.layer", "editor.form.pixel");
+            "editor.form.entry", "editor.form.layer", "editor.form.pixel", "editor.form.slide",
+            "editor.screen.widget", "editor.screen.part", "editor.screen.entry", "editor.screen.tab-item");
     /** The pictures of lines and elements that are controls; anything else there shows the item itself. */
     private static final Set<Material> CONTENT_ICONS = EnumSet.of(Material.PAPER, Material.PAINTING, Material.MAP,
             Material.BRICKS, Material.LIGHT_BLUE_WOOL, Material.ITEM_FRAME);
@@ -91,12 +98,72 @@ public final class DraftForms implements Listener {
     final ModuleContext context;
     final DesignEditor editor;
 
-    DraftForms(ModuleContext context, DesignEditor editor) {
+    private final ScreenForms screens;
+    private final Supplier<Optional<HologramModule>> holograms;
+
+    DraftForms(ModuleContext context, DesignEditor editor, Supplier<Optional<CursorModule>> cursor,
+               Supplier<Optional<HologramModule>> holograms) {
         this.context = context;
         this.editor = editor;
+        this.holograms = holograms;
+        this.screens = new ScreenForms(this, cursor);
     }
 
+    Optional<HologramModule> holograms() {
+        return holograms.get();
+    }
+
+    /** The builder of a draft cursor screen; a missing screen starts from a template. */
+    public boolean screen(Player player, String draft, String name) throws IOException {
+        if (!NAME.matcher(name).matches()) {
+            return false;
+        }
+        screens.open(player, draft, name);
+        return true;
+    }
+
+    /** Shows a draft hologram design in front of the player for a while; sneaking goes back to {@code page}. */
+    void previewHologram(Player player, Page page, String design, int slide) {
+        Optional<HologramModule> module = holograms();
+        if (module.isEmpty()) {
+            context.messages().send(player, "editor.form.no-holograms");
+            return;
+        }
+        var loaded = HologramCatalog.load(editor.drafts().files(page.draft()), context.variables().definitions(),
+                context.currencies().get().keySet());
+        var parsed = loaded.isAccepted() ? loaded.orThrow().design(Identifier.parse("design", design).orThrow())
+                : Optional.<HologramDesign>empty();
+        if (parsed.isEmpty()) {
+            context.messages().send(player, "editor.menu-refused", "reason", loaded.isAccepted() ? design
+                    : loaded.problems().getFirst().toString());
+            return;
+        }
+        player.closeInventory();
+        if (module.get().preview(player, parsed.get(), slide, () -> {
+            if (player.isOnline() && permitted(player, page.draft())) {
+                show(player, page);
+            }
+        })) {
+            context.messages().send(player, "editor.form.previewing");
+        } else {
+            show(player, page);
+        }
+    }
+
+    /** Whether the screen of a builder page has a widget of this key. */
+    boolean has(Page page, String key) {
+        try {
+            return ScreenDraft.widgets(read(page)).stream().anyMatch(widget -> widget.key().equals(key));
+        } catch (MenuFile.Refused | IOException failure) {
+            return false;
+        }
+    }
+
+    /** Set when the editor stops, so a live view that outlives it cannot change drafts any more. */
+    private boolean stopped;
+
     void closeAll() {
+        stopped = true;
         context.chatInput().cancel(this);
         for (Player player : Bukkit.getOnlinePlayers()) {
             if (player.getOpenInventory().getTopInventory().getHolder() instanceof Form) {
@@ -156,6 +223,9 @@ public final class DraftForms implements Listener {
 
     String read(Page page) throws IOException {
         Path file = AtomicFiles.resolveContained(editor.drafts().files(page.draft()), page.path());
+        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            return "";
+        }
         if (Files.size(file) > 256 * 1024) {
             throw new IOException("The file is too large");
         }
@@ -177,7 +247,8 @@ public final class DraftForms implements Listener {
             footer(form, player);
             player.openInventory(form.inventory);
         } catch (MenuFile.Refused refused) {
-            context.messages().send(player, "editor.menu-refused", "reason", refused.getMessage());
+            context.messages().send(player, "editor.menu-refused", "reason", context.messages()
+                    .reason(context.messages().localeOf(player), refused.getMessage()));
         } catch (IOException failure) {
             failed(player, failure);
         }
@@ -211,7 +282,8 @@ public final class DraftForms implements Listener {
                         "edit " + page.draft() + " " + page.path());
             }
         } catch (MenuFile.Refused refused) {
-            context.messages().send(player, "editor.menu-refused", "reason", refused.getMessage());
+            context.messages().send(player, "editor.menu-refused", "reason", context.messages()
+                    .reason(context.messages().localeOf(player), refused.getMessage()));
         } catch (IOException failure) {
             failed(player, failure);
         }
@@ -223,8 +295,8 @@ public final class DraftForms implements Listener {
         context.tasks().runOnMain(player::closeInventory);
     }
 
-    private boolean permitted(Player player, String draft) {
-        return player.hasPermission(ChestEditor.PERMISSION) && player.hasPermission("vibecore.editor.use")
+    boolean permitted(Player player, String draft) {
+        return !stopped && player.hasPermission(ChestEditor.PERMISSION) && player.hasPermission("vibecore.editor.use")
                 && editor.drafts().exists(draft);
     }
 
@@ -294,7 +366,8 @@ public final class DraftForms implements Listener {
     private static boolean dressable(String key, Material icon) {
         return switch (key) {
             case "editor.form.entry", "editor.form.pixel", "editor.form.colour-pick",
-                    "editor.form.colour-chosen" -> false;
+                    "editor.form.colour-chosen", "editor.screen.colour-pick", "editor.screen.theme",
+                    "editor.screen.theme-chosen" -> false;
             case "editor.form.line", "editor.form.element" -> CONTENT_ICONS.contains(icon);
             default -> true;
         };
@@ -502,7 +575,7 @@ public final class DraftForms implements Listener {
         }
     }
 
-    private static Map<String, Object> emit(String type, String... arguments) {
+    static Map<String, Object> emit(String type, String... arguments) {
         Map<String, Object> effect = new LinkedHashMap<>();
         effect.put("type", type);
         for (int index = 0; index < arguments.length; index += 2) {
@@ -612,67 +685,6 @@ public final class DraftForms implements Listener {
                 return null;
             }
             return text.contains(".") ? (Object) Double.parseDouble(text) : (Object) Integer.parseInt(text);
-        }
-    }
-
-    /** The lines of the first slide of a hologram design. */
-    private final class HologramPage implements Page {
-        private final Player player;
-        private final String draft;
-        private final String path;
-        private final String design;
-
-        private HologramPage(Player player, String draft, String path, String design) {
-            this.player = player;
-            this.draft = draft;
-            this.path = path;
-            this.design = design;
-        }
-
-        @Override
-        public String draft() {
-            return draft;
-        }
-
-        @Override
-        public String path() {
-            return path;
-        }
-
-        @Override
-        public String[] title() {
-            return new String[] {"editor.title.hologram", "design", design, "draft", draft};
-        }
-
-        @Override
-        public void draw(Form form, String text) throws MenuFile.Refused {
-            List<Object> linesPath = List.of("slides", 0, "lines");
-            if (!(YamlEdit.get(text, linesPath) instanceof List<?> lines)) {
-                throw new MenuFile.Refused("the design has no lines in its first slide");
-            }
-            for (int index = 0; index < Math.min(lines.size(), 45); index++) {
-                Object line = lines.get(index);
-                List<Object> at = List.of("slides", 0, "lines", index);
-                boolean words = line instanceof String;
-                button(form, player, index, words ? Material.PAPER : Material.ITEM_FRAME, "editor.form.line",
-                        List.of(String.valueOf(line)), click -> {
-                            if (click == ClickType.DROP) {
-                                if (lines.size() > 1) {
-                                    change(player, this, now -> YamlEdit.set(now, at, null));
-                                }
-                                show(player, this);
-                            } else if (words) {
-                                ask(player, this, "editor.form.line-prompt",
-                                        answer -> change(player, this, now -> YamlEdit.set(now, at, answer)));
-                            }
-                        }, "number", Integer.toString(index + 1));
-            }
-            button(form, player, 49, Material.LIME_DYE, "editor.form.add-line", List.of(),
-                    click -> ask(player, this, "editor.form.line-prompt", answer -> change(player, this, now -> {
-                        List<Object> all = new ArrayList<>((List<?>) YamlEdit.get(now, linesPath));
-                        all.add(answer);
-                        return YamlEdit.set(now, linesPath, all);
-                    })));
         }
     }
 }

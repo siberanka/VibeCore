@@ -58,6 +58,118 @@ public final class YamlEdit {
         return result;
     }
 
+    /**
+     * Adds an entry at the end of a list, in block style, leaving the lines of the other entries as they are.
+     * A missing or one-line list is written out as a block list.
+     */
+    public static String append(String text, List<Object> path, Object value) throws MenuFile.Refused {
+        List<Object> all = new ArrayList<>(get(text, path) instanceof List<?> list ? list : List.of());
+        all.add(value);
+        Node node = node(text, path);
+        if (node == null) {
+            text = set(text, path, List.of());
+            node = node(text, path);
+        }
+        if (!(node instanceof SequenceNode sequence)) {
+            throw new MenuFile.Refused(path.getLast() + " is not a list");
+        }
+        MenuFile.Lines lines = new MenuFile.Lines(text);
+        if (sequence.getFlowStyle() != DumperOptions.FlowStyle.FLOW && !sequence.getValue().isEmpty()) {
+            int column = sequence.getStartMark().getColumn();
+            lines.lines().addAll(endLine(node) + 1, block(List.of(value), column));
+        } else {
+            // the list starts on its own line below the key
+            int line = node.getStartMark().getLine();
+            String before = lines.lines().get(line).substring(0, lines.lines().get(line)
+                    .offsetByCodePoints(0, node.getStartMark().getColumn()));
+            int column = before.length() - before.stripLeading().length() + 2;
+            replace(lines, node, "\n" + String.join("\n", block(all, column)));
+            lines.lines().set(line, lines.lines().get(line).stripTrailing());
+        }
+        return checked(lines.text(), apply(load(text), path, all));
+    }
+
+    /** Swaps two entries of a list; the comments around them stay where they are. */
+    public static String swap(String text, List<Object> path, int first, int second) throws MenuFile.Refused {
+        if (!(get(text, path) instanceof List<?> list) || first < 0 || second < 0 || first >= list.size()
+                || second >= list.size()) {
+            throw new MenuFile.Refused("there is no entry at that position");
+        }
+        List<Object> swapped = new ArrayList<>(list);
+        java.util.Collections.swap(swapped, first, second);
+        if (first == second) {
+            return text;
+        }
+        Node node = node(text, path);
+        if (node instanceof SequenceNode sequence && sequence.getFlowStyle() != DumperOptions.FlowStyle.FLOW) {
+            MenuFile.Lines lines = new MenuFile.Lines(text);
+            int low = Math.min(first, second);
+            int high = Math.max(first, second);
+            int[] a = range(lines, sequence.getValue().get(low));
+            int[] b = range(lines, sequence.getValue().get(high));
+            if (a != null && b != null) {
+                List<String> upper = new ArrayList<>(lines.lines().subList(a[0], a[1]));
+                List<String> lower = new ArrayList<>(lines.lines().subList(b[0], b[1]));
+                lines.lines().subList(b[0], b[1]).clear();
+                lines.lines().addAll(b[0], upper);
+                lines.lines().subList(a[0], a[1]).clear();
+                lines.lines().addAll(a[0], lower);
+                return checked(lines.text(), apply(load(text), path, swapped));
+            }
+        }
+        return set(text, path, swapped);
+    }
+
+    /** The lines of a block list entry that starts with its own dash, as from and to (exclusive). */
+    private static int[] range(MenuFile.Lines lines, Node entry) {
+        int line = entry.getStartMark().getLine();
+        String before = lines.lines().get(line).substring(0, lines.lines().get(line)
+                .offsetByCodePoints(0, entry.getStartMark().getColumn()));
+        return before.strip().equals("-") ? new int[] {line, endLine(entry) + 1} : null;
+    }
+
+    private static Node node(String text, List<Object> path) throws MenuFile.Refused {
+        try {
+            Node node = new Yaml().compose(new StringReader(text));
+            for (Object step : path) {
+                if (node instanceof MappingNode mapping) {
+                    node = mapping.getValue().stream().filter(entry -> entry.getKeyNode() instanceof ScalarNode key
+                            && key.getValue().equals(String.valueOf(step))).map(NodeTuple::getValueNode)
+                            .findFirst().orElse(null);
+                } else if (node instanceof SequenceNode sequence && step instanceof Integer index
+                        && index >= 0 && index < sequence.getValue().size()) {
+                    node = sequence.getValue().get(index);
+                } else {
+                    return null;
+                }
+            }
+            return node;
+        } catch (YAMLException invalid) {
+            throw new MenuFile.Refused("the file is not valid YAML");
+        }
+    }
+
+    private static List<String> block(List<?> entries, int column) {
+        DumperOptions options = new DumperOptions();
+        options.setDefaultFlowStyle(DumperOptions.FlowStyle.BLOCK);
+        options.setWidth(Integer.MAX_VALUE);
+        options.setSplitLines(false);
+        options.setAllowUnicode(true);
+        String indent = " ".repeat(column);
+        return new Yaml(options).dump(entries).stripTrailing().lines().map(line -> indent + line).toList();
+    }
+
+    private static String checked(String result, Object expected) throws MenuFile.Refused {
+        try {
+            if (Objects.equals(load(result), expected)) {
+                return result;
+            }
+        } catch (YAMLException broken) {
+            // refused below
+        }
+        throw new MenuFile.Refused("this part of the file is written in a way the editor cannot change");
+    }
+
     /** The value at a path of the file, or null. */
     public static Object get(String text, List<Object> path) throws MenuFile.Refused {
         try {

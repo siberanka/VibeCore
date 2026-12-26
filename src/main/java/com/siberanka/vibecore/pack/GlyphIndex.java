@@ -98,6 +98,11 @@ public final class GlyphIndex {
         return withoutPack.contains(player);
     }
 
+    /** The ids of the built glyphs, sorted. */
+    public java.util.List<String> ids() {
+        return glyphs.keySet().stream().sorted().toList();
+    }
+
     public int size() {
         return glyphs.size();
     }

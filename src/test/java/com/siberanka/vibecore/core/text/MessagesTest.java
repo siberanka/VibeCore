@@ -56,6 +56,16 @@ class MessagesTest {
     }
 
     @Test
+    void refusalReasonsAreTranslatedWhenThereIsAKey() {
+        String key = "editor.refused.the-widget-is-gone";
+        var reasons = MessageCatalog.build(Map.of("en", Map.of(key, "the widget is gone"),
+                "tr", Map.of(key, "öğe artık yok")), Map.of()).orThrow();
+        Messages messages = new Messages(() -> reasons, () -> "en");
+        assertEquals("öğe artık yok", messages.reason("tr", "the widget is gone"));
+        assertEquals("line 3: bad", messages.reason("tr", "line 3: bad"), "no key: the reason as it is");
+    }
+
+    @Test
     void missingTranslationIsRejected() {
         var result = MessageCatalog.build(Map.of("en", Map.of("a", "x", "b", "y"), "tr", Map.of("a", "x")), Map.of());
         assertFalse(result.isAccepted());

@@ -44,6 +44,16 @@ public final class Messages {
         return catalog.get().has(key) ? catalog.get().template(locale, key) : name;
     }
 
+    /** Why a change to a draft was refused, in a language; a reason with no translation is returned as it is. */
+    public String reason(String locale, String reason) {
+        String key = reasonKey(reason);
+        return catalog.get().has(key) ? catalog.get().template(locale, key) : reason;
+    }
+
+    static String reasonKey(String reason) {
+        return "editor.refused." + String.join("-", reason.toLowerCase(Locale.ROOT).split("[^a-z0-9]+"));
+    }
+
     /** Renders a message; {@code arguments} alternate placeholder names and values. */
     public Component render(String locale, String key, String... arguments) {
         return render(locale, key, TagResolver.empty(), arguments);

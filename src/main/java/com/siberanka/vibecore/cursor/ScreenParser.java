@@ -44,6 +44,7 @@ public final class ScreenParser {
     private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height", "tab", "fit-group", "min-scale");
     private static final Map<String, Set<String>> FIELDS = Map.of(
             "button", Set.of("text", "hover-text", "click"),
+            "label", Set.of("text"),
             "toggle", Set.of("var", "module", "setting", "text-on", "text-off",
                     "hover-text-on", "hover-text-off", "on-change"),
             "slider", Set.of("var", "min", "max", "step", "text", "hover-text", "on-change"),
@@ -221,13 +222,13 @@ public final class ScreenParser {
         String type = reader.text("type", "button", 16);
         Set<String> allowed = new HashSet<>(RECTANGLE);
         if (!FIELDS.containsKey(type)) {
-            reader.report("type", "unknown-type", "use button, toggle, slider, progress, list, modal or text-input");
+            reader.report("type", "unknown-type", "use button, label, toggle, slider, progress, list, modal or text-input");
             type = "button";
         }
         allowed.addAll(FIELDS.get(type));
         if (!type.equals("modal")) {
             allowed.add("visible");
-            if (!type.equals("progress")) {
+            if (!type.equals("progress") && !type.equals("label")) {
                 allowed.add("enabled");
             }
         }
@@ -277,6 +278,7 @@ public final class ScreenParser {
                 yield new Progress(operand(reader.path("value"), fields.get("value")), range(reader, fields), text);
             }
             case "text-input" -> input(reader, fields);
+            case "label" -> new ScreenDefinition.Label(text(reader, fields, "text"));
             case "list" -> scrollList(reader, fields, local, bounds);
             case "modal" -> {
                 if (parent != null) {

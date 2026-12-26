@@ -51,7 +51,8 @@ final class EditorCommand {
             Map.entry("history", USE), Map.entry("undo", APPLY), Map.entry("redo", APPLY),
             Map.entry("revert", APPLY), Map.entry("menu", EDIT), Map.entry("title", EDIT),
             Map.entry("rows", EDIT), Map.entry("shop", EDIT), Map.entry("hologram", EDIT),
-            Map.entry("badge", EDIT), Map.entry("import", EDIT), Map.entry("inbox", EDIT));
+            Map.entry("badge", EDIT), Map.entry("screen", EDIT), Map.entry("import", EDIT),
+            Map.entry("inbox", EDIT));
 
     private final VibeCorePlugin plugin;
     private final Messages messages;
@@ -97,7 +98,7 @@ final class EditorCommand {
                     restore(sender, editor, history -> history.revert(number), "revert " + number);
                 }
                 case "menu", "title", "rows" -> menu(sender, module.get(), action, args);
-                case "shop", "hologram", "badge" -> form(sender, module.get(), action, args);
+                case "shop", "hologram", "badge", "screen" -> form(sender, module.get(), action, args);
                 case "import" -> importCode(sender, editor, args);
                 case "inbox" -> {
                     List<String> files = web().inbox();
@@ -298,7 +299,8 @@ final class EditorCommand {
             module.chest().edit(player, draft, action.equals("rows")
                     ? text -> MenuFile.rows(text, Integer.parseInt(value)) : text -> MenuFile.title(text, value));
         } catch (MenuFile.Refused refused) {
-            messages.send(sender, "editor.menu-refused", "reason", refused.getMessage());
+            messages.send(sender, "editor.menu-refused", "reason",
+                    messages.reason(messages.localeOf(sender), refused.getMessage()));
         }
     }
 
@@ -330,6 +332,8 @@ final class EditorCommand {
             if (!module.forms().badge(player, name, target)) {
                 messages.send(sender, "editor.badge-name");
             }
+        } else if (action.equals("screen")) {
+            module.forms().screen(player, name, target);
         } else if (action.equals("shop")) {
             module.forms().shop(player, name, target);
         } else {
