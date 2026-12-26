@@ -82,6 +82,32 @@ final class CursorSession {
     private double markerDepth;
     private ScreenGeometry.Point markerPoint;
 
+    /** Shown to a Bedrock player as forms: nothing is spawned and the cursor does not apply. */
+    private boolean form;
+
+    void useForms() {
+        form = true;
+        if (!screen.tabs().isEmpty()) {
+            stepTab(1);
+        }
+    }
+
+    boolean form() {
+        return form;
+    }
+
+    Element openModal() {
+        return modal;
+    }
+
+    String activeTab() {
+        return activeTab;
+    }
+
+    List<ScreenDefinition.Tab> allowedTabs() {
+        return screen.tabs().stream().filter(this::allowed).toList();
+    }
+
     record Hit(Element element, Entry entry) {
     }
 
@@ -436,7 +462,7 @@ final class CursorSession {
         }
     }
 
-    private List<Entry> visibleEntries(ScrollList list, Predicate<Condition> test) {
+    List<Entry> visibleEntries(ScrollList list, Predicate<Condition> test) {
         var entries = list.panelCatalog() && viewer.hasPermission("vibecore.admin.panel")
                 ? java.util.stream.Stream.concat(list.entries().stream(), panelEntries.stream())
                 : list.entries().stream();
@@ -621,7 +647,7 @@ final class CursorSession {
         }
     }
 
-    private Component widgetText(Widget widget, boolean focused) {
+    Component widgetText(Widget widget, boolean focused) {
         return switch (widget) {
             case ScreenDefinition.TextInput input -> render(input.text().replace("{value}",
                     "<var:" + input.variable() + ">"));

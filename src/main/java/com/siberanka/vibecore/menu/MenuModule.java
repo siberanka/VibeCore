@@ -445,11 +445,11 @@ public final class MenuModule implements VibeModule, Listener {
             Component name = meta == null ? null : meta.displayName();
             List<Component> lore = meta == null ? null : meta.lore();
             entries.add(new MenuForms.Entry(slot, item,
-                    name == null ? FormText.readable(stack.getType().translationKey()) : FormText.of(name),
-                    lore == null ? List.of() : lore.stream().map(FormText::of).toList(), clicks));
+                    name == null ? FormText.readable(stack.getType().translationKey()) : formText(viewer, name),
+                    lore == null ? List.of() : lore.stream().map(line -> formText(viewer, line)).toList(), clicks));
         }
         String title = MenuPlaceholders.expand(session.menu().title(), placeholders(viewer, session));
-        MenuForms.Page page = MenuForms.menu(FormText.of(context.text().render(MenuArguments.rewrite(title), viewer,
+        MenuForms.Page page = MenuForms.menu(formText(viewer, context.text().render(MenuArguments.rewrite(title), viewer,
                 context.world(viewer, catalog.currencies()), session.id(), session.arguments().resolver())),
                 entries);
         send(session, viewer, page.form(), index -> {
@@ -462,6 +462,12 @@ public final class MenuModule implements VibeModule, Listener {
                 choose(viewer, session, entry);
             }
         });
+    }
+
+    /** Text for a form, with the pack characters only when the reader's client has them. */
+    private String formText(Player viewer, Component component) {
+        boolean lacking = context.bedrock().lacksGlyphs(viewer.getUniqueId());
+        return FormText.of(component, point -> !lacking && context.glyphs().isGlyph(point));
     }
 
     /** Asks which of an item's click kinds is meant. */
@@ -509,12 +515,18 @@ public final class MenuModule implements VibeModule, Listener {
 
     /** A form button: the same checks and effects as an inventory click, then the form again. */
     private void press(Player viewer, MenuSession session, MenuForms.Entry entry, ClickChannel click) {
+        long forms = context.bedrock().formsSent(viewer.getUniqueId());
         if (session.item(entry.slot()) == entry.item()) {
             activate(viewer, session, entry.item(), click);
         }
         // two ticks: navigation effects run on the next tick and replace or end this session
         tasks.runLater(() -> {
             if (viewer.isOnline() && sessions.get(viewer.getUniqueId()) == session && !session.isClosed()) {
+                if (context.bedrock().formsSent(viewer.getUniqueId()) != forms) {
+                    // the click opened another interface as a form, which stays on screen
+                    finish(session, viewer);
+                    return;
+                }
                 draw(session, viewer);
                 present(session, viewer);
             }

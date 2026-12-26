@@ -95,7 +95,7 @@ public final class BadgeModule implements VibeModule {
      * @param viewer the reading player, or null for the console
      */
     public Component shown(BadgeCatalog.Badge badge, UUID viewer) {
-        if (viewer != null && (context.bedrock().player(viewer) || context.glyphs().lacksPack(viewer))) {
+        if (viewer != null && (context.bedrock().lacksGlyphs(viewer) || context.glyphs().lacksPack(viewer))) {
             return Component.text("[" + badge.id().path() + "]");
         }
         return picture(badge).orElse(Component.text("?"));

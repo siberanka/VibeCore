@@ -23,7 +23,7 @@ import java.util.stream.Collectors;
 public final class SettingsParser {
 
     private static final Set<String> ROOT_KEYS = Set.of("config-version", "locale", "modules", "workers", "actions", "pack", "shop",
-            "chat-input", "editor");
+            "chat-input", "editor", "bedrock");
     private static final Set<String> WORKER_KEYS = Set.of("threads", "queue-capacity");
 
     private SettingsParser() {
@@ -146,11 +146,28 @@ public static Result<CoreSettings> parse(Map<String, ?> document) {
         editor.rejectUnknownKeys(Set.of("allow-command-effects"));
         boolean commandEffects = editor.bool("allow-command-effects", false);
 
+        MapReader bedrock = root.section("bedrock");
+        bedrock.rejectUnknownKeys(Set.of("copy-to-geyser", "pack-applied", "item-bases"));
+        boolean copyToGeyser = bedrock.bool("copy-to-geyser", false);
+        String packApplied = bedrock.text("pack-applied", "auto", 16);
+        if (!Set.of("auto", "always", "never").contains(packApplied)) {
+            bedrock.report("pack-applied", "format", "must be auto, always or never");
+        }
+        List<String> itemBases = new java.util.ArrayList<>(CoreSettings.BedrockSettings.DEFAULT.itemBases());
+        Object rawBases = document.get("bedrock") instanceof Map<?, ?> section ? section.get("item-bases") : null;
+        if (rawBases instanceof List<?> list && list.size() <= 64 && list.stream()
+                .allMatch(entry -> entry instanceof String text && text.matches("[a-z0-9_]{1,64}"))) {
+            itemBases = list.stream().map(String.class::cast).toList();
+        } else if (rawBases != null) {
+            bedrock.report("item-bases", "format", "expected up to 64 material names such as paper");
+        }
+
         if (root.hasProblems()) {
             return Result.rejected(root.problems());
         }
         return Result.accepted(new CoreSettings(version, locale, enabled,
                 new CoreSettings.WorkerSettings(threads, queue), allowedCommands, delivery,
-                new CoreSettings.ShopSettings(zone, currencies), graceMillis, commandEffects));
+                new CoreSettings.ShopSettings(zone, currencies), graceMillis, commandEffects,
+                new CoreSettings.BedrockSettings(copyToGeyser, packApplied, itemBases)));
     }
 }

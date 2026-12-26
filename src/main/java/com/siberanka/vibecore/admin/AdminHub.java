@@ -2,6 +2,9 @@ package com.siberanka.vibecore.admin;
 
 import com.siberanka.vibecore.VibeCorePlugin;
 import com.siberanka.vibecore.badge.BadgeModule;
+import com.siberanka.vibecore.bedrock.Bedrock;
+import com.siberanka.vibecore.bedrock.FormText;
+import com.siberanka.vibecore.pack.BedrockPacks;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.ModuleState;
 import com.siberanka.vibecore.core.text.Messages;
@@ -20,8 +23,11 @@ import com.siberanka.vibecore.variable.VariableStore;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
 import net.kyori.adventure.text.Component;
@@ -35,6 +41,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -70,8 +77,17 @@ public final class AdminHub implements Listener {
     private final Messages messages;
     private final ChatInput chatInput;
     private final HubTheme theme;
+    private final Bedrock bedrock;
+    private final BedrockHubForms forms;
+    private final BedrockPacks bedrockPacks;
+    /** The page a Bedrock player saw last, to redraw it after an action. */
+    private final Map<UUID, HubModel.Page> formPages = new HashMap<>();
 
-    public AdminHub(VibeCorePlugin plugin, Messages messages, ChatInput chatInput, HubTheme theme) {
+    public AdminHub(VibeCorePlugin plugin, Messages messages, ChatInput chatInput, HubTheme theme,
+                    Bedrock bedrock, BedrockPacks bedrockPacks) {
+        this.bedrock = bedrock;
+        this.bedrockPacks = bedrockPacks;
+        this.forms = new BedrockHubForms(plugin, bedrock, messages);
         this.plugin = plugin;
         this.messages = messages;
         this.chatInput = chatInput;
@@ -98,6 +114,16 @@ public final class AdminHub implements Listener {
             messages.send(viewer, "command.no-permission");
             return;
         }
+        if (bedrock.player(viewer.getUniqueId())) {
+            formPages.put(viewer.getUniqueId(), page);
+            viewer.closeInventory();
+            forms.show(viewer, page, buttons, (from, action) -> {
+                if (viewer.isOnline()) {
+                    act(viewer, from, action);
+                }
+            });
+            return;
+        }
         String locale = messages.localeOf(viewer);
         Holder holder = new Holder(page, buttons);
         boolean themed = theme.themed(viewer.getUniqueId());
@@ -117,7 +143,12 @@ public final class AdminHub implements Listener {
 
     /** Redraws the page the viewer still looks at; does nothing when something else is open. */
     private void redraw(Player viewer) {
-        if (viewer.isOnline()
+        if (viewer.isOnline() && bedrock.player(viewer.getUniqueId())) {
+            HubModel.Page last = formPages.get(viewer.getUniqueId());
+            if (last != null) {
+                show(viewer, last);
+            }
+        } else if (viewer.isOnline()
                 && viewer.getOpenInventory().getTopInventory().getHolder() instanceof Holder holder) {
             show(viewer, holder.page);
         }
@@ -178,6 +209,12 @@ public final class AdminHub implements Listener {
     }
 
     @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        formPages.remove(event.getPlayer().getUniqueId());
+        forms.forget(event.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
     public void onDrag(InventoryDragEvent event) {
         if (event.getView().getTopInventory().getHolder() instanceof Holder) {
             event.setCancelled(true);
@@ -193,7 +230,12 @@ public final class AdminHub implements Listener {
         switch (action) {
             case HubModel.Action.Open open -> show(viewer, open.page());
             case HubModel.Action.Run run -> {
+                long forms = bedrock.formsSent(viewer.getUniqueId());
                 run(viewer, run.command());
+                if (bedrock.formsSent(viewer.getUniqueId()) != forms) {
+                    // the command opened a form of its own, which the hub must not cover
+                    return;
+                }
                 // a chosen player or a confirmed question goes back to where it was asked
                 if (page.section() == HubModel.Section.PLAYERS || page.section() == HubModel.Section.CONFIRM) {
                     show(viewer, page.back());
@@ -217,6 +259,20 @@ public final class AdminHub implements Listener {
 
     private void ask(Player viewer, HubModel.Page page, HubModel.Action.Ask ask) {
         viewer.closeInventory();
+        if (bedrock.player(viewer.getUniqueId())) {
+            String prompt = FormText.of(messages.render(messages.localeOf(viewer), ask.prompt()));
+            forms.ask(viewer, prompt, prompt, answer -> {
+                if (!Pattern.matches(ask.pattern(), answer)) {
+                    messages.send(viewer, "hub.invalid-name");
+                } else if (viewer.hasPermission(AdminAction.PANEL)) {
+                    run(viewer, ask.command().replace("{input}", answer));
+                }
+                if (ask.stay() && viewer.hasPermission(AdminAction.PANEL)) {
+                    show(viewer, page);
+                }
+            }, () -> show(viewer, page));
+            return;
+        }
         chatInput.request(viewer, this, messages.render(messages.localeOf(viewer), ask.prompt()), INPUT_SECONDS,
                 (answer, movedOn) -> {
                     if (ChatInput.cancelled(answer)) {
@@ -271,6 +327,19 @@ public final class AdminHub implements Listener {
                         record.pkg(), record.state().name().toLowerCase(Locale.ROOT).replace('_', '-'),
                         record.player(), time.format(java.time.Instant.ofEpochMilli(record.time())),
                         record.note())).toList();
+            }
+
+            @Override
+            public HubModel.BedrockStatus bedrockStatus() {
+                var build = bedrockPacks.lastBuild();
+                var geyser = bedrockPacks.geyser();
+                return new HubModel.BedrockStatus(Bukkit.getPluginManager().isPluginEnabled("floodgate"),
+                        geyser.present(), build.map(BedrockPacks.Build::glyphs).orElse(-1),
+                        build.map(BedrockPacks.Build::items).orElse(0),
+                        build.map(BedrockPacks.Build::bytes).orElse(0),
+                        build.map(BedrockPacks.Build::version).orElse(""),
+                        bedrockPacks.applied(), bedrockPacks.copiesToGeyser(),
+                        bedrockPacks.problem().orElse(""));
             }
 
             @Override

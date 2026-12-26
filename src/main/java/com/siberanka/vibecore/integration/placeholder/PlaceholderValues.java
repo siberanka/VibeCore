@@ -11,6 +11,7 @@ import com.siberanka.vibecore.variable.VariableStore;
 import com.siberanka.vibecore.variable.VariableValue;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 /**
@@ -36,8 +37,17 @@ public final class PlaceholderValues {
     private final GlyphIndex glyphs;
     private final Supplier<Optional<BadgeCatalog>> badges;
 
+    private final Predicate<UUID> plainText;
+
     public PlaceholderValues(Supplier<VariableStore> store, GlyphIndex glyphs,
                              Supplier<Optional<BadgeCatalog>> badges) {
+        this(store, glyphs, badges, player -> false);
+    }
+
+    /** @param plainText players whose client cannot draw the pack characters */
+    public PlaceholderValues(Supplier<VariableStore> store, GlyphIndex glyphs,
+                             Supplier<Optional<BadgeCatalog>> badges, Predicate<UUID> plainText) {
+        this.plainText = plainText;
         this.store = store;
         this.glyphs = glyphs;
         this.badges = badges;
@@ -61,8 +71,9 @@ public final class PlaceholderValues {
         String argument = params.substring(split + 1);
         return switch (kind) {
             case "var" -> variable(player, argument);
-            case "glyph" -> glyph(argument);
-            case "badge" -> badge(argument).flatMap(badge -> glyph(badge.glyph()));
+            case "glyph" -> glyph(argument).map(text -> plain(player) ? "" : text);
+            case "badge" -> badge(argument).flatMap(badge -> glyph(badge.glyph())
+                    .map(text -> plain(player) ? "[" + badge.id().path() + "]" : text));
             case "badgename" -> badge(argument).map(BadgeCatalog.Badge::name);
             default -> Optional.empty();
         };
@@ -92,6 +103,10 @@ public final class PlaceholderValues {
         }
         Result<VariableValue> value = current.get(id.orThrow(), context);
         return value.isAccepted() ? Optional.of(value.orThrow().canonical()) : Optional.empty();
+    }
+
+    private boolean plain(UUID player) {
+        return player != null && plainText.test(player);
     }
 
     private Optional<String> glyph(String id) {

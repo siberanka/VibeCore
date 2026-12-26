@@ -289,8 +289,8 @@ bedrock:
     shift-left: "Eğilerek sol tık"
     shift-right: "Eğilerek sağ tık"
     middle: "Orta tık"
+    drop: "Atma tuşu"
   back: "Geri"
-  screen-unavailable: "<yellow>İmleç ekranları Bedrock'ta kullanılamaz.</yellow>"
   form-expired: "<gray>Bu form artık geçerli değil. Menüyü yeniden açın.</gray>"
   form-failed: "<red>Menü gösterilemedi.</red>"
 
@@ -642,6 +642,24 @@ variable:
   value: "<gray><variable> (<player>): <white><value></white></gray>"
 
 hub:
+  bedrock:
+    not-built: "<yellow>Henüz Bedrock paketi yok; pack modülünü açın.</yellow>"
+    contents: "<gray><white><glyphs></white> karakter, <white><items></white> eşya, <white><size></white> KiB</gray>"
+    version: "<gray>Sürüm <white><version></white></gray>"
+    problem: "<red>Son derleme başarısız: <problem></red>"
+    pack: "<white>Bedrock kaynak paketi</white>"
+    bridges: "<white>Geyser ve Floodgate</white>"
+    floodgate-on: "<green>Floodgate bulundu</green>"
+    floodgate-off: "<gray>Bu sunucuda Floodgate yok</gray>"
+    geyser-on: "<green>Geyser bulundu</green>"
+    geyser-off: "<gray>Bu sunucuda Geyser yok</gray>"
+    install: "<white>Paketi kurmak</white>"
+    folder: "<gray>Dosyalar <white>plugins/VibeCore/packs/bedrock/</white> içinde; INSTALL.txt dosyasına bakın</gray>"
+    copy-on: "<gray>Her derlemeden sonra Geyser'a kopyalanır (yüklemek için yeniden başlatın)</gray>"
+    copy-off: "<gray>Otomatik kopyalanmaz (bedrock.copy-to-geyser)</gray>"
+    applied: "<green>Bedrock oyuncuları paket karakterlerini görür</green>"
+    not-applied: "<yellow>Bedrock oyuncuları düz metin görür</yellow>"
+    rebuild: "<white>Paketleri yeniden derle</white>"
   delivery:
     player: "<gray>Oyuncu: <white><player></white></gray>"
     tx: "<gray>İşlem: <white><tx></white></gray>"
@@ -672,7 +690,7 @@ hub:
     section-pack: "<white>Kaynak paketini oluşturun ve dağıtın</white>"
     section-editor: "<white>Tasarımları taslakta değiştirip uygulayın</white>"
     section-variables: "<white>Tasarımların okuyup yazdığı değerler</white>"
-    section-bedrock: "<white>Bedrock oyuncuları için formlar; config.yml ile açılır</white>"
+    section-bedrock: "<white>Bedrock paketi, formlar ve köprüler</white>"
     section-settings: "<white>Dil ve paket dağıtımı</white>"
     reload: "<white>Dosyaları denetleyip etkinleştirir</white>"
     diagnostics: "<white>Sohbette gizlenmiş bilgili rapor</white>"
@@ -755,6 +773,7 @@ hub:
   diagnostics: "<aqua>Tanı</aqua>"
   status: "<aqua>Modül durumu</aqua>"
   title:
+    bedrock: "Bedrock"
     deliveries: "Mağaza teslimatları"
     draft_screens: "<name> ekranları"
     element: "HUD öğesi: <name>"

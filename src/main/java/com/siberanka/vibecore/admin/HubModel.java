@@ -38,7 +38,7 @@ public final class HubModel {
     public enum Section {
         HOME, MENUS, SHOPS, HUD, ELEMENT, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
         DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES, DRAFT_SCREENS,
-        VARIABLES, SETTINGS, PLAYERS, CONFIRM, DELIVERIES
+        VARIABLES, SETTINGS, PLAYERS, CONFIRM, DELIVERIES, BEDROCK
     }
 
     /**
@@ -101,6 +101,17 @@ public final class HubModel {
     /** One delivery: its transaction and package, state key, player and time. */
     public record Delivery(String tx, String pkg, String state, String player, String time, String note) { }
 
+    /**
+     * The Bedrock pack and bridges; {@code glyphs} is -1 while no pack has been built.
+     *
+     * @param applied whether Bedrock players receive the current pack
+     * @param problem why the last Bedrock build failed, or empty
+     */
+    public record BedrockStatus(boolean floodgate, boolean geyser, int glyphs, int items, int bytes,
+                                String version, boolean applied, boolean copy, String problem) {
+        public static final BedrockStatus NONE = new BedrockStatus(false, false, -1, 0, 0, "", false, false, "");
+    }
+
     /** What the server holds at the moment a page is built. */
     public interface Data {
         List<Module> modules();
@@ -128,6 +139,10 @@ public final class HubModel {
         }
 
         boolean setting(String key);
+
+        default BedrockStatus bedrockStatus() {
+            return BedrockStatus.NONE;
+        }
 
         String locale();
     }
@@ -170,7 +185,7 @@ public final class HubModel {
             case ELEMENT -> has.test("vibecore.hud.element") || has.test("vibecore.hud.animation");
             case HOLOGRAMS, PLACEMENTS -> has.test("vibecore.hologram");
             case BADGES -> has.test("vibecore.badge");
-            case PACK -> has.test("vibecore.pack.status");
+            case PACK, BEDROCK -> has.test("vibecore.pack.status");
             case SCREENS -> has.test("vibecore.screen.list");
             case EDITOR, DRAFT, DRAFT_MENUS, DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES, DRAFT_SCREENS -> has.test("vibecore.editor.use");
             case VARIABLES -> has.test("vibecore.variables");
@@ -200,6 +215,7 @@ public final class HubModel {
             case DRAFT_SCREENS -> draftFiles(page, "screen", "screens", "compass");
             case SETTINGS -> settings();
             case DELIVERIES -> deliveries(page);
+            case BEDROCK -> bedrock();
             case VARIABLES -> variables(page);
             case PLAYERS -> players(page);
             case CONFIRM -> {
@@ -255,8 +271,18 @@ public final class HubModel {
         }
         Module bedrock = modules.get("bedrock");
         if (bedrock != null) {
-            add(30, "ender_pearl", Label.of("hub.section.bedrock"), lore("hub.desc.section-bedrock"), null, null,
-                    null, null);
+            boolean may = maySwitch(bedrock.key());
+            List<Label> lore = new ArrayList<>(lore("hub.desc.section-bedrock"));
+            boolean visible = allowed(Section.BEDROCK, has);
+            if (visible) {
+                lore.add(Label.of("hub.open"));
+            }
+            if (may) {
+                lore.add(Label.of("hub.hint.shift-switch"));
+            }
+            add(30, "ender_pearl", Label.of("hub.section.bedrock"), lore,
+                    visible ? new Action.Open(page.open(Section.BEDROCK, "")) : null, null,
+                    may ? panel("module-toggle", "module", bedrock.key()) : null, null);
             statePane(39, bedrock);
         }
         if (allowed(Section.SETTINGS, has)) {
@@ -600,6 +626,35 @@ public final class HubModel {
                 Label.literal(id), lore("hub.click.variable"), new Action.Ask("hub.variable.prompt",
                         "vibecore var set " + id + " - {input}", ".{1,128}", true), leave("vibecore var get " + id),
                 null, confirm(page, "vibecore var reset " + id)));
+    }
+
+    private void bedrock() {
+        BedrockStatus status = data.bedrockStatus();
+        List<Label> pack = new ArrayList<>();
+        if (status.glyphs() < 0) {
+            pack.add(Label.of("hub.bedrock.not-built"));
+        } else {
+            pack.add(Label.of("hub.bedrock.contents", "glyphs", Integer.toString(status.glyphs()),
+                    "items", Integer.toString(status.items()), "size", Integer.toString(status.bytes() / 1024)));
+            pack.add(Label.of("hub.bedrock.version", "version", status.version()));
+        }
+        if (!status.problem().isEmpty()) {
+            pack.add(Label.of("hub.bedrock.problem", "problem", status.problem()));
+        }
+        add(20, status.glyphs() < 0 ? "gray_dye" : "lime_dye", Label.of("hub.bedrock.pack"), pack, null, null, null,
+                null);
+        add(22, "ender_pearl", Label.of("hub.bedrock.bridges"), List.of(
+                Label.of(status.floodgate() ? "hub.bedrock.floodgate-on" : "hub.bedrock.floodgate-off"),
+                Label.of(status.geyser() ? "hub.bedrock.geyser-on" : "hub.bedrock.geyser-off")),
+                null, null, null, null);
+        add(24, "hopper", Label.of("hub.bedrock.install"), List.of(
+                Label.of("hub.bedrock.folder"),
+                Label.of(status.copy() ? "hub.bedrock.copy-on" : "hub.bedrock.copy-off"),
+                Label.of(status.applied() ? "hub.bedrock.applied" : "hub.bedrock.not-applied")),
+                null, null, null, null);
+        if (data.running("pack") && has.test("vibecore.pack.build")) {
+            button(31, "anvil", Label.of("hub.bedrock.rebuild"), panel("pack-build"));
+        }
     }
 
     /** Read only: what was delivered and what still waits. Refunds stay a console command. */

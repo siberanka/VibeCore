@@ -103,6 +103,11 @@ public final class GlyphIndex {
         return glyphs.keySet().stream().sorted().toList();
     }
 
+    /** Whether this is the character of a built glyph, not a space or a background. */
+    public boolean isGlyph(int codePoint) {
+        return glyphs.containsValue(codePoint);
+    }
+
     public int size() {
         return glyphs.size();
     }

@@ -289,8 +289,8 @@ bedrock:
     shift-left: "Sneak + left click"
     shift-right: "Sneak + right click"
     middle: "Middle click"
+    drop: "Drop key"
   back: "Back"
-  screen-unavailable: "<yellow>Cursor screens are not available on Bedrock.</yellow>"
   form-expired: "<gray>That form is out of date. Open the menu again.</gray>"
   form-failed: "<red>The menu could not be shown.</red>"
 
@@ -642,6 +642,24 @@ variable:
   value: "<gray><variable> (<player>): <white><value></white></gray>"
 
 hub:
+  bedrock:
+    not-built: "<yellow>No Bedrock pack built yet; turn the pack module on.</yellow>"
+    contents: "<gray><white><glyphs></white> characters, <white><items></white> items, <white><size></white> KiB</gray>"
+    version: "<gray>Version <white><version></white></gray>"
+    problem: "<red>Last build failed: <problem></red>"
+    pack: "<white>Bedrock resource pack</white>"
+    bridges: "<white>Geyser and Floodgate</white>"
+    floodgate-on: "<green>Floodgate detected</green>"
+    floodgate-off: "<gray>Floodgate not on this server</gray>"
+    geyser-on: "<green>Geyser detected</green>"
+    geyser-off: "<gray>Geyser not on this server</gray>"
+    install: "<white>Installing the pack</white>"
+    folder: "<gray>Files are in <white>plugins/VibeCore/packs/bedrock/</white>; see INSTALL.txt</gray>"
+    copy-on: "<gray>Copied to Geyser after each build (restart to load)</gray>"
+    copy-off: "<gray>Not copied automatically (bedrock.copy-to-geyser)</gray>"
+    applied: "<green>Bedrock players get the pack characters</green>"
+    not-applied: "<yellow>Bedrock players get plain text</yellow>"
+    rebuild: "<white>Rebuild packs</white>"
   delivery:
     player: "<gray>Player: <white><player></white></gray>"
     tx: "<gray>Transaction: <white><tx></white></gray>"
@@ -672,7 +690,7 @@ hub:
     section-pack: "<white>Build and deliver the resource pack</white>"
     section-editor: "<white>Change designs in a draft, then apply</white>"
     section-variables: "<white>Values that designs read and write</white>"
-    section-bedrock: "<white>Forms for Bedrock players; switched in config.yml</white>"
+    section-bedrock: "<white>Bedrock pack, forms and bridges</white>"
     section-settings: "<white>Language and pack delivery</white>"
     reload: "<white>Check the files and activate them</white>"
     diagnostics: "<white>A redacted report in chat</white>"
@@ -755,6 +773,7 @@ hub:
   diagnostics: "<aqua>Diagnostics</aqua>"
   status: "<aqua>Module status</aqua>"
   title:
+    bedrock: "Bedrock"
     deliveries: "Store deliveries"
     draft_screens: "Screens of <name>"
     element: "HUD element: <name>"

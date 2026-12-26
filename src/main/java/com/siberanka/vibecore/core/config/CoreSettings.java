@@ -16,7 +16,8 @@ public record CoreSettings(
         PackDelivery packDelivery,
         ShopSettings shop,
         int inputGraceMillis,
-        boolean editorCommandEffects) {
+        boolean editorCommandEffects,
+        BedrockSettings bedrock) {
 
     public static final int CURRENT_VERSION = 1;
     public static final int DEFAULT_INPUT_GRACE_MILLIS = 1500;
@@ -28,6 +29,29 @@ public record CoreSettings(
                 ? Set.of() : Set.copyOf(EnumSet.copyOf(enabledModules));
         allowedCommands = Set.copyOf(allowedCommands);
         Objects.requireNonNull(shop, "shop");
+        Objects.requireNonNull(bedrock, "bedrock");
+    }
+
+    public CoreSettings(int configVersion, String defaultLocale, Set<ModuleId> enabledModules,
+                        WorkerSettings workers, Set<String> allowedCommands, PackDelivery packDelivery,
+                        ShopSettings shop, int inputGraceMillis, boolean editorCommandEffects) {
+        this(configVersion, defaultLocale, enabledModules, workers, allowedCommands, packDelivery, shop,
+                inputGraceMillis, editorCommandEffects, BedrockSettings.DEFAULT);
+    }
+
+    /**
+     * The Bedrock resource pack.
+     *
+     * @param copyToGeyser place the built pack in the folders of a Geyser plugin on this server
+     * @param packApplied  auto, always or never: whether Bedrock players have the pack
+     * @param itemBases    Java materials every pack item is mapped on for Geyser, besides those seen in files
+     */
+    public record BedrockSettings(boolean copyToGeyser, String packApplied, java.util.List<String> itemBases) {
+        public static final BedrockSettings DEFAULT = new BedrockSettings(false, "auto", java.util.List.of("paper"));
+
+        public BedrockSettings {
+            itemBases = java.util.List.copyOf(itemBases);
+        }
     }
 
     /**

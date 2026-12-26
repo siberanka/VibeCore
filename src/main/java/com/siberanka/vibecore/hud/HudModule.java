@@ -32,6 +32,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 import net.kyori.adventure.bossbar.BossBar;
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.format.TextColor;
+import com.siberanka.vibecore.pack.GlyphIndex;
 import net.kyori.adventure.title.Title;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -406,6 +408,14 @@ public final class HudModule implements VibeModule, Listener {
         boolean popupOnActionbar = viewer.popup != null && viewer.popup.surface() == PopupDefinition.Surface.ACTIONBAR;
         Component actionbar = hud.map(HudDefinition::actionbar).filter(Objects::nonNull)
                 .map(text -> context.text().render(text, player, world, null)).orElse(null);
+        if (hud.isPresent() && !hud.get().elements().isEmpty() && context.bedrock().player(player.getUniqueId())) {
+            // the shader that places elements does not exist on Bedrock: they are written after the action bar
+            Component elements = asText(player, viewer, hud.get(), world).orElse(null);
+            if (elements != null) {
+                actionbar = actionbar == null ? elements
+                        : Component.textOfChildren(actionbar, Component.text("  "), elements);
+            }
+        }
         if (!popupOnActionbar && actionbar != null
                 && (!actionbar.equals(viewer.actionbar) || needsActionbarResend(viewer))) {
             player.sendActionBar(actionbar);
@@ -458,15 +468,8 @@ public final class HudModule implements VibeModule, Listener {
         VariableContext variables = VariableContext.player(player.getUniqueId());
         for (HudElement element : hud.elements()) {
             ElementState state = viewer.elements.get(element.name());
-            if (!(state == null || state.shown == null ? !element.hidden() : state.shown)) {
+            if (!shows(element, state, variables, world)) {
                 continue;
-            }
-            if (element.when() != null) {
-                Result<Boolean> shown = context.variables().engine().test(element.when(), variables,
-                        LogicEngine.Limits.DEFAULT, world);
-                if (!shown.isAccepted() || !shown.orThrow()) {
-                    continue;
-                }
             }
             HudElement.Animation animation = element.animation();
             int frame = 0;
@@ -509,6 +512,52 @@ public final class HudModule implements VibeModule, Listener {
             }
         }
         return renderer.build();
+    }
+
+    private boolean shows(HudElement element, ElementState state, VariableContext variables, PlayerWorld world) {
+        if (!(state == null || state.shown == null ? !element.hidden() : state.shown)) {
+            return false;
+        }
+        if (element.when() == null) {
+            return true;
+        }
+        Result<Boolean> shown = context.variables().engine().test(element.when(), variables,
+                LogicEngine.Limits.DEFAULT, world);
+        return shown.isAccepted() && shown.orThrow();
+    }
+
+    /** The visible elements in file order as text; pictures only for a client with the pack characters. */
+    private Optional<Component> asText(Player player, Viewer viewer, HudDefinition hud, PlayerWorld world) {
+        VariableContext variables = VariableContext.player(player.getUniqueId());
+        List<Component> parts = new ArrayList<>();
+        for (HudElement element : hud.elements()) {
+            if (!shows(element, viewer.elements.get(element.name()), variables, world)) {
+                continue;
+            }
+            switch (element.kind()) {
+                case BAR -> {
+                    HudElement.Bar bar = element.bar();
+                    GameMode mode = player.getGameMode();
+                    double value = number(player, bar.value(), world);
+                    double max = number(player, bar.max(), world);
+                    if ((!bar.creative() && (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR))
+                            || (bar.hideFull() && value >= max)) {
+                        continue;
+                    }
+                    parts.add(BedrockHudText.bar(element.name(),
+                            (HudRenderer.halves(value, max, bar.segments()) + 1) / 2, bar.segments(), bar.reverse(),
+                            TextColor.color(bar.fill() & 0xFFFFFF)));
+                }
+                case TEXT -> parts.add(context.text().render(element.text(), player, world, null));
+                case IMAGE -> {
+                    if (!context.bedrock().lacksGlyphs(player.getUniqueId())) {
+                        context.glyphs().component(HudLayout.glyph(hud.id(), element.name(), "0"))
+                                .ifPresent(glyph -> parts.add(GlyphIndex.untinted(glyph)));
+                    }
+                }
+            }
+        }
+        return BedrockHudText.line(parts);
     }
 
     private void drawBar(HudRenderer renderer, Player player, HudDefinition hud, HudElement element,

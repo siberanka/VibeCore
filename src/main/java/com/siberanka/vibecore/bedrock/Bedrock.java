@@ -1,7 +1,13 @@
 package com.siberanka.vibecore.bedrock;
 
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
+import java.util.function.Predicate;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 
@@ -12,6 +18,8 @@ import java.util.logging.Logger;
 public final class Bedrock {
     private final Logger logger;
     private volatile BedrockBridge bridge;
+    private volatile BooleanSupplier applied = () -> false;
+    private final Map<UUID, Long> sent = new ConcurrentHashMap<>();
 
     public Bedrock(Logger logger) {
         this.logger = logger;
@@ -36,12 +44,43 @@ public final class Bedrock {
     }
 
     public boolean send(UUID player, FormModel form, IntConsumer answered, Runnable closed) {
+        return ask(player, current -> current.send(player, form, answered, closed));
+    }
+
+    public boolean send(UUID player, ModalModel form, IntConsumer answered, Runnable closed) {
+        return ask(player, current -> current.send(player, form, answered, closed));
+    }
+
+    public boolean send(UUID player, CustomModel form, Consumer<List<Object>> answered, Runnable closed) {
+        return ask(player, current -> current.send(player, form, answered, closed));
+    }
+
+    /**
+     * How many forms have been sent to this player. An interface that would show itself again after an
+     * action compares this, so it does not cover a form the action opened.
+     */
+    public long formsSent(UUID player) {
+        return sent.getOrDefault(player, 0L);
+    }
+
+    /** Told whether the Bedrock resource pack reaches Bedrock players, so its characters can be drawn. */
+    public void packApplied(BooleanSupplier applied) {
+        this.applied = applied;
+    }
+
+    /** A Bedrock player whose client has no VibeCore characters and must get plain text. */
+    public boolean lacksGlyphs(UUID player) {
+        return player(player) && !applied.getAsBoolean();
+    }
+
+    private boolean ask(UUID player, Predicate<BedrockBridge> call) {
         BedrockBridge current = bridge;
         if (current == null) {
             return false;
         }
+        sent.merge(player, 1L, Long::sum);
         try {
-            return current.send(player, form, answered, closed);
+            return call.test(current);
         } catch (RuntimeException | LinkageError failure) {
             logger.log(Level.WARNING, "A Bedrock form could not be sent", failure);
             return false;

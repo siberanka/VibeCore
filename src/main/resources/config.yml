@@ -13,8 +13,8 @@ locale: en
 # not-implemented, unsupported or failed in /vibecore status.
 # hud: a HUD with a sidebar gives each player a scoreboard of their own, so the
 # name-tag teams of the main scoreboard do not apply to them while it shows.
-# bedrock: experimental; needs Floodgate. Bedrock players get menus and shops as
-# forms; cursor screens, holograms and pack characters are not shown to them.
+# bedrock: experimental; needs Floodgate. Bedrock players get menus, shops,
+# cursor screens and the admin hub as forms; holograms are not shown to them.
 # pack: see assets/pack.yml; "default-font: true" there shows badges in the chat
 # of other plugins.
 modules:
@@ -86,6 +86,20 @@ pack:
     max-concurrent: 8
     # A transfer that takes longer is cut off (5 to 3600 seconds).
     request-timeout-seconds: 120
+
+# Bedrock players through Geyser. Every pack build also writes a Bedrock pack
+# to packs/bedrock/ (see INSTALL.txt there and docs/BEDROCK.md).
+bedrock:
+  # Place the built pack and item mappings in the folders of a Geyser plugin on
+  # this server. Geyser loads them at its next start.
+  copy-to-geyser: false
+  # Whether Bedrock players have the pack, so its characters are drawn for them.
+  # auto: a Geyser on this server has loaded exactly this pack. always: you
+  # installed it on a Geyser elsewhere (a proxy). never: plain text.
+  pack-applied: auto
+  # Java materials every pack item is mapped on for Geyser, besides the
+  # materials written next to "model:" in menu and shop files.
+  item-bases: [paper]
 
 # Editor (modules.editor; experimental). See docs/EDITOR.md.
 editor:

@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.bedrock;
 
 import java.util.Locale;
+import java.util.function.IntPredicate;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.TranslatableComponent;
 import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
@@ -14,9 +15,14 @@ public final class FormText {
     }
 
     public static String of(Component component) {
+        return of(component, point -> false);
+    }
+
+    /** As {@link #of(Component)}, keeping the pack characters the reader's client can draw. */
+    public static String of(Component component, IntPredicate drawable) {
         String text = LegacyComponentSerializer.legacySection().serialize(named(component));
         StringBuilder kept = new StringBuilder(text.length());
-        text.codePoints().filter(point -> Character.getType(point) != Character.PRIVATE_USE)
+        text.codePoints().filter(point -> Character.getType(point) != Character.PRIVATE_USE || drawable.test(point))
                 .forEach(kept::appendCodePoint);
         return kept.toString();
     }

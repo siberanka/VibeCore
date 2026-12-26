@@ -71,6 +71,7 @@ public final class PackModule implements VibeModule, Listener {
     private final Path packFile;
     private final AtomicBoolean building = new AtomicBoolean();
     private final DesignHistory history;
+    private final BedrockPacks bedrockPacks;
     /** Set when files changed while a build or restore ran; only touched on the server thread. */
     private boolean rebuild;
     private volatile StableIdRegistry registry;
@@ -92,7 +93,8 @@ public final class PackModule implements VibeModule, Listener {
 
     public PackModule(JavaPlugin plugin, TaskTracker tasks, BoundedWorkers workers, GlyphIndex glyphs,
                       Messages messages, Supplier<CoreSettings.PackDelivery> delivery,
-                      Predicate<UUID> withoutJavaPacks) {
+                      Predicate<UUID> withoutJavaPacks, BedrockPacks bedrockPacks) {
+        this.bedrockPacks = bedrockPacks;
         this.withoutJavaPacks = withoutJavaPacks;
         this.messages = messages;
         this.delivery = delivery;
@@ -350,7 +352,9 @@ public final class PackModule implements VibeModule, Listener {
             return false;
         }
         StableIdRegistry working = StableIdRegistry.deserialize(registry.serialize()).orThrow();
-        var submitted = workers.trySubmit(() -> compileAndWrite(working));
+        // Geyser is asked on the server thread; the worker only writes there
+        Optional<Path> geyserPacks = bedrockPacks.geyser().packDirectory();
+        var submitted = workers.trySubmit(() -> compileAndWrite(working, geyserPacks));
         if (submitted.isEmpty()) {
             building.set(false);
             return false;
@@ -453,7 +457,7 @@ public final class PackModule implements VibeModule, Listener {
         }
     }
 
-    private Compiled compileAndWrite(StableIdRegistry working) throws IOException {
+    private Compiled compileAndWrite(StableIdRegistry working, Optional<Path> geyserPacks) throws IOException {
         byte[] snapshot = null;
         try {
             snapshot = history.capture();
@@ -469,7 +473,8 @@ public final class PackModule implements VibeModule, Listener {
         if (!imports.isAccepted()) {
             return new Compiled(Result.rejected(imports.problems()), null);
         }
-        Result<PackCompiler.Output> output = PackCompiler.compile(HubArt.add(source.orThrow()), working, imports.orThrow());
+        PackSource full = HubArt.add(source.orThrow());
+        Result<PackCompiler.Output> output = PackCompiler.compile(full, working, imports.orThrow());
         if (!output.isAccepted()) {
             return new Compiled(Result.rejected(output.problems()), null);
         }
@@ -477,6 +482,7 @@ public final class PackModule implements VibeModule, Listener {
         AtomicFiles.writeString(registryFile, working.serialize());
         AtomicFiles.write(packFile, pack.zip());
         writePreviews(source.orThrow());
+        bedrockPacks.build(full, pack.glyphs(), imports.orThrow(), geyserPacks);
         record(snapshot);
         pack.conflicts().stream().limit(20).forEach(conflict ->
                 plugin.getLogger().warning("Pack merge conflict, earlier file kept: " + conflict));

@@ -16,6 +16,8 @@ import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.badge.BadgeModule;
 import com.siberanka.vibecore.bedrock.Bedrock;
 import com.siberanka.vibecore.bedrock.BedrockModule;
+import com.siberanka.vibecore.bedrock.GeyserProbe;
+import com.siberanka.vibecore.pack.BedrockPacks;
 import com.siberanka.vibecore.command.VibeCoreCommand;
 import com.siberanka.vibecore.core.config.ActiveState;
 import com.siberanka.vibecore.core.config.CoreSettings;
@@ -127,12 +129,15 @@ public final class VibeCorePlugin extends JavaPlugin {
         GlyphIndex glyphs = new GlyphIndex();
         panel = new AdminPanel(this, messages, loader);
         Bedrock bedrock = new Bedrock(getLogger());
+        BedrockPacks bedrockPacks = new BedrockPacks(getDataFolder().toPath(), getLogger(),
+                () -> state.get().settings().bedrock(), new GeyserProbe(this::geyserLoader));
+        bedrock.packApplied(bedrockPacks::applied);
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel,
-                viewer -> bedrock.player(viewer) || glyphs.lacksPack(viewer));
+                viewer -> bedrock.lacksGlyphs(viewer) || glyphs.lacksPack(viewer));
         var chatInput = new ChatInput(this, tasks, messages, () -> state.get().settings().inputGraceMillis());
         getServer().getPluginManager().registerEvents(chatInput, this);
         HubTheme theme = new HubTheme(glyphs, bedrock::player);
-        hub = new AdminHub(this, messages, chatInput, theme);
+        hub = new AdminHub(this, messages, chatInput, theme, bedrock, bedrockPacks);
         getServer().getPluginManager().registerEvents(hub, this);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
                 () -> state.get().settings().shop().currencies(), bedrock,
@@ -145,7 +150,7 @@ public final class VibeCorePlugin extends JavaPlugin {
         modules.register(new HologramModule(context));
         modules.register(new BadgeModule(context));
         modules.register(new PackModule(this, tasks, workers, glyphs, messages,
-                () -> state.get().settings().packDelivery(), bedrock::player));
+                () -> state.get().settings().packDelivery(), bedrock::player, bedrockPacks));
         modules.register(new BedrockModule(this, bedrock));
         DesignEditor editor = new DesignEditor(getDataFolder().toPath(), this::validateDesign, this::reloadDesign,
                 () -> state.get().settings().editorCommandEffects());
@@ -155,7 +160,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         modules.apply(state.get().settings().enabledModules());
         placeholderValues = new PlaceholderValues(
                 variables::store, glyphs,
-                () -> modules.running(ModuleId.BADGE, BadgeModule.class).map(BadgeModule::catalog));
+                () -> modules.running(ModuleId.BADGE, BadgeModule.class).map(BadgeModule::catalog),
+                bedrock::lacksGlyphs);
         deliveries = new DeliveryService(this, messages);
         deliveries.start();
         diagnostics = new Diagnostics(getPluginMeta().getVersion(), getServer(), state, modules, workers, tasks);
@@ -164,6 +170,12 @@ public final class VibeCorePlugin extends JavaPlugin {
         VibeCoreCommand executor = new VibeCoreCommand(this, messages);
         command.setExecutor(executor);
         command.setTabCompleter(executor);
+    }
+
+    /** The class loader of an enabled Geyser plugin on this server, or null. */
+    private ClassLoader geyserLoader() {
+        var geyser = getServer().getPluginManager().getPlugin("Geyser-Spigot");
+        return geyser == null || !geyser.isEnabled() ? null : geyser.getClass().getClassLoader();
     }
 
     /** Writes the offline editor page; it is opened from disk and never served. */

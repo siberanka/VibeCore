@@ -81,6 +81,16 @@ public record AssetImage(byte[] bytes, int width, int height, String sha256) {
         }
     }
 
+    /** PNG bytes of a picture drawn in memory, without the limits of a picture read from a file. */
+    static byte[] encode(BufferedImage image) {
+        try (ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            ImageIO.write(image, "png", out);
+            return out.toByteArray();
+        } catch (IOException impossible) {
+            throw new IllegalStateException(impossible);
+        }
+    }
+
     /** The pixels of the validated picture. */
     public BufferedImage decode() {
         try {

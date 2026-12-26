@@ -70,6 +70,7 @@ public final class CursorModule implements VibeModule, Listener {
     private static final double MAX_TRAVEL_SQUARED = 9;
 
     private final ModuleContext context;
+    private final BedrockScreens bedrockScreens;
     private final Supplier<Set<String>> allowedCommands;
     private final Supplier<Optional<MenuModule>> menus;
     private final Map<UUID, CursorSession> sessions = new HashMap<>();
@@ -84,6 +85,7 @@ public final class CursorModule implements VibeModule, Listener {
     public CursorModule(ModuleContext context, Supplier<Set<String>> allowedCommands,
                         Supplier<Optional<MenuModule>> menus) {
         this.context = context;
+        this.bedrockScreens = new BedrockScreens(context, new BedrockActions());
         this.allowedCommands = allowedCommands;
         this.menus = menus;
     }
@@ -176,17 +178,17 @@ public final class CursorModule implements VibeModule, Listener {
         if (!viewer.isOnline() || viewer.isDead() || !mayOpen(viewer, screen)) {
             return false;
         }
-        if (context.bedrock().player(viewer.getUniqueId())) {
-            // cursor screens need a mouse, which a form cannot stand in for
-            context.messages().send(viewer, "bedrock.screen-unavailable");
-            return false;
-        }
         context.chatInput().cancelViewer(viewer.getUniqueId());
         viewer.closeInventory();
         close(viewer);
         CursorSession session = new CursorSession(context, viewer, screen, currencies);
         sessions.put(viewer.getUniqueId(), session);
         try {
+            if (context.bedrock().player(viewer.getUniqueId())) {
+                session.useForms();
+                bedrockScreens.present(session);
+                return current(session);
+            }
             session.spawn();
             draw(session, viewer.getEyeLocation());
             if (screen.sneakHint() == null) {
@@ -246,6 +248,10 @@ public final class CursorModule implements VibeModule, Listener {
             return false;
         }
         context.chatInput().cancel(session);
+        if (session.form()) {
+            bedrockScreens.forget(viewer.getUniqueId());
+            context.bedrock().close(viewer.getUniqueId());
+        }
         session.close();
         return true;
     }
@@ -272,7 +278,7 @@ public final class CursorModule implements VibeModule, Listener {
 
     private void tick() {
         for (CursorSession session : new ArrayList<>(sessions.values())) {
-            if (!current(session)) {
+            if (!current(session) || session.form()) {
                 continue;
             }
             try {
@@ -305,7 +311,7 @@ public final class CursorModule implements VibeModule, Listener {
     private void click(Player viewer) {
         UUID viewerId = viewer.getUniqueId();
         CursorSession session = sessions.get(viewerId);
-        if (session == null) {
+        if (session == null || session.form()) {
             return;
         }
         ClickGate gate = gates.computeIfAbsent(viewerId, ignored -> new ClickGate(System::nanoTime, DEBOUNCE_NANOS));
@@ -335,27 +341,13 @@ public final class CursorModule implements VibeModule, Listener {
                         return;
                     }
                     switch (element.widget()) {
-                        case Button button -> run(session, button.click());
                         case ScreenDefinition.TextInput input -> requestInput(session, element, input);
-                        case Toggle toggle -> {
-                            if (toggle.state() != null) {
-                                run(session, toggle.onChange());
-                            } else {
-                                change(session, new Action.ToggleVariable(toggle.variable()), toggle.onChange());
-                            }
-                        }
                         case Slider slider -> {
                             var bounds = element.bounds();
                             setSlider(session, slider, WidgetMath.sliderFraction(
                                     (point.u() - bounds.x()) / bounds.width(), CursorSession.BAR_CELLS), 0);
                         }
-                        case ScrollList ignored -> {
-                            if (hit.entry() != null) {
-                                run(session, hit.entry().button().click());
-                            }
-                        }
-                        default -> {
-                        }
+                        default -> activate(session, element, hit.entry());
                     }
                 });
             }
@@ -405,6 +397,27 @@ public final class CursorModule implements VibeModule, Listener {
         }
     }
 
+    /** What a click or a form choice on a button, toggle or list row does. */
+    private void activate(CursorSession session, ScreenDefinition.Element element, ScreenDefinition.Entry row) {
+        switch (element.widget()) {
+            case Button button -> run(session, button.click());
+            case Toggle toggle -> {
+                if (toggle.state() != null) {
+                    run(session, toggle.onChange());
+                } else {
+                    change(session, new Action.ToggleVariable(toggle.variable()), toggle.onChange());
+                }
+            }
+            case ScrollList ignored -> {
+                if (row != null) {
+                    run(session, row.button().click());
+                }
+            }
+            default -> {
+            }
+        }
+    }
+
     private void requestInput(CursorSession session, ScreenDefinition.Element element, ScreenDefinition.TextInput input) {
         Player viewer = session.viewer();
         context.chatInput().request(viewer, session, session.render(input.prompt()), input.timeout(), (text, movedOn) -> {
@@ -415,15 +428,76 @@ public final class CursorModule implements VibeModule, Listener {
                 context.messages().send(viewer, "menu.input-cancelled");
                 return;
             }
-            var store = context.variables().store();
-            var stored = ChatInput.validate(text, input.maxLength(), input.pattern())
-                    .flatMap(plain -> store.definition(input.variable()).flatMap(definition -> definition.parse(plain)))
-                    .flatMap(value -> store.set(input.variable(), session.variables(), value));
-            if (!stored.isAccepted()) {
-                context.messages().send(viewer, "menu.input-invalid", "reason", stored.problems().getFirst().detail());
-            }
+            store(session, input, text);
             draw(session, viewer.getEyeLocation());
         });
+    }
+
+    private void store(CursorSession session, ScreenDefinition.TextInput input, String text) {
+        var store = context.variables().store();
+        var stored = ChatInput.validate(text, input.maxLength(), input.pattern())
+                .flatMap(plain -> store.definition(input.variable()).flatMap(definition -> definition.parse(plain)))
+                .flatMap(value -> store.set(input.variable(), session.variables(), value));
+        if (!stored.isAccepted()) {
+            context.messages().send(session.viewer(), "menu.input-invalid", "reason",
+                    stored.problems().getFirst().detail());
+        }
+    }
+
+    private final class BedrockActions implements BedrockScreens.Actions {
+        @Override
+        public boolean current(CursorSession session) {
+            return CursorModule.this.current(session);
+        }
+
+        @Override
+        public boolean usable(CursorSession session) {
+            Player viewer = session.viewer();
+            if (!viewer.isOnline() || viewer.isDead() || !mayOpen(viewer, session.screen())) {
+                CursorModule.this.close(viewer);
+                return false;
+            }
+            return true;
+        }
+
+        @Override
+        public boolean test(CursorSession session, Condition condition) {
+            return CursorModule.this.test(session, condition);
+        }
+
+        @Override
+        public void use(CursorSession session, ScreenDefinition.Element element, ScreenDefinition.Entry row) {
+            activate(session, element, row);
+        }
+
+        @Override
+        public void slide(CursorSession session, Slider slider, double value) {
+            var variable = new Operand.Variable(slider.variable());
+            if (session.value(variable).orElse(null) instanceof VariableValue.NumberValue current
+                    && current.value() != value) {
+                change(session, new Action.SetVariable(slider.variable(),
+                        new Operand.Literal(VariableValue.number(value))), slider.onChange());
+            }
+        }
+
+        @Override
+        public void typed(CursorSession session, ScreenDefinition.TextInput input, String text) {
+            store(session, input, text);
+        }
+
+        @Override
+        public void close(Player viewer) {
+            CursorModule.this.close(viewer);
+        }
+
+        @Override
+        public void leave(CursorSession session) {
+            if (sessions.remove(session.viewer().getUniqueId(), session)) {
+                context.chatInput().cancel(session);
+                bedrockScreens.forget(session.viewer().getUniqueId());
+                session.close();
+            }
+        }
     }
 
     private void setSlider(CursorSession session, Slider slider, double fraction, int direction) {
@@ -518,7 +592,7 @@ public final class CursorModule implements VibeModule, Listener {
     public void onHeld(PlayerItemHeldEvent event) {
         Player viewer = event.getPlayer();
         CursorSession session = sessions.get(viewer.getUniqueId());
-        if (session == null) {
+        if (session == null || session.form()) {
             return;
         }
         int direction = WidgetMath.wheelDirection(event.getPreviousSlot(), event.getNewSlot());
@@ -643,9 +717,15 @@ public final class CursorModule implements VibeModule, Listener {
         context.messages().send(session.viewer(), "screen.action-error");
     }
 
+    /** Whether this player has a panel in the world that clicks go to. */
+    private boolean pointing(UUID player) {
+        CursorSession session = sessions.get(player);
+        return session != null && !session.form();
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteract(PlayerInteractEvent event) {
-        if (!sessions.containsKey(event.getPlayer().getUniqueId())) {
+        if (!pointing(event.getPlayer().getUniqueId())) {
             return;
         }
         event.setCancelled(true);
@@ -659,7 +739,7 @@ public final class CursorModule implements VibeModule, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onInteractEntity(PlayerInteractEntityEvent event) {
-        if (sessions.containsKey(event.getPlayer().getUniqueId())) {
+        if (pointing(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
             if (event.getHand() == EquipmentSlot.HAND) {
                 click(event.getPlayer());
@@ -670,7 +750,7 @@ public final class CursorModule implements VibeModule, Listener {
     /** Left-clicking a mob through the panel must not hurt it. */
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onAttack(EntityDamageByEntityEvent event) {
-        if (event.getDamager() instanceof Player attacker && sessions.containsKey(attacker.getUniqueId())) {
+        if (event.getDamager() instanceof Player attacker && pointing(attacker.getUniqueId())) {
             event.setCancelled(true);
             click(attacker);
         }
@@ -678,14 +758,14 @@ public final class CursorModule implements VibeModule, Listener {
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onBreak(BlockBreakEvent event) {
-        if (sessions.containsKey(event.getPlayer().getUniqueId())) {
+        if (pointing(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onPlace(BlockPlaceEvent event) {
-        if (sessions.containsKey(event.getPlayer().getUniqueId())) {
+        if (pointing(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
         }
     }
@@ -693,7 +773,7 @@ public final class CursorModule implements VibeModule, Listener {
     @EventHandler(priority = EventPriority.HIGHEST)
     public void onSwing(PlayerAnimationEvent event) {
         if (event.getAnimationType() == PlayerAnimationType.ARM_SWING
-                && sessions.containsKey(event.getPlayer().getUniqueId())) {
+                && pointing(event.getPlayer().getUniqueId())) {
             event.setCancelled(true);
             click(event.getPlayer());
         }
