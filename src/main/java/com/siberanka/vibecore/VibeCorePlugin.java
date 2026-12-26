@@ -9,6 +9,7 @@ import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.pack.Coverage;
 import com.siberanka.vibecore.editor.EditorModule;
 import com.siberanka.vibecore.editor.DesignEditor;
+import com.siberanka.vibecore.admin.AdminHub;
 import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.badge.BadgeModule;
@@ -73,6 +74,7 @@ public final class VibeCorePlugin extends JavaPlugin {
     private Messages messages;
     private VariableService variables;
     private AdminPanel panel;
+    private AdminHub hub;
 
     @Override
     public void onEnable() {
@@ -124,6 +126,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel, bedrock::player);
         var chatInput = new ChatInput(this, tasks, messages, () -> state.get().settings().inputGraceMillis());
         getServer().getPluginManager().registerEvents(chatInput, this);
+        hub = new AdminHub(this, messages, chatInput);
+        getServer().getPluginManager().registerEvents(hub, this);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
                 () -> state.get().settings().shop().currencies(), bedrock);
         modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands(),
@@ -211,6 +215,9 @@ public final class VibeCorePlugin extends JavaPlugin {
     @Override
     public void onDisable() {
         placeholderValues = null;
+        if (hub != null) {
+            hub.closeAll();
+        }
         if (modules != null) {
             modules.stopAll();
         }
@@ -244,6 +251,10 @@ public final class VibeCorePlugin extends JavaPlugin {
 
     public boolean reloading() {
         return reloading.get();
+    }
+
+    public AdminHub hub() {
+        return hub;
     }
 
     public AdminPanel panel() {

@@ -40,8 +40,12 @@ public enum AdminAction {
         return has.test(PANEL) && permissions.stream().allMatch(has);
     }
 
-    public static boolean manageable(ModuleId module) {
-        return module != ModuleId.EDITOR && module != ModuleId.BEDROCK;
+    /**
+     * The right a module needs on top of the module permission. The editor changes design files, some of
+     * which run commands, so switching it on stays with its administrators.
+     */
+    public static boolean mayManage(String module, Predicate<String> has) {
+        return !module.equals(ModuleId.EDITOR.key()) || has.test("vibecore.editor.admin");
     }
 
     public static boolean setting(CoreSettings settings, String key) {
@@ -69,8 +73,7 @@ public enum AdminAction {
         }
         String value = args.getOrDefault(action.argument, "");
         boolean valid = switch (action) {
-            case MODULE_ENABLE, MODULE_DISABLE, MODULE_TOGGLE -> ModuleId.fromKey(value)
-                    .filter(AdminAction::manageable).isPresent();
+            case MODULE_ENABLE, MODULE_DISABLE, MODULE_TOGGLE -> ModuleId.fromKey(value).isPresent();
             case SETTING_TOGGLE -> SETTINGS.contains(value);
             case LOCALE -> LOCALES.contains(value);
             default -> value.isEmpty();

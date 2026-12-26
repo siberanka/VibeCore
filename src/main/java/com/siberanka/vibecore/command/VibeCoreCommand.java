@@ -13,6 +13,7 @@ import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
+import org.bukkit.entity.Player;
 
 /**
  * Root {@code /vibecore} command. Help and tab completion list only the
@@ -22,6 +23,7 @@ import org.bukkit.command.TabExecutor;
 public final class VibeCoreCommand implements TabExecutor {
 
     private enum Subcommand {
+        ADMIN("admin", "vibecore.admin.panel"),
         PANEL("panel", "vibecore.admin.panel"),
         HELP("help", "vibecore.command.help"),
         STATUS("status", "vibecore.admin.status"),
@@ -96,6 +98,13 @@ public final class VibeCoreCommand implements TabExecutor {
             return true;
         }
         switch (subcommand) {
+            case ADMIN -> {
+                if (sender instanceof Player player) {
+                    plugin.hub().open(player);
+                } else {
+                    plugin.panel().command(sender, new String[0]);
+                }
+            }
             case PANEL -> plugin.panel().command(sender, Arrays.copyOfRange(args, 1, args.length));
             case HELP -> help(sender);
             case STATUS -> status(sender);

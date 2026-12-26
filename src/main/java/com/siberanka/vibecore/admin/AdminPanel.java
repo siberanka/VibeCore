@@ -27,6 +27,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
@@ -72,31 +73,43 @@ public final class AdminPanel {
                 case "toggle" -> "module-toggle";
                 default -> "";
             };
-            execute(sender, Map.of("action", action, "module", args[1]), null, true);
+            execute(sender, Map.of("action", action, "module", args[1]), null, fromCommand(sender));
         } else if (args.length == 3 && args[0].equals("setting")
                 && List.of("on", "off", "toggle").contains(args[2])) {
-            execute(sender, Map.of("action", "setting-toggle", "setting", args[1]), args[2], true);
+            execute(sender, Map.of("action", "setting-toggle", "setting", args[1]), args[2], fromCommand(sender));
         } else if (args.length == 2 && args[0].equals("locale")) {
-            execute(sender, Map.of("action", "locale", "value", args[1]), null, true);
+            execute(sender, Map.of("action", "locale", "value", args[1]), null, fromCommand(sender));
         } else if (args.length == 1 && BUTTONS.stream().anyMatch(action -> action.key().equals(args[0]))) {
-            execute(sender, Map.of("action", args[0]), null, true);
+            execute(sender, Map.of("action", args[0]), null, fromCommand(sender));
         } else {
             messages.send(sender, "panel.usage");
         }
     }
 
     public void effect(Player viewer, Map<String, String> args) {
-        execute(viewer, args, null, false);
+        boolean reopen = cursor().filter(module -> module.isOpen(viewer, SCREEN)).isPresent();
+        execute(viewer, args, null, target -> refresh(target, reopen));
     }
 
-    private void execute(CommandSender sender, Map<String, String> args, String settingMode, boolean fromCommand) {
+    /** The same actions for the admin hub, which redraws itself with {@code applied} once a change is active. */
+    public void fromHub(Player viewer, Map<String, String> args, Runnable applied) {
+        execute(viewer, args, null, target -> applied.run());
+    }
+
+    private Consumer<CommandSender> fromCommand(CommandSender sender) {
+        return target -> refresh(target, sender instanceof Player);
+    }
+
+    private void execute(CommandSender sender, Map<String, String> args, String settingMode,
+                         Consumer<CommandSender> applied) {
         var parsed = AdminAction.parse("admin", args);
         if (!parsed.isAccepted()) {
             messages.send(sender, "panel.usage");
             return;
         }
         var request = parsed.orThrow();
-        if (!request.action().allowed(sender::hasPermission)) {
+        if (!request.action().allowed(sender::hasPermission)
+                || !AdminAction.mayManage(request.value(), sender::hasPermission)) {
             messages.send(sender, "command.no-permission");
             return;
         }
@@ -104,8 +117,6 @@ public final class AdminPanel {
             messages.send(sender, "reload.in-progress");
             return;
         }
-        boolean reopen = sender instanceof Player viewer
-                && (cursor().filter(module -> module.isOpen(viewer, SCREEN)).isPresent() || fromCommand);
         switch (request.action()) {
             case MODULE_ENABLE, MODULE_DISABLE, MODULE_TOGGLE -> {
                 String key = ModuleId.fromKey(request.value()).orElseThrow().key();
@@ -114,13 +125,13 @@ public final class AdminPanel {
                     case MODULE_DISABLE -> "off";
                     default -> "toggle";
                 };
-                change(sender, "modules." + key, boolUpdate(mode), reopen);
+                change(sender, "modules." + key, boolUpdate(mode), applied);
             }
-            case SETTING_TOGGLE -> change(sender, request.value(), boolUpdate(settingMode), reopen);
-            case LOCALE -> change(sender, "locale", old -> request.value(), reopen);
+            case SETTING_TOGGLE -> change(sender, request.value(), boolUpdate(settingMode), applied);
+            case LOCALE -> change(sender, "locale", old -> request.value(), applied);
             case RELOAD -> {
                 plugin.getLogger().info("Admin panel: " + sender.getName() + " requested reload");
-                plugin.reload(sender, loader::load, target -> refresh(target, reopen));
+                plugin.reload(sender, loader::load, applied);
             }
             case PACK_BUILD, PACK_SEND_ALL -> {
                 plugin.getLogger().info("Admin panel: " + sender.getName() + " requested " + request.action().key());
@@ -143,9 +154,10 @@ public final class AdminPanel {
         };
     }
 
-    private void change(CommandSender sender, String key, UnaryOperator<String> update, boolean reopen) {
+    private void change(CommandSender sender, String key, UnaryOperator<String> update,
+                        Consumer<CommandSender> applied) {
         String actor = sender.getName();
-        plugin.reload(sender, () -> editConfig(key, update, actor), target -> refresh(target, reopen));
+        plugin.reload(sender, () -> editConfig(key, update, actor), applied);
     }
 
     private Result<CoreState> editConfig(String key, UnaryOperator<String> update, String actor) {
@@ -191,14 +203,13 @@ public final class AdminPanel {
         sender.sendMessage(messages.render(locale, "panel.title"));
         for (ModuleId id : ModuleId.values()) {
             Component label = Component.text(id.key() + "  ").append(moduleText(id));
-            boolean canToggle = AdminAction.manageable(id) && AdminAction.MODULE_TOGGLE.allowed(sender::hasPermission);
+            boolean canToggle = AdminAction.MODULE_TOGGLE.allowed(sender::hasPermission)
+                    && AdminAction.mayManage(id.key(), sender::hasPermission);
             Component reason = moduleReason(id);
             if (clickable) {
                 sender.sendMessage(control(label, reason, canToggle ? "module " + id.key() + " toggle" : null));
             } else {
-                if (AdminAction.manageable(id)) {
-                    label = label.append(Component.text("  (")).append(reason).append(Component.text(")"));
-                }
+                label = label.append(Component.text("  (")).append(reason).append(Component.text(")"));
                 sender.sendMessage(label);
             }
         }
@@ -257,12 +268,11 @@ public final class AdminPanel {
     }
 
     Component moduleText(ModuleId id) {
-        ModuleState state = AdminAction.manageable(id) ? plugin.modules().status(id).state() : ModuleState.NOT_IMPLEMENTED;
-        return stateText(state);
+        return stateText(plugin.modules().status(id).state());
     }
 
     Component moduleReason(ModuleId id) {
-        return AdminAction.manageable(id) ? Component.text(plugin.modules().status(id).reason()) : moduleText(id);
+        return Component.text(plugin.modules().status(id).reason());
     }
 
     Component settingText(String key) {

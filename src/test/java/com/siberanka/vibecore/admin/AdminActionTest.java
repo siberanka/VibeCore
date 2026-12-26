@@ -27,11 +27,19 @@ class AdminActionTest {
                 parse(Map.of("action", "module-enable", "module", "cursor")).action());
         assertEquals("tr", parse(Map.of("action", "locale", "value", "tr")).value());
         assertEquals(AdminAction.DIAGNOSTICS, parse(Map.of("action", "diagnostics")).action());
-        for (Map<String, String> args : List.of(Map.of("action", "module-enable", "module", "editor"),
+        for (Map<String, String> args : List.of(Map.of("action", "module-enable", "module", "typo"),
                 Map.of("action", "module-toggle"), Map.of("action", "unknown"), Map.of("action", "reload", "value", "en"),
                 Map.of("action", "locale", "value", "en-US"), Map.of("action", "setting-toggle", "setting", "workers.threads"))) {
             assertFalse(AdminAction.parse("emit", args).isAccepted(), args.toString());
         }
+    }
+
+    @Test
+    void editorModuleNeedsItsAdminRight() {
+        assertEquals("editor", parse(Map.of("action", "module-toggle", "module", "editor")).value());
+        assertFalse(AdminAction.mayManage("editor", node -> !node.equals("vibecore.editor.admin")));
+        assertTrue(AdminAction.mayManage("editor", node -> true));
+        assertTrue(AdminAction.mayManage("menu", node -> false));
     }
 
     @Test

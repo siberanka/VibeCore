@@ -340,7 +340,7 @@ public final class MenuFile {
     }
 
     /** The text as lines, keeping its line endings. */
-    private static final class Lines {
+    static final class Lines {
 
         private final List<String> lines;
         private final String end;
@@ -348,6 +348,10 @@ public final class MenuFile {
         Lines(String text) {
             end = text.contains("\r\n") ? "\r\n" : "\n";
             lines = new ArrayList<>(text.lines().toList());
+        }
+
+        List<String> lines() {
+            return lines;
         }
 
         String text() {

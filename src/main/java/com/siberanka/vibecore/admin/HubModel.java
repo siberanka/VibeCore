@@ -1,0 +1,478 @@
+package com.siberanka.vibecore.admin;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Predicate;
+
+/**
+ * What the admin hub shows and what each click does, without any server types.
+ * Every action is a VibeCore command run as the viewer, or one of the admin
+ * panel actions, so the permission check of that command applies on every
+ * click; the buttons only leave out what the viewer could not do anyway.
+ */
+public final class HubModel {
+
+    public static final int SIZE = 54;
+    static final int PER_PAGE = 45;
+    private static final int BACK = 45;
+    private static final int PREVIOUS = 48;
+    private static final int NEXT = 50;
+    private static final int CLOSE = 53;
+
+    public enum Section {
+        HOME, MENUS, SHOPS, HUD, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
+        SETTINGS, PLAYERS, CONFIRM
+    }
+
+    /**
+     * @param argument the draft of a draft page, or the command of a player or confirm page
+     * @param back     the page the back button returns to, or null
+     */
+    public record Page(Section section, String argument, int index, Page back) {
+        public static final Page HOME = new Page(Section.HOME, "", 0, null);
+
+        public Page open(Section next, String value) {
+            return new Page(next, value, 0, this);
+        }
+
+        Page turn(int to) {
+            return new Page(section, argument, to, back);
+        }
+    }
+
+    public sealed interface Action {
+        /** Shows another hub page. */
+        record Open(Page page) implements Action { }
+
+        /** Runs a command and stays in the hub. */
+        record Run(String command) implements Action { }
+
+        /** Closes the hub first: the command answers in chat or opens another interface. */
+        record Leave(String command) implements Action { }
+
+        /** Asks for a line of chat that replaces {@code {input}} in the command. */
+        record Ask(String prompt, String command, String pattern, boolean stay) implements Action { }
+
+        /** An admin panel action: module, setting, locale or reload. */
+        record Panel(Map<String, String> arguments) implements Action { }
+
+        record Close() implements Action { }
+    }
+
+    /** A message key with its placeholders, or with {@code key} null a literal text. */
+    public record Label(String key, List<String> arguments) {
+        public static Label of(String key, String... arguments) {
+            return new Label(key, List.of(arguments));
+        }
+
+        public static Label literal(String text) {
+            return new Label(null, List.of(text));
+        }
+    }
+
+    /** One button; a null action means that click does nothing. */
+    public record Button(int slot, String icon, Label name, List<Label> lore, Action left, Action right,
+                         Action shift, Action drop) {
+    }
+
+    public record Module(String key, String state, boolean enabled) {
+    }
+
+    public record Entry(String id, String detail) {
+    }
+
+    /** What the server holds at the moment a page is built. */
+    public interface Data {
+        List<Module> modules();
+
+        boolean running(String module);
+
+        /** Ids of one kind: menus, shops, huds, popups, designs, badges, screens, drafts, players. */
+        List<String> ids(String kind);
+
+        List<Entry> placements();
+
+        boolean setting(String key);
+
+        String locale();
+    }
+
+    private final Data data;
+    private final Predicate<String> has;
+    private final List<Button> buttons = new ArrayList<>();
+
+    private HubModel(Data data, Predicate<String> has) {
+        this.data = data;
+        this.has = has;
+    }
+
+    /** The buttons of a page; an empty list when the viewer may not see the hub at all. */
+    public static List<Button> build(Page page, Data data, Predicate<String> has) {
+        if (!has.test(AdminAction.PANEL) || !allowed(page.section(), has)) {
+            return List.of();
+        }
+        HubModel model = new HubModel(data, has);
+        model.page(page);
+        if (page.back() != null) {
+            model.button(BACK, "arrow", Label.of("hub.back"), new Action.Open(page.back()));
+        }
+        model.button(CLOSE, "barrier", Label.of("hub.close"), new Action.Close());
+        return List.copyOf(model.buttons);
+    }
+
+    /** Whether the viewer may look at a section; its actions are checked again by their commands. */
+    public static boolean allowed(Section section, Predicate<String> has) {
+        return switch (section) {
+            case HOME, PLAYERS, CONFIRM -> true;
+            case MENUS -> has.test("vibecore.menu.list");
+            case SHOPS -> has.test("vibecore.shop.list");
+            case HUD -> has.test("vibecore.hud.others") || has.test("vibecore.popup");
+            case HOLOGRAMS, PLACEMENTS -> has.test("vibecore.hologram");
+            case BADGES -> has.test("vibecore.badge");
+            case PACK -> has.test("vibecore.pack.status");
+            case SCREENS -> has.test("vibecore.screen.list");
+            case EDITOR, DRAFT, DRAFT_MENUS -> has.test("vibecore.editor.use");
+            case SETTINGS -> has.test("vibecore.admin.settings");
+        };
+    }
+
+    private void page(Page page) {
+        switch (page.section()) {
+            case HOME -> home(page);
+            case MENUS -> menus(page);
+            case SHOPS -> shops(page);
+            case HUD -> huds(page);
+            case HOLOGRAMS -> holograms(page);
+            case PLACEMENTS -> placements(page);
+            case BADGES -> entries(page, "badge", data.ids("badges"), "name_tag", (slot, id) -> add(slot, "name_tag",
+                    Label.literal(id), lore("hub.badge.preview"), leave("vibecore badge preview " + id), null,
+                    null, null));
+            case PACK -> pack(page);
+            case SCREENS -> screens(page);
+            case EDITOR -> editor(page);
+            case DRAFT -> draft(page);
+            case DRAFT_MENUS -> draftMenus(page);
+            case SETTINGS -> settings();
+            case PLAYERS -> players(page);
+            case CONFIRM -> {
+                button(20, "lime_concrete", Label.of("hub.confirm.yes"), new Action.Run(page.argument()));
+                add(24, "red_concrete", Label.of("hub.confirm.no"), List.of(), new Action.Open(page.back()), null,
+                        null, null);
+                add(4, "paper", Label.literal("/" + page.argument()), lore("hub.confirm.question"), null, null,
+                        null, null);
+            }
+        }
+    }
+
+    private void home(Page page) {
+        record Tile(int slot, String icon, Section section, String module) { }
+        List<Tile> tiles = List.of(
+                new Tile(10, "chest", Section.MENUS, "menu"), new Tile(11, "emerald", Section.SHOPS, "menu"),
+                new Tile(12, "clock", Section.HUD, "hud"), new Tile(13, "end_crystal", Section.HOLOGRAMS, "hologram"),
+                new Tile(14, "name_tag", Section.BADGES, "badge"), new Tile(15, "painting", Section.PACK, "pack"),
+                new Tile(16, "compass", Section.SCREENS, "cursor"),
+                new Tile(22, "writable_book", Section.EDITOR, "editor"));
+        for (Tile tile : tiles) {
+            if (!allowed(tile.section(), has)) {
+                continue;
+            }
+            boolean running = data.running(tile.module());
+            add(tile.slot(), tile.icon(), Label.of("hub.section." + key(tile.section())),
+                    lore(running ? "hub.open" : "hub.module-off"),
+                    running ? new Action.Open(page.open(tile.section(), "")) : null, null, null, null);
+        }
+        int slot = 28;
+        for (Module module : data.modules()) {
+            boolean may = has.test("vibecore.admin.modules") && AdminAction.mayManage(module.key(), has);
+            add(slot, module.enabled() ? "lime_dye" : "gray_dye",
+                    Label.of("hub.module.name", "module", module.key()),
+                    List.of(Label.of("hub.module.state", "state", module.state()),
+                            Label.of(may ? "hub.module.toggle" : "hub.module.locked")),
+                    may ? panel("module-toggle", "module", module.key()) : null, null, null, null);
+            slot = slot == 34 ? 37 : slot + 1;
+        }
+        if (allowed(Section.SETTINGS, has)) {
+            button(46, "comparator", Label.of("hub.section.settings"),
+                    new Action.Open(page.open(Section.SETTINGS, "")));
+        }
+        if (has.test("vibecore.admin.reload")) {
+            button(47, "redstone", Label.of("hub.reload"), panel("reload"));
+        }
+        if (has.test("vibecore.admin.diagnostics")) {
+            button(48, "spyglass", Label.of("hub.diagnostics"), leave("vibecore diagnostics"));
+        }
+        if (has.test("vibecore.admin.status")) {
+            button(49, "book", Label.of("hub.status"), leave("vibecore status"));
+        }
+    }
+
+    private void menus(Page page) {
+        entries(page, "menu", data.ids("menus"), "chest", (slot, id) -> {
+            List<Label> lore = new ArrayList<>(lore("hub.click.open-self"));
+            Action right = null;
+            if (has.test("vibecore.menu.open.others")) {
+                lore.add(Label.of("hub.click.open-player"));
+                right = pick(page, "vibecore menu open " + id + " {player}");
+            }
+            Action shift = null;
+            if (data.running("editor") && has.test("vibecore.editor.edit")) {
+                lore.add(Label.of("hub.click.edit-layout"));
+                shift = leave("vibecore editor menu hub " + id);
+            }
+            add(slot, "chest", Label.literal(id), lore, leave("vibecore menu open " + id), right, shift, null);
+        });
+    }
+
+    private void shops(Page page) {
+        entries(page, "shop", data.ids("shops"), "emerald", (slot, id) -> {
+            List<Label> lore = new ArrayList<>(lore("hub.click.open-self"));
+            Action right = null;
+            if (has.test("vibecore.shop.open.others")) {
+                lore.add(Label.of("hub.click.open-player"));
+                right = pick(page, "vibecore shop open " + id + " {player}");
+            }
+            Action shift = null;
+            if (has.test("vibecore.shop.export")) {
+                lore.add(Label.of("hub.click.export"));
+                shift = new Action.Run("vibecore shop export " + id);
+            }
+            add(slot, "emerald", Label.literal(id), lore, leave("vibecore shop open " + id), right, shift, null);
+        });
+        button(46, "ender_chest", Label.of("hub.shop.hub"), leave("vibecore shop"));
+        if (has.test("vibecore.shop.log")) {
+            button(47, "book", Label.of("hub.shop.log"), leave("vibecore shop log"));
+        }
+    }
+
+    private void huds(Page page) {
+        List<String> ids = new ArrayList<>(data.ids("huds").stream().map(id -> "hud " + id).toList());
+        if (has.test("vibecore.popup")) {
+            data.ids("popups").forEach(id -> ids.add("popup " + id));
+        }
+        entries(page, "hud", ids, "clock", (slot, entry) -> {
+            String id = entry.substring(entry.indexOf(' ') + 1);
+            if (entry.startsWith("hud ")) {
+                List<Label> lore = new ArrayList<>(lore("hub.click.show-self"));
+                Action right = null;
+                if (has.test("vibecore.hud.others")) {
+                    lore.add(Label.of("hub.click.show-player"));
+                    right = pick(page, "vibecore hud show " + id + " {player}");
+                }
+                add(slot, "clock", Label.literal(id), lore, new Action.Run("vibecore hud show " + id), right,
+                        null, null);
+            } else {
+                List<Label> lore = new ArrayList<>(lore("hub.click.send-player"));
+                Action shift = null;
+                if (has.test("vibecore.popup.all")) {
+                    lore.add(Label.of("hub.click.send-all"));
+                    shift = confirm(page, "vibecore popup " + id + " *");
+                }
+                add(slot, "paper", Label.literal(id), lore,
+                        pick(page, "vibecore popup " + id + " {player}"), null, shift, null);
+            }
+        });
+        button(46, "gray_dye", Label.of("hub.hud.hide"), new Action.Run("vibecore hud hide"));
+        button(47, "lime_dye", Label.of("hub.hud.reset"), new Action.Run("vibecore hud reset"));
+        button(49, "spyglass", Label.of("hub.hud.who"), leave("vibecore hud who"));
+        if (has.test("vibecore.hud.others")) {
+            button(51, "player_head", Label.of("hub.hud.reset-player"),
+                    pick(page, "vibecore hud reset {player}"));
+        }
+    }
+
+    private void holograms(Page page) {
+        entries(page, "design", data.ids("designs"), "end_crystal", (slot, id) -> add(slot, "end_crystal",
+                Label.literal(id), lore("hub.click.place"), new Action.Run("vibecore hologram place " + id), null,
+                null, null));
+        button(46, "armor_stand", Label.of("hub.hologram.placements"),
+                new Action.Open(page.open(Section.PLACEMENTS, "")));
+        if (has.test("vibecore.hologram.wand")) {
+            button(47, "blaze_rod", Label.of("hub.hologram.wand"), leave("vibecore hologram wand"));
+        }
+        button(49, "compass", Label.of("hub.hologram.nearest"), leave("vibecore hologram nearest"));
+        button(51, "feather", Label.of("hub.hologram.undo"), new Action.Run("vibecore hologram undo"));
+    }
+
+    private void placements(Page page) {
+        List<Entry> placed = data.placements();
+        Map<String, Entry> byId = new LinkedHashMap<>();
+        placed.forEach(entry -> byId.put(entry.id(), entry));
+        entries(page, "placement", List.copyOf(byId.keySet()), "armor_stand", (slot, id) -> add(slot, "armor_stand",
+                Label.literal(id), List.of(Label.literal(byId.get(id).detail()), Label.of("hub.click.teleport"),
+                        Label.of("hub.click.move-here"), Label.of("hub.click.remove")),
+                leave("vibecore hologram tp " + id), new Action.Run("vibecore hologram move " + id), null,
+                confirm(page, "vibecore hologram remove " + id)));
+    }
+
+    private void pack(Page page) {
+        button(4, "painting", Label.of("hub.pack.status"), leave("vibecore pack status"));
+        if (has.test("vibecore.pack.build")) {
+            button(19, "anvil", Label.of("hub.pack.build"), new Action.Run("vibecore pack build"));
+        }
+        if (has.test("vibecore.pack.send")) {
+            button(20, "hopper", Label.of("hub.pack.send-self"), new Action.Run("vibecore pack send"));
+            add(21, "player_head", Label.of("hub.pack.send-player"), List.of(),
+                    pick(page, "vibecore pack send {player}"), null, null, null);
+            if (has.test("vibecore.pack.send.all")) {
+                button(22, "beacon", Label.of("hub.pack.send-all"), confirm(page, "vibecore pack send *"));
+            }
+        }
+        if (has.test("vibecore.pack.history")) {
+            button(23, "book", Label.of("hub.pack.history"), leave("vibecore pack history"));
+            button(24, "feather", Label.of("hub.pack.undo"), confirm(page, "vibecore pack undo"));
+            button(25, "spectral_arrow", Label.of("hub.pack.redo"), confirm(page, "vibecore pack redo"));
+        }
+        if (has.test("vibecore.admin.settings")) {
+            packSettings(38);
+        }
+    }
+
+    private void packSettings(int first) {
+        int slot = first;
+        for (String setting : AdminAction.SETTINGS) {
+            boolean on = data.setting(setting);
+            add(slot, on ? "lime_dye" : "gray_dye", Label.of("hub.setting." + setting.replace('.', '-')),
+                    lore(on ? "hub.setting.on" : "hub.setting.off"), panel("setting-toggle", "setting", setting),
+                    null, null, null);
+            slot += 2;
+        }
+    }
+
+    private void screens(Page page) {
+        entries(page, "screen", data.ids("screens"), "compass", (slot, id) -> {
+            List<Label> lore = new ArrayList<>(lore("hub.click.open-self"));
+            Action right = null;
+            if (has.test("vibecore.screen.open.others")) {
+                lore.add(Label.of("hub.click.open-player"));
+                right = pick(page, "vibecore screen open " + id + " {player}");
+            }
+            add(slot, "compass", Label.literal(id), lore, leave("vibecore screen open " + id), right, null, null);
+        });
+        button(46, "barrier", Label.of("hub.screen.close"), new Action.Run("vibecore screen close"));
+        if (has.test("vibecore.screen.close.others")) {
+            button(47, "player_head", Label.of("hub.screen.close-player"),
+                    pick(page, "vibecore screen close {player}"));
+        }
+    }
+
+    private void editor(Page page) {
+        entries(page, "draft", data.ids("drafts"), "writable_book", (slot, name) -> add(slot, "writable_book",
+                Label.literal(name), lore("hub.open"), new Action.Open(page.open(Section.DRAFT, name)), null,
+                null, null));
+        if (has.test("vibecore.editor.edit")) {
+            button(46, "anvil", Label.of("hub.editor.new"), new Action.Ask("hub.editor.name-prompt",
+                    "vibecore editor new {input}", "[a-z0-9_-]{1,32}", true));
+        }
+        button(47, "clock", Label.of("hub.editor.history"), leave("vibecore editor history"));
+        if (has.test("vibecore.editor.apply")) {
+            button(49, "feather", Label.of("hub.editor.undo"), leave("vibecore editor undo"));
+            button(51, "spectral_arrow", Label.of("hub.editor.redo"), leave("vibecore editor redo"));
+        }
+    }
+
+    private void draft(Page page) {
+        String name = page.argument();
+        add(4, "writable_book", Label.literal(name), List.of(), null, null, null, null);
+        button(19, "paper", Label.of("hub.draft.status"), leave("vibecore editor status " + name));
+        button(20, "map", Label.of("hub.draft.diff"), leave("vibecore editor diff " + name));
+        button(21, "spyglass", Label.of("hub.draft.validate"), leave("vibecore editor validate " + name));
+        if (has.test("vibecore.editor.apply")) {
+            button(23, "lime_concrete", Label.of("hub.draft.apply"), leave("vibecore editor apply " + name));
+        }
+        if (has.test("vibecore.editor.edit")) {
+            button(24, "repeater", Label.of("hub.draft.rebase"), new Action.Run("vibecore editor rebase " + name));
+            button(25, "lava_bucket", Label.of("hub.draft.discard"),
+                    confirm(page.back(), "vibecore editor discard " + name));
+            button(31, "chest", Label.of("hub.draft.menus"),
+                    new Action.Open(page.open(Section.DRAFT_MENUS, name)));
+        }
+    }
+
+    private void draftMenus(Page page) {
+        String draft = page.argument();
+        entries(page, "menu", data.ids("menus"), "chest",
+                (slot, id) -> add(slot, "chest", Label.literal(id), lore("hub.click.edit-layout-open"),
+                        leave("vibecore editor menu " + draft + " " + id), null, null, null));
+        button(46, "anvil", Label.of("hub.draft.new-menu"), new Action.Ask("hub.draft.menu-prompt",
+                "vibecore editor menu " + draft + " {input} 3", "[a-z0-9_-]{1,48}", false));
+    }
+
+    private void settings() {
+        for (String locale : AdminAction.LOCALES) {
+            boolean current = data.locale().equals(locale);
+            add(locale.equals("en") ? 20 : 24, current ? "lime_banner" : "white_banner",
+                    Label.of("hub.locale." + locale), current ? lore("hub.locale.current") : List.of(),
+                    panel("locale", "value", locale), null, null, null);
+        }
+        packSettings(29);
+    }
+
+    private void players(Page page) {
+        entries(page, "player", data.ids("players"), "player_head", (slot, name) -> add(slot, "player_head",
+                Label.literal(name), List.of(), new Action.Run(page.argument().replace("{player}", name)), null,
+                null, null));
+    }
+
+    private interface Renderer {
+        void add(int slot, String id);
+    }
+
+    private void entries(Page page, String kind, List<String> ids, String icon, Renderer renderer) {
+        int pages = Math.max(1, (ids.size() + PER_PAGE - 1) / PER_PAGE);
+        int index = Math.max(0, Math.min(page.index(), pages - 1));
+        if (ids.isEmpty()) {
+            add(22, "cobweb", Label.of("hub.empty"), List.of(), null, null, null, null);
+        }
+        int slot = 0;
+        for (String id : ids.subList(index * PER_PAGE, Math.min(ids.size(), (index + 1) * PER_PAGE))) {
+            renderer.add(slot++, id);
+        }
+        if (index > 0) {
+            button(PREVIOUS, "spectral_arrow", Label.of("hub.previous"), new Action.Open(page.turn(index - 1)));
+        }
+        if (index < pages - 1) {
+            button(NEXT, "tipped_arrow", Label.of("hub.next"), new Action.Open(page.turn(index + 1)));
+        }
+    }
+
+    /** The player list, which runs the command for the chosen player and returns to {@code page}. */
+    private static Action pick(Page page, String command) {
+        return new Action.Open(page.open(Section.PLAYERS, command));
+    }
+
+    private static Action confirm(Page page, String command) {
+        return new Action.Open(page.open(Section.CONFIRM, command));
+    }
+
+    private static Action leave(String command) {
+        return new Action.Leave(command);
+    }
+
+    private static Action panel(String action, String... argument) {
+        Map<String, String> arguments = new LinkedHashMap<>();
+        arguments.put("action", action);
+        if (argument.length == 2) {
+            arguments.put(argument[0], argument[1]);
+        }
+        return new Action.Panel(arguments);
+    }
+
+    private static String key(Section section) {
+        return section.name().toLowerCase(java.util.Locale.ROOT);
+    }
+
+    private static List<Label> lore(String key) {
+        return List.of(Label.of(key));
+    }
+
+    private void button(int slot, String icon, Label name, Action action) {
+        add(slot, icon, name, List.of(), action, null, null, null);
+    }
+
+    private void add(int slot, String icon, Label name, List<Label> lore, Action left, Action right,
+                     Action shift, Action drop) {
+        buttons.add(new Button(slot, icon, name, lore, left, right, shift, drop));
+    }
+}
