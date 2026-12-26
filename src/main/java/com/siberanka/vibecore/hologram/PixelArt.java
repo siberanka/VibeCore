@@ -25,17 +25,53 @@ public final class PixelArt {
         return out.build();
     }
 
-    /** One row; a cell less than half opaque is left empty. */
+    /**
+     * One row; a cell less than half opaque is left empty. The font is set once and cells of one colour share a
+     * component, which keeps the text small on the wire.
+     */
     public static Component row(int[] cells, int width, int y, GlyphIndex glyphs) {
-        Component pixel = glyphs.component(PackSource.PIXEL).orElse(Component.text("#"));
-        Component joint = glyphs.space(-1);
-        Component gap = glyphs.space(10);
-        TextComponent.Builder out = Component.text().decoration(TextDecoration.ITALIC, false);
-        for (int x = 0; x < width; x++) {
+        String pixel = glyphs.characters(PackSource.PIXEL).orElse("#") + glyphs.shift(-1);
+        String gap = glyphs.shift(10);
+        TextComponent.Builder out = Component.text().font(GlyphIndex.FONT)
+                .decoration(TextDecoration.ITALIC, false);
+        for (int x = 0; x < width; ) {
             int color = cells[y * width + x];
-            out.append(color >>> 24 < 128 ? gap
-                    : Component.textOfChildren(pixel.color(TextColor.color(color & 0xFFFFFF)), joint));
+            boolean empty = color >>> 24 < 128;
+            StringBuilder run = new StringBuilder();
+            for (; x < width && (empty ? cells[y * width + x] >>> 24 < 128
+                    : cells[y * width + x] == color); x++) {
+                run.append(empty ? gap : pixel);
+            }
+            out.append(empty ? Component.text(run.toString())
+                    : Component.text(run.toString(), TextColor.color(color & 0xFFFFFF)));
         }
         return out.build();
+    }
+
+    /**
+     * Two rows of 5 font pixel cells in one line of item lore, {@code y} and the one below it. Lore lines are
+     * 10 pixels apart, so half-size cells keep a preview small enough for a tooltip.
+     */
+    public static Component halfRows(int[] cells, int width, int y, GlyphIndex glyphs) {
+        String top = glyphs.characters(PackSource.HALF_TOP).orElse("\u2580");
+        String bottom = glyphs.characters(PackSource.HALF_BOTTOM).orElse("\u2584");
+        String back = glyphs.shift(-6);
+        String joint = glyphs.shift(-1);
+        TextComponent.Builder out = Component.text().font(GlyphIndex.FONT)
+                .decoration(TextDecoration.ITALIC, false);
+        for (int x = 0; x < width; x++) {
+            int upper = cells[y * width + x];
+            int lower = (y + 1) * width + x < cells.length ? cells[(y + 1) * width + x] : 0;
+            out.append(half(upper, top, glyphs));
+            out.append(Component.text(back));
+            out.append(half(lower, bottom, glyphs));
+            out.append(Component.text(joint));
+        }
+        return out.build();
+    }
+
+    private static Component half(int color, String square, GlyphIndex glyphs) {
+        return color >>> 24 < 128 ? Component.text(glyphs.shift(6))
+                : Component.text(square, TextColor.color(color & 0xFFFFFF));
     }
 }

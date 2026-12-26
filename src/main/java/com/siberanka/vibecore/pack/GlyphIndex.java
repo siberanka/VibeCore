@@ -16,7 +16,7 @@ import net.kyori.adventure.text.format.NamedTextColor;
  */
 public final class GlyphIndex {
 
-    private static final Key FONT = Key.key(PackCompiler.NAMESPACE, "glyphs");
+    public static final Key FONT = Key.key(PackCompiler.NAMESPACE, "glyphs");
     private volatile Map<String, Integer> glyphs = Map.of();
     private volatile Map<Integer, Integer> spaces = Map.of();
     private volatile Map<String, PackCompiler.Backdrop> backgrounds = Map.of();
@@ -95,6 +95,16 @@ public final class GlyphIndex {
     public Optional<Component> component(String id) {
         Integer code = glyphs.get(id);
         return code == null ? Optional.empty() : Optional.of(font(new String(Character.toChars(code))));
+    }
+
+    /** The character of a built glyph, to be written in {@link #FONT}. */
+    public Optional<String> characters(String id) {
+        return codePoint(id).map(Character::toString);
+    }
+
+    /** The space characters that move what follows by {@code pixels}, for {@link #FONT}; may be empty. */
+    public String shift(int pixels) {
+        return spaceCharacters(pixels);
     }
 
     /** Text that moves what follows by {@code pixels}; empty when the pack has no space characters yet. */

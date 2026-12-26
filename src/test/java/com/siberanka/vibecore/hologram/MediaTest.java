@@ -207,9 +207,20 @@ class MediaTest {
         assertTrue(source.glyphs().keySet().containsAll(picture.glyphs()));
         assertEquals(13, source.glyphs().get(picture.glyphs().getFirst()).ascent());
         assertTrue(source.glyphs().containsKey(PackSource.PIXEL));
+        // the client drops the whole font when one character's ascent is above its height
+        source.glyphs().values().forEach(glyph -> assertTrue(glyph.ascent() <= glyph.height(), glyph.id()));
         var pack = PackCompiler.compile(source, StableIdRegistry.glyphs("glyph:vibecore", 0xE200, 0xF8FF))
                 .orThrow();
         assertFalse(pack.spaces().isEmpty(), "cell art needs the negative space");
+    }
+
+    @Test
+    void generatedPixelCharactersAreLoadable() throws IOException {
+        Files.createDirectories(data.resolve("badges"));
+        Files.writeString(data.resolve("badges/a.yml"), "schema-version: 1\nstyle: {text: A}\n");
+        var glyphs = PackSource.load(data).orThrow().glyphs();
+        assertEquals(4, glyphs.size());
+        glyphs.values().forEach(glyph -> assertTrue(glyph.ascent() <= glyph.height(), glyph.id()));
     }
 
     @Test

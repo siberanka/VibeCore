@@ -30,7 +30,7 @@ final class BadgeForms {
     private static final List<String> PRESETS = List.of("amethyst", "dark", "diamond", "emerald", "gold", "iron",
             "ruby");
     private static final List<String> LAYERS = List.of("frame", "highlight", "shadow", "text");
-    private static final int PREVIEW_COLUMNS = 48;
+    private static final int PREVIEW_COLUMNS = 64;
     /** The painter's icon size. */
     static final int WIDTH = 9;
     static final int HEIGHT = 5;
@@ -260,8 +260,8 @@ final class BadgeForms {
                         cells[y * columns + x] = image.getRGB(x * step, y * step);
                     }
                 }
-                for (int y = 0; y < rows; y++) {
-                    lore.add(PixelArt.row(cells, columns, y, forms.context.glyphs()));
+                for (int y = 0; y < rows; y += 2) {
+                    lore.add(PixelArt.halfRows(cells, columns, y, forms.context.glyphs()));
                 }
             }
             form.inventory.setItem(4, DraftForms.icon(Material.SPYGLASS, DraftForms.plain(
@@ -292,6 +292,12 @@ final class BadgeForms {
         @Override
         public String title() {
             return "Icon of " + badge.badge;
+        }
+
+        private void glint(DraftForms.Form form, int slot) {
+            var item = form.inventory.getItem(slot);
+            item.editMeta(meta -> meta.setEnchantmentGlintOverride(true));
+            form.inventory.setItem(slot, item);
         }
 
         private String file() {
@@ -368,6 +374,9 @@ final class BadgeForms {
                             colour = chosen;
                             forms.show(badge.player, this);
                         });
+                if (index == colour) {
+                    glint(form, 45 + index);
+                }
             }
             forms.button(form, badge.player, 53, Material.ARROW, "hub.back", List.of(),
                     click -> forms.show(badge.player, badge));

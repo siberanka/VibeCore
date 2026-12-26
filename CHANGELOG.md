@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Holograms and badges
+
+- Images and animated GIFs from `assets/images/` as pack characters, one text display and one small change per frame, with hard limits and checks before decoding.
+- Player head items, skin faces drawn as coloured cells, item display poses and QR codes (also as `assets/pack.yml` glyphs).
+- A free canvas slide: offset, anchor, rotation, scale, billboard and layer per element. See [docs/HOLOGRAMS.md](docs/HOLOGRAMS.md).
+- From `/vibecore admin`, in a draft: canvas editing, adding images, QR codes, heads, faces and items, and creating badges with text, colours, layers, a preview and a small icon painter (`/vibecore editor badge`).
+
 ### Administration
 
 - `/vibecore admin`: chest menus that manage every module: module switches, settings, menus, shops, HUDs and popups, hologram placements, badges, resource pack, cursor screens, variables and editor drafts. Every button keeps the permission check of its command.

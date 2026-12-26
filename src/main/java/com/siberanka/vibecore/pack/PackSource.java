@@ -96,6 +96,9 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
 
     /** A white square: coloured by the text colour, it is one cell of pixel art in text. */
     public static final String PIXEL = "vc_pixel";
+    /** Half-size squares in the upper and lower half of a text line, for the badge preview in item lore. */
+    public static final String HALF_TOP = "vc_pixel_top";
+    public static final String HALF_BOTTOM = "vc_pixel_bottom";
 
     private static final int MAX_MERGES = 8;
     private static final int HIGHLIGHT_SIZE = 24;
@@ -133,7 +136,13 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         generated.putAll(holograms.orThrow().glyphs());
         // badge previews in the editor and skin faces are drawn with the pixel character
         if (!badges.orThrow().isEmpty() || holograms.orThrow().faces()) {
-            generated.put(PIXEL, pixel());
+            generated.put(PIXEL, square(PIXEL, 10, 10, 7));
+        }
+        if (!badges.orThrow().isEmpty()) {
+            // the client refuses a whole font whose ascent is above a character's height, so the upper square
+            // is 7 high with its two lowest rows empty
+            generated.put(HALF_TOP, square(HALF_TOP, 5, 7, 7));
+            generated.put(HALF_BOTTOM, square(HALF_BOTTOM, 5, 5, 2));
         }
         Path assets = dataFolder.resolve("assets");
         Path file = assets.resolve("pack.yml");
@@ -313,14 +322,18 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         return AssetImage.of(path, QrCode.image(text));
     }
 
-    private static Glyph pixel() {
-        BufferedImage white = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < 10; y++) {
-            for (int x = 0; x < 10; x++) {
+    /**
+     * A white square of {@code size} font pixels at the top of a character {@code height} high; the text colour
+     * gives it any colour.
+     */
+    private static Glyph square(String id, int size, int height, int ascent) {
+        BufferedImage white = new BufferedImage(size, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < size; y++) {
+            for (int x = 0; x < size; x++) {
                 white.setRGB(x, y, -1);
             }
         }
-        return new Glyph(PIXEL, AssetImage.of(PIXEL, white).orThrow(), 10, 7);
+        return new Glyph(id, AssetImage.of(id, white).orThrow(), height, ascent);
     }
 
     private static Map<String, Glyph> badgeGlyphs(Map<String, BadgeArt.Picture> pictures) {

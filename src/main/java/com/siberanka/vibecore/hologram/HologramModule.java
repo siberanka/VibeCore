@@ -66,12 +66,22 @@ import org.joml.Vector3f;
 public final class HologramModule implements VibeModule, Listener {
 
     private static final long STEP_TICKS = 10;
+    private static final int[] UNKNOWN_FACE = unknownFace();
     /** Most client interpolation updates sent in one tick; further due displays wait for the next tick. */
     static final int MAX_ANIMATION_UPDATES_PER_TICK = 40;
     /** Most picture frames changed in one tick; the others catch up on a later tick. */
     static final int MAX_FRAME_UPDATES_PER_TICK = 100;
     /** Blocks per font pixel of a text display at scale 1. */
     static final float PIXEL = 0.025f;
+
+    private static int[] unknownFace() {
+        String[] rows = {"........", "........", "........", "........", ".##..##.", "........", "..####..", "........"};
+        int[] cells = new int[64];
+        for (int i = 0; i < cells.length; i++) {
+            cells[i] = rows[i / 8].charAt(i % 8) == '#' ? 0xFF3A414D : 0xFF9AA3AE;
+        }
+        return cells;
+    }
 
     private final ModuleContext context;
     private final Path placementsFile;
@@ -117,6 +127,8 @@ public final class HologramModule implements VibeModule, Listener {
         private final float scale;
         private final float spin;
         private final Placement placement;
+        /** A player head item shows its back towards the viewer unless it is turned round. */
+        private boolean turned;
         private long nextSpinUpdate;
         private List<Component> frames = List.of();
         private HologramDesign.Picture picture;
@@ -580,6 +592,9 @@ public final class HologramModule implements VibeModule, Listener {
 
     private static Transformation transform(Part part, Animation.Pose pose, long tick) {
         Transformation result = transformation(pose, part.scale, part.placement);
+        if (part.turned) {
+            result.getRightRotation().rotateY((float) Math.PI);
+        }
         if (part.spin != 0) {
             result.getRightRotation().rotateY((float) Math.toRadians(
                     (tick * (double) part.spin / Animation.TICKS_PER_SECOND) % 360));
@@ -635,12 +650,13 @@ public final class HologramModule implements VibeModule, Listener {
     }
 
     private Component face(HologramDesign.Face face, Player viewer) {
-        int[] cells = skins.face(face.source(), viewer, face.hat());
-        Optional<Component> pixel = context.glyphs().component(PackSource.PIXEL);
-        if (cells == null || pixel.isEmpty() || context.glyphs().lacksPack(viewer.getUniqueId())) {
+        if (context.glyphs().component(PackSource.PIXEL).isEmpty()
+                || context.glyphs().lacksPack(viewer.getUniqueId())) {
             return Component.empty();
         }
-        return PixelArt.rows(cells, 8, context.glyphs());
+        int[] cells = skins.face(face.source(), viewer, face.hat());
+        // a viewer without a known skin, or a skin still loading, gets a neutral face so the layout holds
+        return PixelArt.rows(cells == null ? UNKNOWN_FACE : cells, 8, context.glyphs());
     }
 
     private static void updateText(TextDisplay display, Component text) {
@@ -799,6 +815,7 @@ public final class HologramModule implements VibeModule, Listener {
                 case HologramDesign.Face face -> art((TextDisplay) entity).text(face(face, viewer));
             }
             Part part = new Part(entity, state, scale, spin, placement);
+            part.turned = line instanceof HologramDesign.Head;
             if (line instanceof HologramDesign.Picture picture) {
                 part.picture = picture;
                 part.frames = frames;

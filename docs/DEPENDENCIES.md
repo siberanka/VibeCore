@@ -11,6 +11,8 @@
 | PlaceholderAPI (`me.clip:placeholderapi`), for the separate expansion only | `2.11.6` | Build dependency of `extensions/placeholderapi` only, provided by PlaceholderAPI at runtime | No | GPL-3.0; the expansion is GPL-3.0-or-later |
 | JUnit Jupiter | `5.11.4` | Tests only | No | EPL-2.0 |
 
+The QR code encoder (`pack/QrCode.java`, byte mode, level M, versions 1 to 10) is VibeCore's own implementation of ISO/IEC 18004; no third-party QR library or code is used. "QR Code" is a registered trademark of DENSO WAVE INCORPORATED. PNG and GIF are decoded with the Java platform's own readers.
+
 The build uses Apache Maven plugins (Apache License 2.0); they are not part of the plugin JAR. The JAR bundles no third-party code or assets. The PlaceholderAPI expansion in `extensions/placeholderapi` is a separate GPL-3.0-or-later work with its own build and JAR; it calls VibeCore only through the public `placeholder(OfflinePlayer, String)` method and is never bundled into the plugin JAR. See [NOTICE](../NOTICE).
 
 ## Adding a dependency or asset

@@ -149,7 +149,7 @@ Rearrange a menu in a draft without touching the live file. See the [editor guid
 | Text holograms: designs with timed slides, per-viewer text and visibility, placements | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Hologram animation (presets and keyframes) and the placement wand | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; loop movement sampled in a real client; how it looks not yet judged by a person |
 | Hologram item and block media, cursor tabs and text input, custom shop currencies (variable backing checked live; item backing unit tested) | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; item and block lines, tabs, text input and variable currencies checked in a real client |
-| Hologram images and animated media | Planned |
+| Hologram images and animated GIFs, heads, skin faces, QR codes and a free canvas ([guide](docs/HOLOGRAMS.md)); in-game badge creation | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client and in a real client |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; a drawn badge in chat checked in a real client |
 | Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
 | Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; glyphs, item models, backgrounds, slot highlight and merged packs checked in a real client |
