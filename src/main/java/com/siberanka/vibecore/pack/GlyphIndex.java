@@ -22,6 +22,22 @@ public final class GlyphIndex {
     private volatile Map<String, PackCompiler.Backdrop> backgrounds = Map.of();
     private final Set<UUID> withoutPack = ConcurrentHashMap.newKeySet();
 
+    private volatile PackCompiler.Hud hud;
+
+    /** How the built pack draws HUD elements; empty while it holds none. */
+    public Optional<PackCompiler.Hud> hud() {
+        return Optional.ofNullable(hud);
+    }
+
+    public void hud(PackCompiler.Hud hud) {
+        this.hud = hud;
+    }
+
+    /** Whether a player's client is known not to have the pack. */
+    public boolean lacksPack(UUID player) {
+        return withoutPack.contains(player);
+    }
+
     public void update(Map<String, Integer> glyphs) {
         update(glyphs, Map.of(), Map.of());
     }

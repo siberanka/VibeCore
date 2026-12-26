@@ -11,6 +11,14 @@ bossbar:
   value: {var: example/clicks}
   max: 100
 
+# Elements are drawn with resource pack glyphs anywhere on screen (modules
+# "hud" and "pack"; rebuild the pack after changing them). Remove the leading
+# "# " to use them.
+# elements:
+#   health: {type: bar, source: health, anchor: bottom, x: -50, y: -30}
+#   food: {type: bar, source: food, anchor: bottom, x: 50, y: -30, reverse: true}
+#   clicks: {type: text, anchor: top-right, x: -6, y: 6, text: "<var:example/clicks>"}
+
 # A sidebar (the list on the right) with up to 15 lines. Remove the leading
 # "# " to use it; the player's previous scoreboard returns when it is hidden.
 # Note: the player gets a scoreboard of their own while it shows, so name-tag

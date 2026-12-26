@@ -9,6 +9,9 @@ import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.logic.Condition;
 import com.siberanka.vibecore.logic.LogicEngine;
 import com.siberanka.vibecore.logic.Operand;
+import com.siberanka.vibecore.pack.PackCompiler;
+import net.kyori.adventure.key.Key;
+import org.bukkit.GameMode;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
 import com.siberanka.vibecore.shop.ShopCurrency;
@@ -47,6 +50,10 @@ import org.bukkit.scheduler.BukkitTask;
  * re-sent when it changed or the action bar is about to fade. An action-bar
  * popup takes the action bar while it is shown; title popups do not. Manual
  * choices and queued popups last until the player leaves.
+ *
+ * <p>Elements are drawn with glyphs of the pack into the name of a boss bar of
+ * their own, which the pack makes invisible, so they are only sent while a
+ * built pack holds them and the player is not known to lack it.
  */
 public final class HudModule implements VibeModule, Listener {
 
@@ -54,6 +61,21 @@ public final class HudModule implements VibeModule, Listener {
     private static final long TICK_STEP = 2;
     private static final long ACTIONBAR_RESEND_TICKS = 40;
     private static final Identifier HIDDEN = new Identifier("vibecore", "hidden");
+
+    public static final String ELEMENT_PERMISSION = "vibecore.hud.element";
+    public static final String ANIMATION_PERMISSION = "vibecore.hud.animation";
+
+    public enum Visibility { SHOW, HIDE, TOGGLE }
+
+    public enum Playback { PLAY, PAUSE, RESTART }
+
+    /** What one player chose for one element name. */
+    private static final class ElementState {
+        Boolean shown;
+        Boolean playing;
+        long elapsed;
+        long since;
+    }
 
     /** Why a player sees what they see. */
     public record Selection(Optional<Identifier> hud, String reason) {
@@ -72,6 +94,8 @@ public final class HudModule implements VibeModule, Listener {
         final Deque<PopupDefinition> popups = new ArrayDeque<>();
         PopupDefinition popup;
         long popupEnds;
+        BossBar carrier;
+        final Map<String, ElementState> elements = new java.util.HashMap<>();
     }
 
     private final ModuleContext context;
@@ -200,7 +224,87 @@ public final class HudModule implements VibeModule, Listener {
 
     public void reset(Player player) {
         viewer(player).manual = null;
+        viewer(player).elements.clear();
         viewer(player).nextRefresh = 0;
+    }
+
+    /** Names of the elements of every HUD; {@code animated} keeps those with an animation. */
+    public java.util.SortedSet<String> elementNames(boolean animated) {
+        return catalog.huds().stream().flatMap(hud -> hud.elements().stream())
+                .filter(element -> !animated || element.animation() != null).map(HudElement::name)
+                .collect(java.util.stream.Collectors.toCollection(java.util.TreeSet::new));
+    }
+
+    /** The element of this name in the player's current HUD, else in any HUD. */
+    private Optional<HudElement> element(Viewer viewer, String name, boolean animated) {
+        return java.util.stream.Stream.concat(
+                        Optional.ofNullable(viewer.current).flatMap(catalog::hud).stream(), catalog.huds().stream())
+                .flatMap(hud -> hud.elements().stream())
+                .filter(element -> element.name().equals(name) && (!animated || element.animation() != null))
+                .findFirst();
+    }
+
+    /**
+     * Shows, hides or toggles an element for a player until the HUD is reset or
+     * the player leaves; its condition still applies.
+     *
+     * @return whether it is now wanted, or empty when no HUD has such an element
+     */
+    public Optional<Boolean> setElement(Player player, String name, Visibility visibility) {
+        Viewer viewer = viewer(player);
+        Optional<HudElement> element = element(viewer, name, false);
+        if (element.isEmpty()) {
+            return Optional.empty();
+        }
+        ElementState state = viewer.elements.computeIfAbsent(name, key -> new ElementState());
+        boolean wanted = switch (visibility) {
+            case SHOW -> true;
+            case HIDE -> false;
+            case TOGGLE -> !(state.shown == null ? !element.get().hidden() : state.shown);
+        };
+        state.shown = wanted;
+        viewer.nextRefresh = 0;
+        return Optional.of(wanted);
+    }
+
+    /** Plays, pauses or restarts an element's animation; false when no element of that name has one. */
+    public boolean animate(Player player, String name, Playback playback) {
+        Viewer viewer = viewer(player);
+        Optional<HudElement> element = element(viewer, name, true);
+        if (element.isEmpty()) {
+            return false;
+        }
+        ElementState state = viewer.elements.computeIfAbsent(name, key -> new ElementState());
+        long elapsed = playback == Playback.RESTART ? 0 : elapsed(state, element.get().animation());
+        state.playing = playback != Playback.PAUSE;
+        state.elapsed = elapsed;
+        state.since = tick;
+        viewer.nextRefresh = 0;
+        return true;
+    }
+
+    /** Ticks an animation has run for this player. */
+    private long elapsed(ElementState state, HudElement.Animation animation) {
+        if (state == null || state.playing == null) {
+            return animation.play() ? tick : 0;
+        }
+        return state.playing ? state.elapsed + tick - state.since : state.elapsed;
+    }
+
+    /** A {@code hud-element} or {@code hud-animation} effect of a menu or screen, for the player who clicked. */
+    public void effect(Player player, String type, Map<String, String> arguments) {
+        boolean element = type.equals("hud-element");
+        if (!player.hasPermission(element ? ELEMENT_PERMISSION : ANIMATION_PERMISSION)) {
+            context.messages().send(player, "command.no-permission");
+            return;
+        }
+        String name = arguments.get("element");
+        String action = arguments.getOrDefault("do", "").toUpperCase(Locale.ROOT);
+        boolean done = element ? setElement(player, name, Visibility.valueOf(action)).isPresent()
+                : animate(player, name, Playback.valueOf(action));
+        if (!done) {
+            context.messages().send(player, "hud.unknown-element", "element", name);
+        }
     }
 
     public Selection selection(Player player) {
@@ -308,8 +412,120 @@ public final class HudModule implements VibeModule, Listener {
             viewer.actionbarSentAt = tick;
         }
         viewer.actionbar = actionbar;
+        updateElements(player, viewer, hud.orElse(null), world);
         updateBar(player, viewer, hud.map(HudDefinition::bossbar).orElse(null), world);
         updateSidebar(player, viewer, hud.orElse(null), world);
+    }
+
+    private void updateElements(Player player, Viewer viewer, HudDefinition hud, PlayerWorld world) {
+        var pack = context.glyphs().hud().orElse(null);
+        Optional<Component> drawn = Optional.empty();
+        if (pack != null && hud != null && !hud.elements().isEmpty()
+                && !context.glyphs().lacksPack(player.getUniqueId())
+                && !context.bedrock().player(player.getUniqueId())) {
+            drawn = draw(player, viewer, hud, world, pack);
+        }
+        if (drawn.isEmpty()) {
+            if (viewer.carrier != null) {
+                player.hideBossBar(viewer.carrier);
+                viewer.carrier = null;
+            }
+            return;
+        }
+        if (viewer.carrier == null) {
+            viewer.carrier = BossBar.bossBar(drawn.get(), 0f,
+                    BossBar.Color.valueOf(pack.carrier().toUpperCase(Locale.ROOT)), BossBar.Overlay.PROGRESS);
+            // the carrier has to be the first bar, where the pack expects its text
+            if (viewer.bar != null) {
+                player.hideBossBar(viewer.bar);
+            }
+            player.showBossBar(viewer.carrier);
+            if (viewer.bar != null) {
+                player.showBossBar(viewer.bar);
+            }
+        } else if (!viewer.carrier.name().equals(drawn.get())) {
+            viewer.carrier.name(drawn.get());
+        }
+    }
+
+    private Optional<Component> draw(Player player, Viewer viewer, HudDefinition hud, PlayerWorld world,
+                                     PackCompiler.Hud pack) {
+        HudRenderer renderer = new HudRenderer(id -> {
+            int[] size = pack.sprites().get(id);
+            return size == null ? null : context.glyphs().component(id)
+                    .map(glyph -> new HudRenderer.Sprite(glyph, size[1], size[0])).orElse(null);
+        }, context.glyphs()::space);
+        VariableContext variables = VariableContext.player(player.getUniqueId());
+        for (HudElement element : hud.elements()) {
+            ElementState state = viewer.elements.get(element.name());
+            if (!(state == null || state.shown == null ? !element.hidden() : state.shown)) {
+                continue;
+            }
+            if (element.when() != null) {
+                Result<Boolean> shown = context.variables().engine().test(element.when(), variables,
+                        LogicEngine.Limits.DEFAULT, world);
+                if (!shown.isAccepted() || !shown.orThrow()) {
+                    continue;
+                }
+            }
+            HudElement.Animation animation = element.animation();
+            int frame = 0;
+            int sway = 0;
+            if (animation != null) {
+                long elapsed = elapsed(state, animation);
+                boolean playing = state == null || state.playing == null ? animation.play() : state.playing;
+                if (playing) {
+                    viewer.nextRefresh = Math.min(viewer.nextRefresh, tick + TICK_STEP);
+                }
+                switch (animation.motion()) {
+                    case FRAMES -> frame = (int) (elapsed / animation.period() % element.frames());
+                    case BLINK -> {
+                        if (elapsed / animation.period() % 2 != 0) {
+                            continue;
+                        }
+                    }
+                    case SWAY -> sway = (int) Math.round(animation.distance()
+                            * Math.sin(2 * Math.PI * (elapsed % animation.period()) / animation.period()));
+                }
+            }
+            switch (element.kind()) {
+                case BAR -> drawBar(renderer, player, hud, element, world, pack.screen(), sway);
+                case TEXT -> {
+                    int ascent = HudLayout.ascent(element.anchor(), element.y(), 8, pack.screen());
+                    HudText.Line line = HudText.line(context.text().render(element.text(), player, world, null),
+                            Key.key(PackCompiler.NAMESPACE, HudLayout.textFont(ascent)));
+                    renderer.text(line, HudLayout.left(element.anchor(), element.x(), line.width(), pack.screen())
+                            + sway);
+                }
+                case IMAGE -> {
+                    String id = HudLayout.glyph(hud.id(), element.name(), Integer.toString(frame));
+                    int[] size = pack.sprites().get(id);
+                    var glyph = context.glyphs().component(id);
+                    if (size != null && glyph.isPresent()) {
+                        renderer.image(new HudRenderer.Sprite(glyph.get(), size[1], size[0]),
+                                HudLayout.left(element.anchor(), element.x(), size[0], pack.screen()) + sway);
+                    }
+                }
+            }
+        }
+        return renderer.build();
+    }
+
+    private void drawBar(HudRenderer renderer, Player player, HudDefinition hud, HudElement element,
+                         PlayerWorld world, HudLayout.Screen screen, int sway) {
+        HudElement.Bar bar = element.bar();
+        GameMode mode = player.getGameMode();
+        if (!bar.creative() && (mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR)) {
+            return;
+        }
+        double value = number(player, bar.value(), world);
+        double max = number(player, bar.max(), world);
+        if (bar.hideFull() && value >= max) {
+            return;
+        }
+        renderer.bar(bar, HudLayout.glyph(hud.id(), element.name(), ""),
+                HudLayout.left(element.anchor(), element.x(), HudArt.width(bar), screen) + sway,
+                HudRenderer.halves(value, max, bar.segments()));
     }
 
     private void updateSidebar(Player player, Viewer viewer, HudDefinition hud, PlayerWorld world) {
@@ -397,6 +613,9 @@ public final class HudModule implements VibeModule, Listener {
 
     private void clear(Player player, Viewer viewer) {
         removeSidebar(viewer);
+        if (viewer.carrier != null) {
+            player.hideBossBar(viewer.carrier);
+        }
         if (viewer.bar != null) {
             player.hideBossBar(viewer.bar);
         }

@@ -283,6 +283,8 @@ public final class AdminHub implements Listener {
             case "huds" -> modules.running(ModuleId.HUD, HudModule.class)
                     .map(module -> sorted(module.catalog().huds().stream().map(hud -> hud.id()).toList()))
                     .orElse(List.of());
+            case "elements" -> modules.running(ModuleId.HUD, HudModule.class)
+                    .map(module -> List.copyOf(module.elementNames(false))).orElse(List.of());
             case "popups" -> modules.running(ModuleId.HUD, HudModule.class)
                     .map(module -> sorted(module.catalog().popups().keySet())).orElse(List.of());
             case "designs" -> modules.running(ModuleId.HOLOGRAM, HologramModule.class)

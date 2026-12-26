@@ -16,7 +16,8 @@ public record ModuleContext(JavaPlugin plugin, TaskTracker tasks, BoundedWorkers
                             VariableService variables, ViewerText text, GlyphIndex glyphs,
                             AdminPanel panel, ChatInput chatInput,
                             java.util.function.Supplier<java.util.Map<String, ShopCurrency>> currencies,
-                            com.siberanka.vibecore.bedrock.Bedrock bedrock) {
+                            com.siberanka.vibecore.bedrock.Bedrock bedrock,
+                            java.util.function.Supplier<java.util.Optional<com.siberanka.vibecore.hud.HudModule>> hud) {
 
     /** The viewer's money, items, permissions and built-in data for logic chains. */
     public PlayerWorld world(Player viewer, java.util.Map<String, ShopCurrency> currencies) {

@@ -412,6 +412,8 @@ public final class CursorModule implements VibeModule, Listener {
                 context.tasks().runLater(() -> openMenu(session, args), 1);
             }
             case "command" -> runCommand(session, args);
+            case "hud-element", "hud-animation" ->
+                    context.hud().get().ifPresent(hud -> hud.effect(viewer, effect.type(), args));
             case "modal" -> session.modal(args.get("open"), args.get("close"));
             case "scroll" -> session.scroll(args.get("list"), Integer.parseInt(args.get("by")),
                     condition -> test(session, condition));

@@ -22,7 +22,7 @@ public final class HubModel {
     private static final int CLOSE = 53;
 
     public enum Section {
-        HOME, MENUS, SHOPS, HUD, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
+        HOME, MENUS, SHOPS, HUD, ELEMENT, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
         DRAFT_SHOPS, DRAFT_HOLOGRAMS,
         VARIABLES, SETTINGS, PLAYERS, CONFIRM
     }
@@ -90,7 +90,7 @@ public final class HubModel {
 
         boolean running(String module);
 
-        /** Ids of one kind: menus, shops, huds, popups, designs, badges, screens, drafts, players. */
+        /** Ids of one kind: menus, shops, huds, elements, popups, designs, badges, screens, drafts, players. */
         List<String> ids(String kind);
 
         List<Entry> placements();
@@ -130,6 +130,7 @@ public final class HubModel {
             case MENUS -> has.test("vibecore.menu.list");
             case SHOPS -> has.test("vibecore.shop.list");
             case HUD -> has.test("vibecore.hud.others") || has.test("vibecore.popup");
+            case ELEMENT -> has.test("vibecore.hud.element") || has.test("vibecore.hud.animation");
             case HOLOGRAMS, PLACEMENTS -> has.test("vibecore.hologram");
             case BADGES -> has.test("vibecore.badge");
             case PACK -> has.test("vibecore.pack.status");
@@ -146,6 +147,7 @@ public final class HubModel {
             case MENUS -> menus(page);
             case SHOPS -> shops(page);
             case HUD -> huds(page);
+            case ELEMENT -> element(page);
             case HOLOGRAMS -> holograms(page);
             case PLACEMENTS -> placements(page);
             case BADGES -> entries(page, "badge", data.ids("badges"), "name_tag", (slot, id) -> add(slot, "name_tag",
@@ -262,6 +264,9 @@ public final class HubModel {
 
     private void huds(Page page) {
         List<String> ids = new ArrayList<>(data.ids("huds").stream().map(id -> "hud " + id).toList());
+        if (has.test("vibecore.hud.element") || has.test("vibecore.hud.animation")) {
+            data.ids("elements").forEach(id -> ids.add("element " + id));
+        }
         if (has.test("vibecore.popup")) {
             data.ids("popups").forEach(id -> ids.add("popup " + id));
         }
@@ -276,6 +281,9 @@ public final class HubModel {
                 }
                 add(slot, "clock", Label.literal(id), lore, new Action.Run("vibecore hud show " + id), right,
                         null, null);
+            } else if (entry.startsWith("element ")) {
+                add(slot, "item_frame", Label.literal(id), lore("hub.open"),
+                        new Action.Open(page.open(Section.ELEMENT, id)), null, null, null);
             } else {
                 List<Label> lore = new ArrayList<>(lore("hub.click.send-player"));
                 Action shift = null;
@@ -294,6 +302,38 @@ public final class HubModel {
             button(51, "player_head", Label.of("hub.hud.reset-player"),
                     pick(page, "vibecore hud reset {player}"));
         }
+    }
+
+    /** Everything that can be done with one element, for oneself or a chosen player. */
+    private void element(Page page) {
+        String name = page.argument();
+        boolean others = has.test("vibecore.hud.others");
+        int slot = 10;
+        if (has.test("vibecore.hud.element")) {
+            for (var choice : List.of(Map.entry("show", "lime_dye"), Map.entry("hide", "gray_dye"),
+                    Map.entry("toggle", "lever"))) {
+                elementButton(page, slot++, choice.getValue(), "element", choice.getKey(), name, others);
+            }
+        }
+        if (has.test("vibecore.hud.animation")) {
+            slot = 28;
+            for (var choice : List.of(Map.entry("play", "lime_concrete"), Map.entry("pause", "yellow_concrete"),
+                    Map.entry("restart", "clock"))) {
+                elementButton(page, slot++, choice.getValue(), "anim", choice.getKey(), name, others);
+            }
+        }
+    }
+
+    private void elementButton(Page page, int slot, String icon, String kind, String action, String name,
+                               boolean others) {
+        String command = "vibecore hud " + kind + " " + action + " " + name;
+        List<Label> lore = new ArrayList<>(lore("hub.click.self"));
+        Action right = null;
+        if (others) {
+            lore.add(Label.of("hub.click.for-player"));
+            right = pick(page, command + " {player}");
+        }
+        add(slot, icon, Label.of("hub.hud." + kind + "-" + action), lore, new Action.Run(command), right, null, null);
     }
 
     private void holograms(Page page) {

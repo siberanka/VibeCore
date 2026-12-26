@@ -39,7 +39,8 @@ public final class ScreenParser {
     private static final int MAX_CONTENT_DISPLAYS = 125;
     private static final int MAX_ENTRIES = 200;
     private static final int MAX_ROWS = 10;
-    private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command", "admin");
+    private static final Set<String> SHARED_EFFECTS = Set.of("message", "sound", "open", "close", "command", "admin",
+            "hud-element", "hud-animation");
     private static final Set<String> RECTANGLE = Set.of("type", "key", "x", "y", "width", "height", "tab", "fit-group", "min-scale");
     private static final Map<String, Set<String>> FIELDS = Map.of(
             "button", Set.of("text", "hover-text", "click"),

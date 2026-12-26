@@ -35,6 +35,8 @@ import java.util.Set;
  * emit: {type: money-take, amount: 10, times: quantity}   # amount times the session quantity
  * emit: {type: sell-all, material: wheat, amount: 16, price: 8, max: 2304}   # sells every plain item up to max
  * emit: {type: command, as: console, run: "give <player> diamond 1"}   # see CommandTemplate
+ * emit: {type: hud-element, element: health, do: toggle}     # show, hide or toggle for the player
+ * emit: {type: hud-animation, element: logo, do: pause}      # play, pause or restart
  * emit: {type: input, var: nick, prompt: "<yellow>Type a name", timeout: 30}   # chat input, then reopen
  * </pre>
  */
@@ -59,7 +61,9 @@ public final class MenuEffect {
             Map.entry("shop-trade", Set.of("shop", "entry", "kind", "currency")),
             Map.entry("quantity", Set.of("add", "set")),
             Map.entry("command", Set.of("as", "run")),
-            Map.entry("input", Set.of("var", "prompt", "timeout")));
+            Map.entry("input", Set.of("var", "prompt", "timeout")),
+            Map.entry("hud-element", Set.of("element", "do")),
+            Map.entry("hud-animation", Set.of("element", "do")));
 
     /** Effects performed together with the variable changes, all or none. */
     public static final Set<String> TRANSACTIONAL = Set.of("money-take", "money-give", "item-take", "item-give",
@@ -110,7 +114,7 @@ public final class MenuEffect {
         Set<String> allowed = ARGUMENTS.get(emit.type());
         if (allowed == null) {
             problems.add(new Problem(path + ".type", "unknown-effect", "use message, sound, open, close, refresh,"
-                    + " connect, link, page, quantity, money-take, money-give, item-take, item-give, sell-all, command, input or admin"));
+                    + " connect, link, page, quantity, money-take, money-give, item-take, item-give, sell-all, command, input, hud-element, hud-animation or admin"));
             return;
         }
         for (String name : emit.arguments().keySet()) {
@@ -165,6 +169,16 @@ public final class MenuEffect {
                     problems.add(new Problem(path + ".as", "format", "expected console or player"));
                 }
                 problems.addAll(CommandTemplate.parse(path + ".run", arguments.get("run")).problems());
+            }
+            case "hud-element", "hud-animation" -> {
+                if (!arguments.getOrDefault("element", "").matches("[a-z0-9_]{1,24}")) {
+                    problems.add(new Problem(path + ".element", "format", "expected the name of a HUD element"));
+                }
+                Set<String> actions = emit.type().equals("hud-element") ? Set.of("show", "hide", "toggle")
+                        : Set.of("play", "pause", "restart");
+                if (!actions.contains(arguments.getOrDefault("do", ""))) {
+                    problems.add(new Problem(path + ".do", "format", "use one of " + new java.util.TreeSet<>(actions)));
+                }
             }
             case "page" -> {
                 if (!PAGE_TARGETS.contains(arguments.getOrDefault("to", ""))) {

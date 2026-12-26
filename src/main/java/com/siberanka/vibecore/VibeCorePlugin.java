@@ -129,7 +129,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         hub = new AdminHub(this, messages, chatInput);
         getServer().getPluginManager().registerEvents(hub, this);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
-                () -> state.get().settings().shop().currencies(), bedrock);
+                () -> state.get().settings().shop().currencies(), bedrock,
+                () -> modules.running(ModuleId.HUD, HudModule.class));
         modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands(),
                 () -> state.get().settings().shop().zone(), () -> state.get().settings().shop().currencies()));
         modules.register(new CursorModule(context, () -> state.get().settings().allowedCommands(),

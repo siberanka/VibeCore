@@ -954,6 +954,8 @@ public final class MenuModule implements VibeModule, Listener {
             Map<String, String> arguments = effect.arguments();
             switch (effect.type()) {
                 case "admin" -> context.panel().effect(viewer, arguments);
+                case "hud-element", "hud-animation" ->
+                        context.hud().get().ifPresent(hud -> hud.effect(viewer, effect.type(), arguments));
                 case "message" -> viewer.sendMessage(render(arguments.get("text"), viewer, session,
                         session == null ? MenuArguments.NONE : session.arguments(), plan));
                 case "sound" -> viewer.playSound(viewer.getLocation(), arguments.get("sound"),

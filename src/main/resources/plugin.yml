@@ -93,6 +93,12 @@ permissions:
   vibecore.hud:
     description: Shows, hides, resets and inspects your own HUD.
     default: true
+  vibecore.hud.element:
+    description: Shows, hides and toggles HUD elements.
+    default: true
+  vibecore.hud.animation:
+    description: Plays, pauses and restarts HUD element animations.
+    default: true
   vibecore.hud.others:
     description: Changes or inspects the HUD of other players.
     default: op
@@ -145,6 +151,8 @@ permissions:
       vibecore.pack.history: true
       vibecore.hud: true
       vibecore.hud.others: true
+      vibecore.hud.element: true
+      vibecore.hud.animation: true
       vibecore.popup: true
       vibecore.popup.all: true
       vibecore.hologram: true

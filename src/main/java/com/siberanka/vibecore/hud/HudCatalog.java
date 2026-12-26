@@ -46,6 +46,9 @@ import java.util.function.Predicate;
  *     - "&lt;gray&gt;Money: &lt;white&gt;&lt;data:balance&gt;"
  *     - ""
  *     - {text: "&lt;red&gt;Low health!", when: {compare: {left: {data: health}, op: "&lt;", right: 6}}}
+ * elements:                                  # freely placed, drawn with pack glyphs
+ *   health: {type: bar, source: health, anchor: bottom, x: -50, y: -30}
+ *   clicks: {type: text, anchor: top-right, x: -6, y: 6, text: "&lt;var:example/clicks&gt;"}
  * </pre>
  */
 public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefinition> popups) {
@@ -88,6 +91,7 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
                 if (hud.sidebar() != null) {
                     hud.sidebar().lines().forEach(line -> LogicReferences.currencies(line.when(), traded));
                 }
+                hud.elements().forEach(element -> LogicReferences.currencies(element.when(), traded));
                 traded.stream().filter(id -> !id.equals(ShopCurrency.DEFAULT_ID) && !currencies.contains(id)).sorted()
                         .forEach(id -> problems.addAll(DefinitionFiles.label("huds", entry.getKey(), List.of(
                                 new Problem("when", "unknown-currency", id + " is not declared in config.yml")))));
@@ -125,7 +129,7 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
         }
         MapReader reader = MapReader.root(document);
         reader.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "priority", "when", "refresh-ticks",
-                "actionbar", "bossbar", "sidebar"));
+                "actionbar", "bossbar", "sidebar", "elements"));
         int priority = reader.integer("priority", 0, -1000, 1000);
         int refresh = reader.integer("refresh-ticks", 20, 5, 200);
         String actionbar = reader.text("actionbar", MAX_TEXT).orElse(null);
@@ -155,11 +159,13 @@ public record HudCatalog(List<HudDefinition> huds, Map<Identifier, PopupDefiniti
             bar = new HudDefinition.Bar(text, color, overlay, value, max);
         }
         HudDefinition.Sidebar sidebar = sidebar(document.get("sidebar"), problems, variables, materials);
+        List<HudElement> elements = HudElementParser.parse(document.get("elements"), problems, variables, materials);
         problems.addAll(reader.problems());
-        if (actionbar == null && bar == null && !document.containsKey("sidebar")) {
-            problems.add(new Problem("", "empty", "a HUD needs an actionbar, a bossbar or a sidebar"));
+        if (actionbar == null && bar == null && !document.containsKey("sidebar") && !document.containsKey("elements")) {
+            problems.add(new Problem("", "empty", "a HUD needs an actionbar, a bossbar, a sidebar or elements"));
         }
-        return problems.isEmpty() ? new HudDefinition(id, priority, when, refresh, actionbar, bar, sidebar) : null;
+        return problems.isEmpty()
+                ? new HudDefinition(id, priority, when, refresh, actionbar, bar, sidebar, elements) : null;
     }
 
     private static HudDefinition.Sidebar sidebar(Object raw, List<Problem> problems, Set<Identifier> variables,

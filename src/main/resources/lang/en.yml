@@ -120,6 +120,15 @@ hud:
   hidden: "<gray>HUD hidden for <white><player></white> until reset.</gray>"
   reset: "<gray>HUD of <white><player></white> follows its conditions again.</gray>"
   who: "<gray><white><player></white> sees <white><hud></white> (<reason>).</gray>"
+  element-usage: "<gray>Usage: <white>/vibecore hud element <show|hide|toggle> [element] [player]</white></gray>"
+  anim-usage: "<gray>Usage: <white>/vibecore hud anim <play|pause|restart> [element] [player]</white></gray>"
+  unknown-element: "<red>No HUD has an element <white><element></white>.</red>"
+  unknown-animation: "<red>No HUD has an animated element <white><element></white>.</red>"
+  element-shown: "<gray>Element <white><element></white> shown to <white><player></white>.</gray>"
+  element-hidden: "<gray>Element <white><element></white> hidden from <white><player></white>.</gray>"
+  anim-play: "<gray>Animation of <white><element></white> plays for <white><player></white>.</gray>"
+  anim-pause: "<gray>Animation of <white><element></white> paused for <white><player></white>.</gray>"
+  anim-restart: "<gray>Animation of <white><element></white> restarted for <white><player></white>.</gray>"
 
 popup:
   usage: "<gray>Usage: <white>/vibecore popup [popup] [player|*]</white></gray>"
@@ -372,6 +381,7 @@ hub:
   diagnostics: "<aqua>Diagnostics</aqua>"
   status: "<aqua>Module status</aqua>"
   title:
+    element: "HUD element: <name>"
     variables: "Variables"
     home: "VibeCore administration"
     menus: "Menus"
@@ -407,6 +417,8 @@ hub:
     toggle: "<yellow>Click to switch it on or off</yellow>"
     locked: "<dark_gray>You cannot change this module</dark_gray>"
   click:
+    self: "<gray>Left: for yourself</gray>"
+    for-player: "<gray>Right: for a player</gray>"
     variable: "<gray>Left: set for yourself · right: show · drop key: reset</gray>"
     edit-draft: "<gray>Click to edit it in this draft</gray>"
     edit-entries: "<gray>Drop key: edit entries and prices (draft hub)</gray>"
@@ -434,6 +446,12 @@ hub:
     hub: "<green>Open the shop hub</green>"
     log: "<aqua>Recent transactions</aqua>"
   hud:
+    element-show: "<green>Show</green>"
+    element-hide: "<gray>Hide</gray>"
+    element-toggle: "<yellow>Toggle</yellow>"
+    anim-play: "<green>Play animation</green>"
+    anim-pause: "<yellow>Pause animation</yellow>"
+    anim-restart: "<aqua>Restart animation</aqua>"
     hide: "<gray>Hide your HUD</gray>"
     reset: "<green>Return your HUD to automatic</green>"
     who: "<aqua>Which HUD do I see?</aqua>"

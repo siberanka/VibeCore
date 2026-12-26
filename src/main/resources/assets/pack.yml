@@ -18,6 +18,13 @@ backgrounds:
   light3: {rows: 3, theme: light}
   light6: {rows: 6, theme: light}
 
+# HUD elements of huds/: hide the matching vanilla parts, replace the
+# crosshair, or stop using the text shader (anchoring: fixed). See the README.
+# hud:
+#   anchoring: shader
+#   hide-vanilla: [health, food, armor, air, experience]
+#   crosshair: cross            # vanilla, none, dot, cross, circle or {image: aim.png}
+
 # glyphs:
 #   coin: {image: coin.png, height: 8, ascent: 7}     # <glyph:coin>
 # items:

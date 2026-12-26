@@ -361,6 +361,7 @@ public final class PackModule implements VibeModule, Listener {
                 registry = working;
                 lastBuild = result.orThrow();
                 glyphs.update(outcome.pack().glyphs(), outcome.pack().spaces(), outcome.pack().backgrounds());
+                glyphs.hud(outcome.pack().hud());
                 if (host != null) {
                     host.serve(lastBuild.sha1(), outcome.pack().zip());
                 }

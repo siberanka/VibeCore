@@ -37,10 +37,12 @@ import java.util.regex.Pattern;
  * merge:                        # other Java packs in assets/packs/, merged into the built pack
  *   - {file: other.zip, license: "CC BY 4.0, by Someone"}
  * merge-conflicts: reject       # or keep-first
+ * hud: {}                       # see {@link PackHud}
  * </pre>
  */
 public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
-                         boolean defaultFont, List<Merge> merges, boolean keepFirst, SlotHighlight slotHighlight) {
+                         boolean defaultFont, List<Merge> merges, boolean keepFirst, SlotHighlight slotHighlight,
+                         PackHud hud) {
 
     public static final MigrationChain SCHEMA = MigrationChain.of(1, List.of());
     public static final int MAX_ENTRIES = 512;
@@ -102,7 +104,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
                       boolean defaultFont) {
-        this(glyphs, items, backgrounds, defaultFont, List.of(), false, null);
+        this(glyphs, items, backgrounds, defaultFont, List.of(), false, null, PackHud.empty());
     }
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items) {
@@ -121,7 +123,14 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         Path assets = dataFolder.resolve("assets");
         Path file = assets.resolve("pack.yml");
         if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
-            return Result.accepted(new PackSource(badgeGlyphs(badges.orThrow()), Map.of()));
+            List<Problem> found = new ArrayList<>();
+            PackHud hud = PackHud.load(dataFolder, null, found);
+            if (!found.isEmpty()) {
+                return Result.rejected(found);
+            }
+            Map<String, Glyph> drawn = badgeGlyphs(badges.orThrow());
+            drawn.putAll(hud.glyphs());
+            return Result.accepted(new PackSource(drawn, Map.of(), Map.of(), false, List.of(), false, null, hud));
         }
         List<Problem> problems = new ArrayList<>();
         Map<String, Object> document = CoreStateLoader.readYaml(file, "assets/pack.yml", problems);
@@ -134,7 +143,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         }
         MapReader root = MapReader.root(migrated.orThrow());
         root.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "glyphs", "items", "backgrounds",
-                "default-font", "slot-highlight", "merge", "merge-conflicts"));
+                "default-font", "slot-highlight", "merge", "merge-conflicts", "hud"));
         Path images = assets.resolve("images");
         Map<String, Glyph> glyphs = new TreeMap<>();
         Map<String, Item> items = new TreeMap<>();
@@ -204,12 +213,14 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             root.report("merge-conflicts", "format", "use reject or keep-first");
         }
         SlotHighlight highlight = slotHighlight(images, migrated.orThrow().get("slot-highlight"), problems);
+        PackHud hud = PackHud.load(dataFolder, migrated.orThrow().get("hud"), problems);
+        glyphs.putAll(hud.glyphs());
         problems.addAll(prefix(root.problems()));
         if (!problems.isEmpty()) {
             return Result.rejected(problems);
         }
         return Result.accepted(new PackSource(glyphs, items, backgrounds, defaultFont, merges,
-                onConflict.equals("keep-first"), highlight));
+                onConflict.equals("keep-first"), highlight, hud));
     }
 
     private static List<Merge> merges(Object raw, List<Problem> problems) {

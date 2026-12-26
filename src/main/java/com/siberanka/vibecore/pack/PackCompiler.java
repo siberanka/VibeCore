@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.pack.registry.StableIdRegistry;
+import com.siberanka.vibecore.hud.HudLayout;
 import com.siberanka.vibecore.project.Identifier;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -52,7 +53,7 @@ public final class PackCompiler {
 
     /** A built pack and the code points it assigned; {@code spaces} maps a shift in pixels to its character. */
     public record Output(byte[] zip, String sha1, Map<String, Integer> glyphs, Map<Integer, Integer> spaces,
-                         Map<String, Backdrop> backgrounds, List<String> conflicts) {
+                         Map<String, Backdrop> backgrounds, List<String> conflicts, Hud hud) {
         public Output {
             conflicts = List.copyOf(conflicts);
             zip = zip.clone();
@@ -65,6 +66,15 @@ public final class PackCompiler {
         public byte[] zip() {
             return zip.clone();
         }
+    }
+
+    /**
+     * What the server needs to draw elements the way this pack expects.
+     *
+     * @param carrier boss bar colour that the pack makes invisible
+     * @param sprites width and advance of every element picture
+     */
+    public record Hud(HudLayout.Screen screen, String carrier, Map<String, int[]> sprites) {
     }
 
     private PackCompiler() {
@@ -115,6 +125,7 @@ public final class PackCompiler {
         }
         // spaces and the invisible item come with backgrounds only, so a pack without any is built as before
         boolean screens = !source.backgrounds().isEmpty();
+        boolean spaced = screens || source.hud().elements();
         Map<String, Backdrop> backdrops = new TreeMap<>();
         for (PackSource.Background background : source.backgrounds().values()) {
             Result<Integer> code = registry.allocate(new Identifier(NAMESPACE, "background/" + background.id()));
@@ -128,7 +139,7 @@ public final class PackCompiler {
                     background.dark()));
         }
         Map<Integer, Integer> spaces = new TreeMap<>();
-        if (screens) {
+        if (spaced) {
             for (int step = 1; step <= MAX_SPACE_STEP; step *= 2) {
                 for (int shift : new int[] {-step, step}) {
                     Result<Integer> code = registry.allocate(new Identifier(NAMESPACE,
@@ -149,7 +160,7 @@ public final class PackCompiler {
         pack.add("pack", meta);
         files.put("pack.mcmeta", json(pack));
 
-        if (screens || !source.glyphs().isEmpty()) {
+        if (spaced || !source.glyphs().isEmpty()) {
             JsonArray providers = new JsonArray();
             for (PackSource.Glyph glyph : source.glyphs().values()) {
                 providers.add(bitmap("font/" + glyph.id() + ".png", glyph.ascent(), glyph.height(),
@@ -162,7 +173,7 @@ public final class PackCompiler {
                         backdrops.get(background.id()).codePoint()));
                 files.put("assets/" + NAMESPACE + "/textures/" + file, background.image().bytes());
             }
-            if (screens) {
+            if (spaced) {
                 JsonObject advances = new JsonObject();
                 spaces.forEach((shift, code) -> advances.addProperty(new String(Character.toChars(code)), shift));
                 JsonObject space = new JsonObject();
@@ -208,6 +219,9 @@ public final class PackCompiler {
             sprite(files, "slot_highlight_back", source.slotHighlight().back());
             sprite(files, "slot_highlight_front", source.slotHighlight().front());
         }
+        source.hud().write(files);
+        Map<String, int[]> sprites = new TreeMap<>();
+        source.hud().glyphs().forEach((id, glyph) -> sprites.put(id, PackHud.metrics(glyph)));
         List<String> conflicts = new ArrayList<>(PackMerge.merge(files, imports, problems));
         java.util.stream.Stream.concat(codes.values().stream(),
                         java.util.stream.Stream.concat(spaces.values().stream(),
@@ -223,7 +237,9 @@ public final class PackCompiler {
         }
         files.put("vibecore-mapping.txt", mapping(source, codes, imports, conflicts));
         byte[] zip = zip(files);
-        return Result.accepted(new Output(zip, sha1(zip), codes, spaces, backdrops, conflicts));
+        Hud hud = source.hud().elements()
+                ? new Hud(source.hud().screen(), source.hud().carrier(), sprites) : null;
+        return Result.accepted(new Output(zip, sha1(zip), codes, spaces, backdrops, conflicts, hud));
     }
 
     /** An inventory sprite with the vanilla nine-slice scaling. */

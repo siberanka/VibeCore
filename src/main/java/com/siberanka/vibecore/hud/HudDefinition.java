@@ -12,7 +12,7 @@ import java.util.Objects;
  * operator chose one manually.
  */
 public record HudDefinition(Identifier id, int priority, Condition when, int refreshTicks,
-                            String actionbar, Bar bossbar, Sidebar sidebar) {
+                            String actionbar, Bar bossbar, Sidebar sidebar, List<HudElement> elements) {
 
     /** Most lines a sidebar shows. */
     public static final int MAX_LINES = 15;
@@ -43,5 +43,6 @@ public record HudDefinition(Identifier id, int priority, Condition when, int ref
 
     public HudDefinition {
         Objects.requireNonNull(id, "id");
+        elements = List.copyOf(elements);
     }
 }

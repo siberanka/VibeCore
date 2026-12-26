@@ -94,8 +94,70 @@ final class HudCommand {
                             "reason", selection.reason());
                 }
             }
+            case "element" -> element(sender, module.get(), args);
+            case "anim" -> animate(sender, module.get(), args);
             default -> messages.send(sender, "hud.usage");
         }
+    }
+
+    /** {@code hud element <show|hide|toggle> <element> [player]}. */
+    private void element(CommandSender sender, HudModule module, String[] args) {
+        HudModule.Visibility visibility = args.length < 3 || args.length > 4 ? null
+                : choice(HudModule.Visibility.class, args[1]);
+        if (visibility == null) {
+            messages.send(sender, "hud.element-usage");
+            return;
+        }
+        if (!sender.hasPermission(HudModule.ELEMENT_PERMISSION)) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
+        Player player = target(sender, args, 3);
+        if (player == null) {
+            return;
+        }
+        String name = args[2].toLowerCase(Locale.ROOT);
+        Optional<Boolean> shown = module.setElement(player, name, visibility);
+        if (shown.isEmpty()) {
+            messages.send(sender, "hud.unknown-element", "element", args[2]);
+            return;
+        }
+        messages.send(sender, shown.get() ? "hud.element-shown" : "hud.element-hidden",
+                "element", name, "player", player.getName());
+    }
+
+    /** {@code hud anim <play|pause|restart> <element> [player]}. */
+    private void animate(CommandSender sender, HudModule module, String[] args) {
+        HudModule.Playback playback = args.length < 3 || args.length > 4 ? null
+                : choice(HudModule.Playback.class, args[1]);
+        if (playback == null) {
+            messages.send(sender, "hud.anim-usage");
+            return;
+        }
+        if (!sender.hasPermission(HudModule.ANIMATION_PERMISSION)) {
+            messages.send(sender, "command.no-permission");
+            return;
+        }
+        Player player = target(sender, args, 3);
+        if (player == null) {
+            return;
+        }
+        String name = args[2].toLowerCase(Locale.ROOT);
+        if (!module.animate(player, name, playback)) {
+            messages.send(sender, "hud.unknown-animation", "element", args[2]);
+            return;
+        }
+        messages.send(sender, "hud.anim-" + playback.name().toLowerCase(Locale.ROOT),
+                "element", name, "player", player.getName());
+    }
+
+    private static <E extends Enum<E>> E choice(Class<E> type, String word) {
+        for (E value : type.getEnumConstants()) {
+            if (value.name().equalsIgnoreCase(word)) {
+                return value;
+            }
+        }
+        return null;
     }
 
     private void show(CommandSender sender, HudModule module, String[] args) {
@@ -169,13 +231,24 @@ final class HudCommand {
         }
         String typed = args[args.length - 1].toLowerCase(Locale.ROOT);
         if (args.length == 1) {
-            List.of("show", "hide", "reset", "who").stream().filter(action -> action.startsWith(typed))
+            List.of("show", "hide", "reset", "who", "element", "anim").stream().filter(action -> action.startsWith(typed))
                     .forEach(matches::add);
         } else if (args.length == 2 && args[0].equalsIgnoreCase("show")) {
             for (HudDefinition hud : module.get().catalog().huds()) {
                 if (hud.id().path().startsWith(typed)) {
                     matches.add(hud.id().path());
                 }
+            }
+        } else if (args[0].equalsIgnoreCase("element") || args[0].equalsIgnoreCase("anim")) {
+            boolean animated = args[0].equalsIgnoreCase("anim");
+            if (args.length == 2) {
+                (animated ? List.of("play", "pause", "restart") : List.of("show", "hide", "toggle")).stream()
+                        .filter(action -> action.startsWith(typed)).forEach(matches::add);
+            } else if (args.length == 3) {
+                module.get().elementNames(animated).stream().filter(name -> name.startsWith(typed))
+                        .forEach(matches::add);
+            } else if (args.length == 4 && sender.hasPermission(OTHERS)) {
+                players(sender, typed, matches);
             }
         } else if (sender.hasPermission(OTHERS)) {
             players(sender, typed, matches);
