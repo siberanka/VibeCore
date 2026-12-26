@@ -542,6 +542,14 @@ VibeCore'un Floodgate veya Geyser'a zorunlu bağımlılığı yoktur. Bu sunucud
 
 Varsayılan olarak kapalıdır (`modules.editor`). Tasarım dosyaları üzerinde bir taslakta çalışır, farkı görür, uygular ve geri alırsınız. `/vibecore editor` için `vibecore.editor.use`; taslak oluşturmak ve düzenlemek için `vibecore.editor.edit`, uygulamak ve geri almak için `vibecore.editor.apply`, başkasının taslağı için `vibecore.editor.admin` gerekir (hepsi varsayılan olarak operatörlerde). Ayrıntılı kılavuz (İngilizce): [docs/EDITOR.md](docs/EDITOR.md).
 
+#### Çevrimdışı web editörü
+
+Tek bir HTML dosyası, `plugins/VibeCore/web-editor/index.html` ([docs/web-editor/index.html](docs/web-editor/index.html) olarak da depoda), menüleri, imleç ekranlarını, hologramları, HUD öğelerini, rozetleri ve küçük dokuları ağ erişimi olmadan tarayıcıda düzenler. Ürettiği tasarım kodu veya dosyalar `/vibecore editor import` ile alınır ve yalnız taslak oluşturur. Kılavuz (İngilizce): [docs/WEB-EDITOR.md](docs/WEB-EDITOR.md).
+
+### Mağaza teslimatı
+
+Bir web mağazasının eklentisi satın alımları `vibecore deliver <işlem> <oyuncu> <paket>` konsol komutuyla teslim edebilir: ödüller `stores.yml` içinde tanımlanır, bir işlem bir kez verilir, çevrimdışı oyuncular girişte alır ve `deliver refund <işlem>` geri alınabilir ödülleri geri alır. Web dinleyicisi, gizli anahtar ve ödeme verisi yoktur. Yetkiler: `vibecore.deliver` (yalnız konsol), `vibecore.deliver.view`. Kılavuz (İngilizce): [docs/STORE.md](docs/STORE.md).
+
 ### Lisans
 
 VibeCore'un bakımını `siberanka` yapar; [VibeCore License](LICENSE) ile, yani ek koşullarla birlikte PolyForm Noncommercial License 1.0.0 ile lisanslanmıştır (özeti [NOTICE](NOTICE) içindedir):

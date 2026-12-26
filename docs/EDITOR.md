@@ -41,6 +41,10 @@ In the menu layout editor, **shift + left click** an item to set its name, lore 
 
 The same pages are in `/vibecore admin` under Editor drafts. Nothing is live until the draft is applied, and the command rules below apply.
 
+## Designing in a browser
+
+The offline [web editor](WEB-EDITOR.md) makes design codes and files. `/vibecore editor import <code>`, `import part 1/3 <chunk>` or `import file <name>` (from `web-editor/inbox/`) turns them into a draft, which you review and apply like any other.
+
 ## History
 
 Every apply is recorded. `/vibecore editor history` lists the revisions, `undo`, `redo` and `revert <number>` restore them, with the same checks as an apply. This history is separate from `/vibecore pack history`. A restore only removes files of the kinds its revision covered.

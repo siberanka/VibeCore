@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Web editor and store delivery
+
+- An offline web editor in one HTML file (menus, cursor screens, holograms, HUD elements, badges, a small texture editor). Designs come back with `/vibecore editor import` or the `web-editor/inbox/` folder and only ever make a draft. See [docs/WEB-EDITOR.md](docs/WEB-EDITOR.md).
+- `/vibecore deliver` for a store's console commands: packages in `stores.yml`, once per transaction, queued for offline players, refunds of reversible rewards, and a read-only page in `/vibecore admin`. New permissions `vibecore.deliver` and `vibecore.deliver.view`. See [docs/STORE.md](docs/STORE.md).
+
 ### Fixed
 
 - The built resource pack is the same after every restart. The order of its font list, and so its SHA-1, could differ from one server start to the next.

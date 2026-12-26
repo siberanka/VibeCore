@@ -208,6 +208,8 @@ Builds are reproducible: entry timestamps are fixed by `project.build.outputTime
 | `/vibecore badge list [search]`, `preview <badge>` | `vibecore.badge` | everyone |
 | `/vibecore admin` | `vibecore.admin.panel` | operators |
 | `/vibecore var list\|get\|set\|add\|toggle\|reset` | `vibecore.variables` | operators |
+| `/vibecore deliver <txid> <player> <package>`, `deliver refund <txid>` ([store delivery](docs/STORE.md)) | `vibecore.deliver`, console only | console |
+| Store deliveries page of `/vibecore admin` | `vibecore.deliver.view` | operators |
 | `/vibecore pack status` | `vibecore.pack.status` | operators |
 | `/vibecore pack build` | `vibecore.pack.build` | operators |
 | `/vibecore pack send [player]`, `send *` | `vibecore.pack.send`, `vibecore.pack.send.all` | operators |
@@ -628,6 +630,14 @@ Instead of uploading, you can let VibeCore host the pack with `pack.host` (off b
 ## Editor (experimental)
 
 Off by default (`modules.editor`). Work on design files in a draft, see the diff, apply, and undo. `/vibecore editor` needs `vibecore.editor.use`; creating and editing drafts needs `vibecore.editor.edit`, applying and undo need `vibecore.editor.apply`, and other people's drafts need `vibecore.editor.admin` (all default to operators). Full guide: [docs/EDITOR.md](docs/EDITOR.md).
+
+### Offline web editor
+
+A single HTML file, `plugins/VibeCore/web-editor/index.html` (also [docs/web-editor/index.html](docs/web-editor/index.html)), edits menus, cursor screens, holograms, HUD elements, badges and small textures in your browser without any network access. Its design code or files are imported with `/vibecore editor import` and only ever make a draft. Guide: [docs/WEB-EDITOR.md](docs/WEB-EDITOR.md).
+
+## Store delivery
+
+A store plugin can deliver purchases with the console command `vibecore deliver <txid> <player> <package>`: rewards are defined in `stores.yml`, a transaction is given once, offline players receive it when they join, and `deliver refund <txid>` takes reversible rewards back. No web listener, no secrets, no payment data. Guide: [docs/STORE.md](docs/STORE.md).
 
 ## Bedrock players (experimental)
 
