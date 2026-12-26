@@ -37,7 +37,8 @@ public final class VibeCoreCommand implements TabExecutor {
         POPUP("popup", "vibecore.popup"),
         HOLOGRAM("hologram", "vibecore.hologram"),
         BADGE("badge", "vibecore.badge"),
-        EDITOR("editor", EditorCommand.USE);
+        EDITOR("editor", EditorCommand.USE),
+        VAR("var", VariableCommand.PERMISSION);
 
         private final String label;
         private final String permission;
@@ -71,6 +72,7 @@ public final class VibeCoreCommand implements TabExecutor {
     private final HologramCommand holograms;
     private final BadgeCommand badges;
     private final EditorCommand editor;
+    private final VariableCommand variables;
 
     public VibeCoreCommand(VibeCorePlugin plugin, Messages messages) {
         this.plugin = plugin;
@@ -83,6 +85,7 @@ public final class VibeCoreCommand implements TabExecutor {
         this.holograms = new HologramCommand(plugin, messages);
         this.badges = new BadgeCommand(plugin, messages);
         this.editor = new EditorCommand(plugin, messages);
+        this.variables = new VariableCommand(plugin, messages);
     }
 
     @Override
@@ -119,6 +122,7 @@ public final class VibeCoreCommand implements TabExecutor {
             case HOLOGRAM -> holograms.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case BADGE -> badges.execute(sender, Arrays.copyOfRange(args, 1, args.length));
             case EDITOR -> editor.execute(sender, Arrays.copyOfRange(args, 1, args.length));
+            case VAR -> variables.execute(sender, Arrays.copyOfRange(args, 1, args.length));
         }
         return true;
     }
@@ -187,6 +191,9 @@ public final class VibeCoreCommand implements TabExecutor {
         }
         if (args.length > 1 && args[0].equalsIgnoreCase("editor") && Subcommand.EDITOR.allowed(sender)) {
             return editor.complete(sender, Arrays.copyOfRange(args, 1, args.length));
+        }
+        if (args.length > 1 && args[0].equalsIgnoreCase("var") && Subcommand.VAR.allowed(sender)) {
+            return variables.complete(Arrays.copyOfRange(args, 1, args.length));
         }
         if (args.length != 1) {
             return List.of();

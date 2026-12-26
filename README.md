@@ -138,6 +138,7 @@ Rearrange a menu in a draft without touching the live file. See the [editor guid
 | Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer, download and apply checked in a real client |
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
 | Bedrock pack | Planned |
+| Admin hub: chest menus that manage every module, and a `var` command for variables | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Editor: drafts, diff, apply, undo, and an in-game menu layout editor; off by default | Experimental |
 | Bedrock access through Floodgate: menus and shops as forms; other surfaces hidden | Experimental; unit tested and checked on a live server with real Floodgate and a protocol-level client posing as a Geyser player; not yet checked with a Bedrock device |
 
@@ -185,6 +186,8 @@ Builds are reproducible: entry timestamps are fixed by `project.build.outputTime
 | `/vibecore hologram designs`, `list`, `nearest`, `place`, `move`, `tp`, `remove` | `vibecore.hologram` | operators |
 | `/vibecore hologram wand`, `undo` and using the wand | `vibecore.hologram.wand` | operators |
 | `/vibecore badge list [search]`, `preview <badge>` | `vibecore.badge` | everyone |
+| `/vibecore admin` | `vibecore.admin.panel` | operators |
+| `/vibecore var list\|get\|set\|add\|toggle\|reset` | `vibecore.variables` | operators |
 | `/vibecore pack status` | `vibecore.pack.status` | operators |
 | `/vibecore pack build` | `vibecore.pack.build` | operators |
 | `/vibecore pack send [player]`, `send *` | `vibecore.pack.send`, `vibecore.pack.send.all` | operators |
@@ -193,6 +196,26 @@ Builds are reproducible: entry timestamps are fixed by `project.build.outputTime
 `/vc` is a short alias of `/vibecore`. `vibecore.admin` grants exactly the administration permissions listed above. Help and tab completion show only the commands the sender may use.
 
 `/vibecore reload` validates `config.yml` and the message files as a whole on a background worker. If any problem is found, the previous configuration stays active and the problems are reported.
+
+## Admin hub
+
+`/vibecore admin` (operators, `vibecore.admin.panel`) opens a chest menu that manages every module without editing files. Each button runs an ordinary VibeCore command as you, so it only works with that command's permission, and buttons you may not use are left out. No item can be taken or put in.
+
+| Page | What you can do |
+| --- | --- |
+| Home | Switch modules on and off (the editor module also needs `vibecore.editor.admin`), reload, diagnostics, module status |
+| Settings | Default language; offer the pack on join, require it, built-in pack host |
+| Menus, Shops, Cursor screens | Open for yourself or a chosen player; export a shop; shop hub and transaction log; close screens |
+| HUDs and popups | Show, hide and reset HUDs; send a popup to one player or everyone |
+| Holograms | Place a design, list placements, go there, move, remove, wand, undo |
+| Badges | Preview and copy |
+| Resource pack | Status, build, send, design history, undo and redo |
+| Variables | Read, set and reset declared variables |
+| Editor | Drafts with diff, validate, apply and undo; menu layout and item properties; shop entries and prices; hologram text |
+
+The editor pages work while the editor module runs; see [the editor guide](docs/EDITOR.md). Other keys of `config.yml`, such as the command allow list and `editor.allow-command-effects`, stay file-only.
+
+`/vibecore var list|get|set|add|toggle|reset` (`vibecore.variables`, operators) reads and changes declared variables, so other plugins can drive menus and HUDs: `/vibecore var set <variable> <player|-> <value>` and `/vibecore var add <variable> <player|-> <number>`. Session variables and shop counters cannot be reached.
 
 ## Admin panel
 

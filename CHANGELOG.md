@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Administration
+
+- `/vibecore admin`: chest menus that manage every module: module switches, settings, menus, shops, HUDs and popups, hologram placements, badges, resource pack, cursor screens, variables and editor drafts. Every button keeps the permission check of its command.
+- With the editor module running, the menus edit a menu item's name, lore, material, glow and click action, shop entries and prices, and hologram text, all in a draft. New commands `/vibecore editor shop` and `editor hologram`; shift + left click opens an item's properties in the menu layout editor.
+- `/vibecore var` reads and changes declared variables (new permission `vibecore.variables`, operators).
+- The admin panel can now switch the editor module (with `vibecore.editor.admin`) and the Bedrock module.
+
 - A chat answer to a menu input is no longer lost when the player opens another menu right after sending it, or while the server is lagging; the value is stored and the menu that was opened stays.
 - Custom glyphs keep their own colours in menu titles and item lore, which the client otherwise tints dark grey or purple. A colour written around `<glyph:>` still applies.
 - Menu titles and the "Inventory" label are readable on dark drawn backgrounds: an uncoloured title is white there and the label has a light plate. Rebuild the pack to get the plate.

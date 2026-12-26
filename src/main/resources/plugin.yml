@@ -111,6 +111,9 @@ permissions:
   vibecore.badge:
     description: Lists and previews rank badges. Badges never grant permissions.
     default: true
+  vibecore.variables:
+    description: Reads and changes declared variables of the server and of players.
+    default: op
   vibecore.admin:
     description: Grants the listed administration permissions only.
     default: op
@@ -147,6 +150,7 @@ permissions:
       vibecore.hologram: true
       vibecore.hologram.wand: true
       vibecore.badge: true
+      vibecore.variables: true
   vibecore.editor.use:
     description: Lists, compares and validates editor drafts and shows the editor history.
     default: op

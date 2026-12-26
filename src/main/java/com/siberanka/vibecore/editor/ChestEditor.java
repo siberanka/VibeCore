@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.editor;
 
 import com.siberanka.vibecore.core.io.AtomicFiles;
+import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
 import java.io.IOException;
@@ -84,7 +85,10 @@ public final class ChestEditor implements Listener {
     /** The menu each player edited last, for the title and rows commands. */
     private final Map<UUID, Session> sessions = new HashMap<>();
 
-    ChestEditor(ModuleContext context, DesignEditor editor) {
+    private final DraftForms forms;
+
+    ChestEditor(ModuleContext context, DesignEditor editor, DraftForms forms) {
+        this.forms = forms;
         this.context = context;
         this.editor = editor;
     }
@@ -234,8 +238,12 @@ public final class ChestEditor implements Listener {
             return;
         }
         ClickType click = event.getClick();
+        if (click == ClickType.SHIFT_LEFT && slot < holder.inventory.getSize()) {
+            context.tasks().runOnMain(() -> inspect(player, session, slot));
+            return;
+        }
         boolean remove = click == ClickType.DROP || click == ClickType.CONTROL_DROP;
-        // shift, number-key and double clicks must not act as the plain click
+        // other shift clicks, number keys and double clicks must not act as the plain click
         if (click != ClickType.LEFT && click != ClickType.RIGHT && !remove) {
             return;
         }
@@ -267,6 +275,27 @@ public final class ChestEditor implements Listener {
             context.plugin().getLogger().log(Level.WARNING, "The menu editor could not save", failure);
             context.messages().send(player, "editor.failed");
             context.tasks().runOnMain(player::closeInventory);
+        }
+    }
+
+    /** Opens the properties of the item in a slot. */
+    private void inspect(Player player, Session session, int slot) {
+        try {
+            MenuFile.Item item = MenuFile.layout(read(session)).items().get(slot);
+            Result<Identifier> menu = Identifier.parse("menu", session.menu);
+            if (item == null || !menu.isAccepted()) {
+                return;
+            }
+            forms.item(player, session.draft, menu.orThrow(), item.key(), () -> {
+                try {
+                    show(player, session);
+                } catch (IOException | MenuFile.Refused failure) {
+                    player.closeInventory();
+                    context.messages().send(player, "editor.failed");
+                }
+            });
+        } catch (IOException | MenuFile.Refused failure) {
+            context.messages().send(player, "editor.failed");
         }
     }
 

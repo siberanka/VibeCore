@@ -253,6 +253,10 @@ public final class VibeCorePlugin extends JavaPlugin {
         return reloading.get();
     }
 
+    public VariableService variables() {
+        return variables;
+    }
+
     public AdminHub hub() {
         return hub;
     }

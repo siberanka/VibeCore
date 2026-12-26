@@ -15,6 +15,8 @@ import com.siberanka.vibecore.menu.MenuDefinition;
 import com.siberanka.vibecore.menu.MenuModule;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ChatInput;
+import com.siberanka.vibecore.variable.VariableScope;
+import com.siberanka.vibecore.variable.VariableStore;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -299,6 +301,10 @@ public final class AdminHub implements Listener {
                     return List.<String>of();
                 }
             }).orElse(List.of());
+            case "variables" -> plugin.variables().definitions().values().stream()
+                    .filter(definition -> definition.scope() != VariableScope.SESSION
+                            && !VariableStore.isGenerated(definition.key()))
+                    .map(definition -> definition.key().toString()).sorted().toList();
             case "players" -> Bukkit.getOnlinePlayers().stream().filter(viewer::canSee).map(Player::getName)
                     .sorted(String.CASE_INSENSITIVE_ORDER).toList();
             default -> throw new IllegalArgumentException(kind);

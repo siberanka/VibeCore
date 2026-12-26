@@ -47,7 +47,7 @@ final class EditorCommand {
             Map.entry("apply", APPLY), Map.entry("rebase", EDIT), Map.entry("discard", EDIT),
             Map.entry("history", USE), Map.entry("undo", APPLY), Map.entry("redo", APPLY),
             Map.entry("revert", APPLY), Map.entry("menu", EDIT), Map.entry("title", EDIT),
-            Map.entry("rows", EDIT));
+            Map.entry("rows", EDIT), Map.entry("shop", EDIT), Map.entry("hologram", EDIT));
 
     private final VibeCorePlugin plugin;
     private final Messages messages;
@@ -92,6 +92,7 @@ final class EditorCommand {
                     restore(sender, editor, history -> history.revert(number), "revert " + number);
                 }
                 case "menu", "title", "rows" -> menu(sender, module.get(), action, args);
+                case "shop", "hologram" -> form(sender, module.get(), action, args);
                 default -> draft(sender, editor, action, args);
             }
         } catch (IOException | IllegalArgumentException failure) {
@@ -208,6 +209,37 @@ final class EditorCommand {
                     ? text -> MenuFile.rows(text, Integer.parseInt(value)) : text -> MenuFile.title(text, value));
         } catch (MenuFile.Refused refused) {
             messages.send(sender, "editor.menu-refused", "reason", refused.getMessage());
+        }
+    }
+
+    /** The shop and hologram forms of a draft, which is created when there is none of that name. */
+    private void form(CommandSender sender, EditorModule module, String action, String[] args) throws IOException {
+        if (!(sender instanceof Player player)) {
+            messages.send(sender, "editor.player-only");
+            return;
+        }
+        if (args.length != 3) {
+            messages.send(sender, "editor.usage");
+            return;
+        }
+        String name = args[1].toLowerCase(Locale.ROOT);
+        String target = args[2].toLowerCase(Locale.ROOT).replaceFirst("^vibecore:(shops/)?", "");
+        DraftStore drafts = module.editor().drafts();
+        if (!DraftStore.validName(name) || !target.matches("[a-z0-9_-]{1,48}")) {
+            messages.send(sender, "editor.name");
+            return;
+        }
+        if (!drafts.exists(name)) {
+            drafts.create(name, owner(sender));
+            module.editor().note(actor(sender), "new " + name);
+        } else if (!mayChange(sender, drafts, name)) {
+            messages.send(sender, "editor.owner");
+            return;
+        }
+        if (action.equals("shop")) {
+            module.forms().shop(player, name, target);
+        } else {
+            module.forms().hologram(player, name, target);
         }
     }
 

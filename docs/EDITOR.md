@@ -32,6 +32,15 @@ If someone edits a live file after the draft was made, applying reports a **conf
 
 No real item moves, and every change is saved in the draft at once. Comments and formatting of the file are kept. Names are shown as written, formatting tags included. Slots filled by `pages` are locked, menus generated from `shops/` files cannot be opened this way, and files that use YAML anchors or write `items` on one line are refused; edit those by hand.
 
+## Item properties, shops and holograms in game
+
+In the menu layout editor, **shift + left click** an item to set its name, lore (lines separated with `|`), material (click something in your inventory), glow, and one action for the left and right click: a message, open a menu, close, or (with `vibecore.editor.admin`) a console command. Choosing an action replaces the whole chain of that click.
+
+- `/vibecore editor shop <draft> <shop>` lists the entries of `shops/<shop>.yml`: left click sets the buy price, right click the sell price, the drop key removes the entry, and clicking an item of your inventory adds it. A missing shop is created with one example entry.
+- `/vibecore editor hologram <draft> <design>` edits the text lines of the first slide of `holograms/<design>.yml`, and creates the design when missing. Item and block lines can only be removed here.
+
+The same pages are in `/vibecore admin` under Editor drafts. Nothing is live until the draft is applied, and the command rules below apply.
+
 ## History
 
 Every apply is recorded. `/vibecore editor history` lists the revisions, `undo`, `redo` and `revert <number>` restore them, with the same checks as an apply. This history is separate from `/vibecore pack history`. A restore only removes files of the kinds its revision covered.

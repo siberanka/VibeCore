@@ -23,7 +23,8 @@ public final class HubModel {
 
     public enum Section {
         HOME, MENUS, SHOPS, HUD, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
-        SETTINGS, PLAYERS, CONFIRM
+        DRAFT_SHOPS, DRAFT_HOLOGRAMS,
+        VARIABLES, SETTINGS, PLAYERS, CONFIRM
     }
 
     /**
@@ -133,7 +134,8 @@ public final class HubModel {
             case BADGES -> has.test("vibecore.badge");
             case PACK -> has.test("vibecore.pack.status");
             case SCREENS -> has.test("vibecore.screen.list");
-            case EDITOR, DRAFT, DRAFT_MENUS -> has.test("vibecore.editor.use");
+            case EDITOR, DRAFT, DRAFT_MENUS, DRAFT_SHOPS, DRAFT_HOLOGRAMS -> has.test("vibecore.editor.use");
+            case VARIABLES -> has.test("vibecore.variables");
             case SETTINGS -> has.test("vibecore.admin.settings");
         };
     }
@@ -154,7 +156,10 @@ public final class HubModel {
             case EDITOR -> editor(page);
             case DRAFT -> draft(page);
             case DRAFT_MENUS -> draftMenus(page);
+            case DRAFT_SHOPS -> draftFiles(page, "shop", "shops", "emerald");
+            case DRAFT_HOLOGRAMS -> draftFiles(page, "hologram", "designs", "end_crystal");
             case SETTINGS -> settings();
+            case VARIABLES -> variables(page);
             case PLAYERS -> players(page);
             case CONFIRM -> {
                 button(20, "lime_concrete", Label.of("hub.confirm.yes"), new Action.Run(page.argument()));
@@ -182,6 +187,10 @@ public final class HubModel {
             add(tile.slot(), tile.icon(), Label.of("hub.section." + key(tile.section())),
                     lore(running ? "hub.open" : "hub.module-off"),
                     running ? new Action.Open(page.open(tile.section(), "")) : null, null, null, null);
+        }
+        if (allowed(Section.VARIABLES, has)) {
+            add(23, "repeater", Label.of("hub.section.variables"), lore("hub.open"),
+                    new Action.Open(page.open(Section.VARIABLES, "")), null, null, null);
         }
         int slot = 28;
         for (Module module : data.modules()) {
@@ -238,7 +247,12 @@ public final class HubModel {
                 lore.add(Label.of("hub.click.export"));
                 shift = new Action.Run("vibecore shop export " + id);
             }
-            add(slot, "emerald", Label.literal(id), lore, leave("vibecore shop open " + id), right, shift, null);
+            Action drop = null;
+            if (data.running("editor") && has.test("vibecore.editor.edit")) {
+                lore.add(Label.of("hub.click.edit-entries"));
+                drop = leave("vibecore editor shop hub " + id);
+            }
+            add(slot, "emerald", Label.literal(id), lore, leave("vibecore shop open " + id), right, shift, drop);
         });
         button(46, "ender_chest", Label.of("hub.shop.hub"), leave("vibecore shop"));
         if (has.test("vibecore.shop.log")) {
@@ -283,9 +297,16 @@ public final class HubModel {
     }
 
     private void holograms(Page page) {
-        entries(page, "design", data.ids("designs"), "end_crystal", (slot, id) -> add(slot, "end_crystal",
-                Label.literal(id), lore("hub.click.place"), new Action.Run("vibecore hologram place " + id), null,
-                null, null));
+        entries(page, "design", data.ids("designs"), "end_crystal", (slot, id) -> {
+            List<Label> lore = new ArrayList<>(lore("hub.click.place"));
+            Action drop = null;
+            if (data.running("editor") && has.test("vibecore.editor.edit")) {
+                lore.add(Label.of("hub.click.edit-lines"));
+                drop = leave("vibecore editor hologram hub " + id);
+            }
+            add(slot, "end_crystal", Label.literal(id), lore, new Action.Run("vibecore hologram place " + id), null,
+                    null, drop);
+        });
         button(46, "armor_stand", Label.of("hub.hologram.placements"),
                 new Action.Open(page.open(Section.PLACEMENTS, "")));
         if (has.test("vibecore.hologram.wand")) {
@@ -385,8 +406,12 @@ public final class HubModel {
             button(24, "repeater", Label.of("hub.draft.rebase"), new Action.Run("vibecore editor rebase " + name));
             button(25, "lava_bucket", Label.of("hub.draft.discard"),
                     confirm(page.back(), "vibecore editor discard " + name));
-            button(31, "chest", Label.of("hub.draft.menus"),
+            button(30, "chest", Label.of("hub.draft.menus"),
                     new Action.Open(page.open(Section.DRAFT_MENUS, name)));
+            button(31, "emerald", Label.of("hub.draft.shops"),
+                    new Action.Open(page.open(Section.DRAFT_SHOPS, name)));
+            button(32, "end_crystal", Label.of("hub.draft.holograms"),
+                    new Action.Open(page.open(Section.DRAFT_HOLOGRAMS, name)));
         }
     }
 
@@ -397,6 +422,22 @@ public final class HubModel {
                         leave("vibecore editor menu " + draft + " " + id), null, null, null));
         button(46, "anvil", Label.of("hub.draft.new-menu"), new Action.Ask("hub.draft.menu-prompt",
                 "vibecore editor menu " + draft + " {input} 3", "[a-z0-9_-]{1,48}", false));
+    }
+
+    /** The live shops or hologram designs, to change in the draft, and a button for a new one. */
+    private void draftFiles(Page page, String action, String kind, String icon) {
+        String command = "vibecore editor " + action + " " + page.argument() + " ";
+        entries(page, action, data.ids(kind), icon, (slot, id) -> add(slot, icon, Label.literal(id),
+                lore("hub.click.edit-draft"), leave(command + id), null, null, null));
+        button(46, "anvil", Label.of("hub.draft.new-" + action), new Action.Ask("hub.draft." + action + "-prompt",
+                command + "{input}", "[a-z0-9_-]{1,48}", false));
+    }
+
+    private void variables(Page page) {
+        entries(page, "variable", data.ids("variables"), "repeater", (slot, id) -> add(slot, "repeater",
+                Label.literal(id), lore("hub.click.variable"), new Action.Ask("hub.variable.prompt",
+                        "vibecore var set " + id + " - {input}", ".{1,128}", true), leave("vibecore var get " + id),
+                null, confirm(page, "vibecore var reset " + id)));
     }
 
     private void settings() {

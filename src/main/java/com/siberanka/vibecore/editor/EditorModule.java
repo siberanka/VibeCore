@@ -11,6 +11,7 @@ public final class EditorModule implements VibeModule {
     private final ModuleContext context;
     private final DesignEditor editor;
     private ChestEditor chest;
+    private DraftForms forms;
 
     public EditorModule(ModuleContext context, DesignEditor editor) {
         this.context = context;
@@ -36,9 +37,16 @@ public final class EditorModule implements VibeModule {
         return chest;
     }
 
+    /** The in-game item, shop and hologram forms; only while the module runs. */
+    public DraftForms forms() {
+        return forms;
+    }
+
     @Override
     public void start() {
-        chest = new ChestEditor(context, editor);
+        forms = new DraftForms(context, editor);
+        context.plugin().getServer().getPluginManager().registerEvents(forms, context.plugin());
+        chest = new ChestEditor(context, editor, forms);
         context.plugin().getServer().getPluginManager().registerEvents(chest, context.plugin());
     }
 
@@ -48,6 +56,11 @@ public final class EditorModule implements VibeModule {
             chest.closeAll();
             HandlerList.unregisterAll(chest);
             chest = null;
+        }
+        if (forms != null) {
+            forms.closeAll();
+            HandlerList.unregisterAll(forms);
+            forms = null;
         }
     }
 }

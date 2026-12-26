@@ -147,6 +147,26 @@ Derleme yeniden üretilebilir: dosya zaman damgaları `project.build.outputTimes
 
 `/vibecore help` herkese açıktır. `status`, `diagnostics` ve `reload` varsayılan olarak yalnız operatörlere açıktır (`vibecore.admin.*`). `/vibecore reload` bütün yapılandırmayı doğrular; tek bir hata bile varsa önceki yapılandırma etkin kalır. Menüler için `/vibecore menu open <menü> [oyuncu]`, `close [oyuncu]` ve `list` kullanılır; başka oyuncu adına işlem `.others` yetkisi ister ve menünün kendi yetkisi her zaman görüntüleyen oyuncuya göre denetlenir.
 
+### Yönetim merkezi
+
+`/vibecore admin` (operatörler, `vibecore.admin.panel`), bütün modülleri dosya düzenlemeden yöneten bir sandık menüsü açar. Her düğme sizin adınıza sıradan bir VibeCore komutu çalıştırır; yalnız o komutun izniyle çalışır ve kullanamayacağınız düğmeler gösterilmez. Menüden eşya alınamaz, menüye eşya konamaz.
+
+| Sayfa | Yapılabilenler |
+| --- | --- |
+| Ana sayfa | Modülleri açıp kapatma (editör modülü ayrıca `vibecore.editor.admin` ister), yeniden yükleme, tanı, modül durumu |
+| Ayarlar | Varsayılan dil; girişte paketi önerme, paketi zorunlu tutma, dahili paket sunucusu |
+| Menüler, Mağazalar, İmleç ekranları | Kendinize veya seçtiğiniz oyuncuya açma; mağazayı dışa aktarma; mağaza merkezi ve işlem günlüğü; ekran kapatma |
+| HUD ve popup'lar | HUD gösterme, gizleme, sıfırlama; bir oyuncuya veya herkese popup gönderme |
+| Hologramlar | Tasarım yerleştirme, yerleşimleri listeleme, oraya gitme, taşıma, kaldırma, asa, geri alma |
+| Rozetler | Önizleme ve kopyalama |
+| Kaynak paketi | Durum, derleme, gönderme, tasarım geçmişi, geri alma ve yineleme |
+| Değişkenler | Tanımlı değişkenleri okuma, ayarlama, sıfırlama |
+| Editör | Fark, doğrulama, uygulama ve geri alma ile taslaklar; menü yerleşimi ve eşya özellikleri; mağaza ürünleri ve fiyatları; hologram yazıları |
+
+Editör sayfaları editör modülü çalışırken kullanılır ([kılavuz](docs/EDITOR.md)). `config.yml` içindeki diğer anahtarlar (komut izin listesi ve `editor.allow-command-effects` gibi) yalnız dosyadan değişir.
+
+`/vibecore var list|get|set|add|toggle|reset` (`vibecore.variables`, operatörler) tanımlı değişkenleri okur ve değiştirir; böylece başka eklentiler menü ve HUD'ları yönlendirebilir: `/vibecore var set <değişken> <oyuncu|-> <değer>` ve `/vibecore var add <değişken> <oyuncu|-> <sayı>`. Oturum değişkenlerine ve mağaza sayaçlarına erişilemez.
+
 ### Yönetim paneli
 
 `/vibecore panel` (kısaca `/vc panel`), imleç modülü çalışıyorsa eklentinin veri klasöründeki düzenlenebilir `screens/admin.yml` ekranını açar. Ekran açılamazsa tıklanabilir sohbet paneli görüntülenir. `/vibecore panel chat` doğrudan sohbet panelini açar. Konsol ve RCON durumu listeler ve aynı işlemleri çalıştırabilir. Her panel komutu ve yönetim efekti varsayılan olarak operatörlere verilen `vibecore.admin.panel` iznini gerektirir.
