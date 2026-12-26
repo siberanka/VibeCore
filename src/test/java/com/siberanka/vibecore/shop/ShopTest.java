@@ -449,11 +449,25 @@ class ShopTest {
         var documents = ShopMenus.compile(shop, ShopMenus.Naming.live(null));
         for (var generated : documents.entrySet()) {
             MenuDefinition menu = asMenu(generated.getValue(), generated.getKey()).orThrow();
-            assertEquals("shop", menu.background());
+            // the amount selector keeps it only when its rows match the shop's
+            assertEquals(menu.size() == shop.rows() * 9 ? "shop" : null, menu.background(), menu.id().toString());
             assertEquals(Set.of("ruby"), menu.packItems());
         }
         document.put("filler", "black_stained_glass_pane");
         assertEquals("black_stained_glass_pane", parse(document).orThrow().filler());
+    }
+
+    @Test
+    void theAmountSelectorOnlyTakesABackgroundDrawnForItsRows() {
+        Map<String, Object> document = shop(new LinkedHashMap<>(Map.of("diamond",
+                entry("material", "diamond", "buy", 500, "confirm", true))));
+        document.put("background", "panel6");
+        document.put("rows", 6);
+        var documents = ShopMenus.compile(parse(document).orThrow(), ShopMenus.Naming.live(null));
+        Identifier list = new Identifier("vibecore", "shops/farm");
+        Identifier selector = new Identifier("vibecore", "shops/farm/diamond");
+        assertEquals("panel6", asMenu(documents.get(list), list).orThrow().background());
+        assertNull(asMenu(documents.get(selector), selector).orThrow().background());
     }
 
     @Test

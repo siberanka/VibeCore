@@ -28,6 +28,15 @@ help:
   badge: "Rütbe rozetlerini listeler ve önizler"
 
 status:
+  reason:
+    running: "çalışıyor"
+    disabled: "yapılandırmada kapalı"
+    not-available: "bu sürümde yok"
+    stopped: "durduruldu"
+    not-configured: "yapılandırılmamış"
+    no-variables: "değişkenler yüklenmedi"
+    no-floodgate: "bu sunucuda Floodgate kurulu değil"
+    start-failed: "başlatılamadı: <detail>"
   header: "<gray>Sürüm <white><version></white> · yapılandırma revizyonu <white><revision></white></gray>"
   module: " <white><module></white> <dark_gray>»</dark_gray> <state> <dark_gray>(<reason>)</dark_gray>"
   experimental: " <yellow>deneysel</yellow>"

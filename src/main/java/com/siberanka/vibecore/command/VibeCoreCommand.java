@@ -1,6 +1,7 @@
 package com.siberanka.vibecore.command;
 
 import com.siberanka.vibecore.VibeCorePlugin;
+import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.core.module.ModuleStatus;
 import com.siberanka.vibecore.core.text.Messages;
 import java.util.ArrayList;
@@ -10,6 +11,7 @@ import java.util.Locale;
 import java.util.Map;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
+import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.command.TabExecutor;
@@ -146,8 +148,9 @@ public final class VibeCoreCommand implements TabExecutor {
         for (ModuleStatus status : plugin.modules().statuses()) {
             String stateKey = "status.state." + status.state().name().toLowerCase(Locale.ROOT).replace('_', '-');
             Component line = messages.render(locale, "status.module",
-                    Placeholder.component("state", messages.render(locale, stateKey)),
-                    "module", status.id().key(), "reason", status.reason());
+                    TagResolver.resolver(Placeholder.component("state", messages.render(locale, stateKey)),
+                            Placeholder.component("reason", AdminPanel.reasonText(messages, locale, status))),
+                    "module", status.id().key());
             if (status.experimental()) {
                 line = line.append(messages.render(locale, "status.experimental"));
             }

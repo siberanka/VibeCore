@@ -48,6 +48,30 @@ class ModuleRegistryTest {
     }
 
     @Test
+    void everyReasonOfTheRegistryHasAMessageInBothLanguages() {
+        ModuleRegistry registry = new ModuleRegistry(quietLogger());
+        registry.register(module(ModuleId.MENU, false, null));
+        registry.register(module(ModuleId.HUD, true, null));
+        registry.register(module(ModuleId.CURSOR, false, "variables are not loaded"));
+        registry.register(module(ModuleId.BEDROCK, false, "Floodgate is not installed on this server"));
+        registry.register(module(ModuleId.PACK, false, null));
+        registry.apply(Set.of(ModuleId.MENU, ModuleId.HUD, ModuleId.CURSOR, ModuleId.BEDROCK, ModuleId.EDITOR));
+        List<ModuleStatus> statuses = new ArrayList<>(registry.statuses());
+        registry.stopAll();
+        statuses.addAll(registry.statuses());
+        statuses.add(new ModuleRegistry(quietLogger()).status(ModuleId.MENU));
+        for (String locale : List.of("en", "tr")) {
+            var lang = org.bukkit.configuration.file.YamlConfiguration.loadConfiguration(new java.io.InputStreamReader(
+                    getClass().getResourceAsStream("/lang/" + locale + ".yml"),
+                    java.nio.charset.StandardCharsets.UTF_8));
+            for (ModuleStatus status : statuses) {
+                String key = status.reasonKey().orElseThrow(() -> new AssertionError(status.reason()));
+                assertTrue(lang.isString(key), locale + " " + key);
+            }
+        }
+    }
+
+    @Test
     void failureIsIsolatedAndStatesAreHonest() {
         ModuleRegistry registry = new ModuleRegistry(quietLogger());
         registry.register(module(ModuleId.MENU, false, null));

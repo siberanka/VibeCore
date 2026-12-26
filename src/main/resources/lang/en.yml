@@ -28,6 +28,15 @@ help:
   badge: "List and preview rank badges"
 
 status:
+  reason:
+    running: "running"
+    disabled: "disabled in configuration"
+    not-available: "not available in this build"
+    stopped: "stopped"
+    not-configured: "not configured"
+    no-variables: "variables are not loaded"
+    no-floodgate: "Floodgate is not installed on this server"
+    start-failed: "start-up failed: <detail>"
   header: "<gray>Version <white><version></white> · configuration revision <white><revision></white></gray>"
   module: " <white><module></white> <dark_gray>»</dark_gray> <state> <dark_gray>(<reason>)</dark_gray>"
   experimental: " <yellow>experimental</yellow>"

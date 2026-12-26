@@ -8,6 +8,7 @@ import com.siberanka.vibecore.core.config.CoreStateLoader;
 import com.siberanka.vibecore.core.io.AtomicFiles;
 import com.siberanka.vibecore.core.module.ModuleId;
 import com.siberanka.vibecore.core.module.ModuleState;
+import com.siberanka.vibecore.core.module.ModuleStatus;
 import com.siberanka.vibecore.core.text.Messages;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.cursor.CursorModule;
@@ -272,7 +273,13 @@ public final class AdminPanel {
     }
 
     Component moduleReason(ModuleId id) {
-        return Component.text(plugin.modules().status(id).reason());
+        return reasonText(messages, settings().defaultLocale(), plugin.modules().status(id));
+    }
+
+    /** The reason of a module state in one language; reasons without a message are shown as they are. */
+    public static Component reasonText(Messages messages, String locale, ModuleStatus status) {
+        return status.reasonKey().map(key -> messages.render(locale, key, "detail", status.reasonDetail()))
+                .orElseGet(() -> Component.text(status.reason()));
     }
 
     Component settingText(String key) {

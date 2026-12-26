@@ -575,7 +575,8 @@ public final class ShopMenus {
             document.put("permission", shop.permission());
         }
         document.put("max-quantity", Math.max(1, Math.min(64, MenuEffect.MAX_ITEMS / entry.amount())));
-        if (shop.background() != null) {
+        // panel art is drawn for the shop's row count; on a shorter screen it would cover the player inventory
+        if (shop.background() != null && shop.rows() == SELECTOR_ROWS) {
             document.put("background", shop.background());
         }
         document.put("items", items);
