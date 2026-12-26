@@ -169,6 +169,8 @@ Derleme yeniden üretilebilir: dosya zaman damgaları `project.build.outputTimes
 
 `/vibecore admin` (operatörler, `vibecore.admin.panel`), bütün modülleri dosya düzenlemeden yöneten bir sandık menüsü açar. Her düğme sizin adınıza sıradan bir VibeCore komutu çalıştırır; yalnız o komutun izniyle çalışır ve kullanamayacağınız düğmeler gösterilmez. Menüden eşya alınamaz, menüye eşya konamaz.
 
+VibeCore kaynak paketini yükleyen oyuncular menüyü giydirilmiş görür: kendi koyu arka planı, tek bir simge ailesi, altında durum camıyla gruplanmış modüller ve üstte sürüm bilgisi. `pack.yml` içindeki `hub-theme: light` açık arka plana geçer, `hub-theme: none` vanilla sandığı korur. Paket yoksa, henüz yüklenmemişse, reddedilmişse ve Bedrock oyuncularında menü aynı adlar, açıklamalar ve tıklamalarla sade vanilla eşyaları kullanır.
+
 | Sayfa | Yapılabilenler |
 | --- | --- |
 | Ana sayfa | Modülleri açıp kapatma (editör modülü ayrıca `vibecore.editor.admin` ister), yeniden yükleme, tanı, modül durumu |

@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 
 /**
@@ -20,6 +21,18 @@ public final class HubModel {
     private static final int PREVIOUS = 48;
     private static final int NEXT = 50;
     private static final int CLOSE = 53;
+    private static final int INFO = 52;
+    /** Buttons whose name key has a one line description under {@code hub.desc}. */
+    private static final Set<String> DESCRIBED = Set.of("section.settings", "reload", "diagnostics", "status",
+            "shop.hub", "shop.log", "hud.hide", "hud.reset", "hud.who", "hud.reset-player", "hud.element-show",
+            "hud.element-hide", "hud.element-toggle", "hud.anim-play", "hud.anim-pause", "hud.anim-restart",
+            "hologram.placements", "hologram.wand", "hologram.nearest", "hologram.undo", "pack.status",
+            "pack.build", "pack.send-self", "pack.send-player", "pack.send-all", "pack.history", "pack.undo",
+            "pack.redo", "setting.pack-send-on-join", "setting.pack-required", "setting.pack-host-enabled",
+            "screen.close", "screen.close-player", "editor.new", "editor.history", "editor.undo", "editor.redo",
+            "draft.status", "draft.diff", "draft.validate", "draft.apply", "draft.rebase", "draft.discard",
+            "draft.menus", "draft.shops", "draft.holograms", "draft.new-menu", "draft.new-shop",
+            "draft.new-hologram", "draft.new-badge", "draft.badges", "badge.new");
 
     public enum Section {
         HOME, MENUS, SHOPS, HUD, ELEMENT, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
@@ -95,12 +108,23 @@ public final class HubModel {
 
         List<Entry> placements();
 
+        /** The plugin version. */
+        default String version() {
+            return "?";
+        }
+
+        /** The server's name and version. */
+        default String server() {
+            return "?";
+        }
+
         boolean setting(String key);
 
         String locale();
     }
 
     private final Data data;
+    private Page current;
     private final Predicate<String> has;
     private final List<Button> buttons = new ArrayList<>();
 
@@ -115,7 +139,11 @@ public final class HubModel {
             return List.of();
         }
         HubModel model = new HubModel(data, has);
+        model.current = page;
         model.page(page);
+        if (page.section() != Section.HOME) {
+            model.header();
+        }
         if (page.back() != null) {
             model.button(BACK, "arrow", Label.of("hub.back"), new Action.Open(page.back()));
         }
@@ -172,36 +200,48 @@ public final class HubModel {
         }
     }
 
+    /**
+     * The home page in groups: interfaces and world on top, the system below,
+     * each module tile with a state pane under it, and the server's footer.
+     */
     private void home(Page page) {
         record Tile(int slot, String icon, Section section, String module) { }
         List<Tile> tiles = List.of(
                 new Tile(10, "chest", Section.MENUS, "menu"), new Tile(11, "emerald", Section.SHOPS, "menu"),
-                new Tile(12, "clock", Section.HUD, "hud"), new Tile(13, "end_crystal", Section.HOLOGRAMS, "hologram"),
-                new Tile(14, "name_tag", Section.BADGES, "badge"), new Tile(15, "painting", Section.PACK, "pack"),
-                new Tile(16, "compass", Section.SCREENS, "cursor"),
-                new Tile(22, "writable_book", Section.EDITOR, "editor"));
+                new Tile(12, "clock", Section.HUD, "hud"), new Tile(13, "compass", Section.SCREENS, "cursor"),
+                new Tile(15, "end_crystal", Section.HOLOGRAMS, "hologram"),
+                new Tile(16, "name_tag", Section.BADGES, "badge"), new Tile(28, "painting", Section.PACK, "pack"),
+                new Tile(29, "writable_book", Section.EDITOR, "editor"),
+                new Tile(32, "repeater", Section.VARIABLES, ""));
+        header();
+        Map<String, Module> modules = new LinkedHashMap<>();
+        data.modules().forEach(module -> modules.put(module.key(), module));
         for (Tile tile : tiles) {
-            if (!allowed(tile.section(), has)) {
+            Module module = modules.get(tile.module());
+            boolean visible = allowed(tile.section(), has);
+            if (module != null) {
+                statePane(tile.slot() + 9, module);
+            }
+            if (!visible) {
                 continue;
             }
-            boolean running = data.running(tile.module());
-            add(tile.slot(), tile.icon(), Label.of("hub.section." + key(tile.section())),
-                    lore(running ? "hub.open" : "hub.module-off"),
-                    running ? new Action.Open(page.open(tile.section(), "")) : null, null, null, null);
+            boolean running = tile.module().isEmpty() || data.running(tile.module());
+            boolean may = module != null && maySwitch(module.key());
+            List<Label> lore = new ArrayList<>();
+            lore.add(Label.of("hub.desc.section-" + key(tile.section())));
+            lore.add(Label.of(running ? "hub.open" : "hub.module-off"));
+            if (may) {
+                lore.add(Label.of("hub.hint.shift-switch"));
+            }
+            add(tile.slot(), tile.icon(), Label.of("hub.section." + key(tile.section())), lore,
+                    running ? new Action.Open(page.open(tile.section(), "")) : null, null,
+                    may ? panel("module-toggle", "module", module.key()) : null, null);
         }
-        if (allowed(Section.VARIABLES, has)) {
-            add(23, "repeater", Label.of("hub.section.variables"), lore("hub.open"),
-                    new Action.Open(page.open(Section.VARIABLES, "")), null, null, null);
-        }
-        int slot = 28;
-        for (Module module : data.modules()) {
-            boolean may = has.test("vibecore.admin.modules") && AdminAction.mayManage(module.key(), has);
-            add(slot, module.enabled() ? "lime_dye" : "gray_dye",
-                    Label.of("hub.module.name", "module", module.key()),
-                    List.of(Label.of("hub.module.state", "state", module.state()),
-                            Label.of(may ? "hub.module.toggle" : "hub.module.locked")),
-                    may ? panel("module-toggle", "module", module.key()) : null, null, null, null);
-            slot = slot == 34 ? 37 : slot + 1;
+        Module bedrock = modules.get("bedrock");
+        if (bedrock != null) {
+            add(30, "ender_pearl", Label.of("hub.section.bedrock"), lore("hub.desc.section-bedrock"), null, null,
+                    null, null);
+            statePane(39, bedrock);
         }
         if (allowed(Section.SETTINGS, has)) {
             button(46, "comparator", Label.of("hub.section.settings"),
@@ -237,6 +277,34 @@ public final class HubModel {
             button(46, "anvil", Label.of("hub.badge.new"), new Action.Ask("hub.draft.badge-prompt",
                     "vibecore editor badge hub {input}", "[a-z0-9_]{1,24}", false));
         }
+    }
+
+    /** The plugin and server versions, at the top of the home page and at the foot of the others. */
+    private void header() {
+        // a full bottom row keeps its buttons
+        if (buttons.stream().anyMatch(button -> button.slot() == INFO) && current.section() != Section.HOME) {
+            return;
+        }
+        add(current.section() == Section.HOME ? 4 : INFO, "nether_star",
+                Label.of("hub.info.name", "version", data.version()),
+                List.of(Label.of("hub.info.server", "server", data.server()),
+                        Label.of("hub.info.modules", "enabled",
+                                Long.toString(data.modules().stream().filter(Module::enabled).count()),
+                                "total", Integer.toString(data.modules().size()))),
+                null, null, null, null);
+    }
+
+    private boolean maySwitch(String module) {
+        return has.test("vibecore.admin.modules") && AdminAction.mayManage(module, has);
+    }
+
+    private void statePane(int slot, Module module) {
+        boolean may = maySwitch(module.key());
+        String color = module.enabled() ? "lime" : module.state().equals("disabled") ? "gray" : "red";
+        add(slot, color + "_stained_glass_pane", Label.of("hub.module.name", "module", module.key()),
+                List.of(Label.of("hub.module.state-" + module.state()),
+                        Label.of(may ? "hub.module.toggle" : "hub.module.locked")),
+                may ? panel("module-toggle", "module", module.key()) : null, null, null, null);
     }
 
     private void menus(Page page) {
@@ -535,6 +603,11 @@ public final class HubModel {
         int slot = 0;
         for (String id : ids.subList(index * PER_PAGE, Math.min(ids.size(), (index + 1) * PER_PAGE))) {
             renderer.add(slot++, id);
+            Button added = buttons.removeLast();
+            List<Label> lore = new ArrayList<>(added.lore());
+            lore.addFirst(Label.of("hub.desc.entry-" + kind));
+            buttons.add(new Button(added.slot(), added.icon(), added.name(), List.copyOf(lore), added.left(),
+                    added.right(), added.shift(), added.drop()));
         }
         if (index > 0) {
             button(PREVIOUS, "spectral_arrow", Label.of("hub.previous"), new Action.Open(page.turn(index - 1)));
@@ -578,8 +651,24 @@ public final class HubModel {
         add(slot, icon, name, List.of(), action, null, null, null);
     }
 
+    /** Adds a button, with its description and a hint for every click that its lore does not explain yet. */
     private void add(int slot, String icon, Label name, List<Label> lore, Action left, Action right,
                      Action shift, Action drop) {
-        buttons.add(new Button(slot, icon, name, lore, left, right, shift, drop));
+        List<Label> lines = new ArrayList<>(lore);
+        String key = name.key() == null || !name.key().startsWith("hub.") ? "" : name.key().substring(4);
+        if (DESCRIBED.contains(key)) {
+            lines.addFirst(Label.of("hub.desc." + key.replace('.', '-')));
+        }
+        boolean explained = lines.stream().map(Label::key).anyMatch(line -> line != null
+                && (line.startsWith("hub.click.") || line.equals("hub.open") || line.equals("hub.module.toggle")));
+        if (!explained) {
+            if (left != null) {
+                lines.add(Label.of("hub.hint.left"));
+            }
+            if (right != null) {
+                lines.add(Label.of("hub.hint.right"));
+            }
+        }
+        buttons.add(new Button(slot, icon, name, List.copyOf(lines), left, right, shift, drop));
     }
 }

@@ -199,6 +199,11 @@ public final class PackModule implements VibeModule, Listener {
         Player player = event.getPlayer();
         statuses.put(player.getUniqueId(), event.getStatus());
         glyphs.packMissing(player.getUniqueId(), NOT_LOADED.contains(event.getStatus()));
+        if (event.getStatus() == PlayerResourcePackStatusEvent.Status.SUCCESSFULLY_LOADED) {
+            glyphs.packLoaded(player.getUniqueId(), true);
+        } else if (NOT_LOADED.contains(event.getStatus())) {
+            glyphs.packLoaded(player.getUniqueId(), false);
+        }
         if (NOT_LOADED.contains(event.getStatus())) {
             if (delivery.get().kickOnDecline()) {
                 player.kick(messages.render(messages.localeOf(player), "pack.kick"));
@@ -212,6 +217,7 @@ public final class PackModule implements VibeModule, Listener {
     public void onQuit(PlayerQuitEvent event) {
         statuses.remove(event.getPlayer().getUniqueId());
         glyphs.packMissing(event.getPlayer().getUniqueId(), false);
+        glyphs.packLoaded(event.getPlayer().getUniqueId(), false);
     }
 
     /** The address clients download from: an explicit pack.url, else the running host's, else empty. */
@@ -461,7 +467,7 @@ public final class PackModule implements VibeModule, Listener {
         if (!imports.isAccepted()) {
             return new Compiled(Result.rejected(imports.problems()), null);
         }
-        Result<PackCompiler.Output> output = PackCompiler.compile(source.orThrow(), working, imports.orThrow());
+        Result<PackCompiler.Output> output = PackCompiler.compile(HubArt.add(source.orThrow()), working, imports.orThrow());
         if (!output.isAccepted()) {
             return new Compiled(Result.rejected(output.problems()), null);
         }

@@ -10,6 +10,7 @@ import com.siberanka.vibecore.pack.Coverage;
 import com.siberanka.vibecore.editor.EditorModule;
 import com.siberanka.vibecore.editor.DesignEditor;
 import com.siberanka.vibecore.admin.AdminHub;
+import com.siberanka.vibecore.admin.HubTheme;
 import com.siberanka.vibecore.admin.AdminPanel;
 import com.siberanka.vibecore.runtime.ChatInput;
 import com.siberanka.vibecore.badge.BadgeModule;
@@ -126,11 +127,12 @@ public final class VibeCorePlugin extends JavaPlugin {
         ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel, bedrock::player);
         var chatInput = new ChatInput(this, tasks, messages, () -> state.get().settings().inputGraceMillis());
         getServer().getPluginManager().registerEvents(chatInput, this);
-        hub = new AdminHub(this, messages, chatInput);
+        HubTheme theme = new HubTheme(glyphs, bedrock::player);
+        hub = new AdminHub(this, messages, chatInput, theme);
         getServer().getPluginManager().registerEvents(hub, this);
         ModuleContext context = new ModuleContext(this, tasks, workers, messages, variables, text, glyphs, panel, chatInput,
                 () -> state.get().settings().shop().currencies(), bedrock,
-                () -> modules.running(ModuleId.HUD, HudModule.class));
+                () -> modules.running(ModuleId.HUD, HudModule.class), theme);
         modules.register(new MenuModule(context, () -> state.get().settings().allowedCommands(),
                 () -> state.get().settings().shop().zone(), () -> state.get().settings().shop().currencies()));
         modules.register(new CursorModule(context, () -> state.get().settings().allowedCommands(),

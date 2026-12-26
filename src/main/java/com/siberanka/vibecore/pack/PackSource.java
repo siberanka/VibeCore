@@ -40,11 +40,12 @@ import java.util.regex.Pattern;
  *   - {file: other.zip, license: "CC BY 4.0, by Someone"}
  * merge-conflicts: reject       # or keep-first
  * hud: {}                       # see {@link PackHud}
+ * hub-theme: dark               # the /vibecore admin look: dark, light or none
  * </pre>
  */
 public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
                          boolean defaultFont, List<Merge> merges, boolean keepFirst, SlotHighlight slotHighlight,
-                         PackHud hud) {
+                         PackHud hud, String hubTheme) {
 
     public static final MigrationChain SCHEMA = MigrationChain.of(1, List.of());
     public static final int MAX_ENTRIES = 512;
@@ -112,7 +113,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
                       boolean defaultFont) {
-        this(glyphs, items, backgrounds, defaultFont, List.of(), false, null, PackHud.empty());
+        this(glyphs, items, backgrounds, defaultFont, List.of(), false, null, PackHud.empty(), "dark");
     }
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items) {
@@ -153,7 +154,8 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
                 return Result.rejected(found);
             }
             generated.putAll(hud.glyphs());
-            return Result.accepted(new PackSource(generated, Map.of(), Map.of(), false, List.of(), false, null, hud));
+            return Result.accepted(new PackSource(generated, Map.of(), Map.of(), false, List.of(), false, null, hud,
+                    "dark"));
         }
         List<Problem> problems = new ArrayList<>();
         Map<String, Object> document = CoreStateLoader.readYaml(file, "assets/pack.yml", problems);
@@ -166,7 +168,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         }
         MapReader root = MapReader.root(migrated.orThrow());
         root.rejectUnknownKeys(Set.of(MigrationChain.VERSION_KEY, "glyphs", "items", "backgrounds",
-                "default-font", "slot-highlight", "merge", "merge-conflicts", "hud"));
+                "default-font", "slot-highlight", "merge", "merge-conflicts", "hud", "hub-theme"));
         Path images = assets.resolve("images");
         Map<String, Glyph> glyphs = new TreeMap<>();
         Map<String, Item> items = new TreeMap<>();
@@ -237,6 +239,10 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         if (!onConflict.equals("reject") && !onConflict.equals("keep-first")) {
             root.report("merge-conflicts", "format", "use reject or keep-first");
         }
+        String hubTheme = root.text("hub-theme", "dark", 16);
+        if (!Set.of("dark", "light", "none").contains(hubTheme)) {
+            root.report("hub-theme", "format", "use dark, light or none");
+        }
         SlotHighlight highlight = slotHighlight(images, migrated.orThrow().get("slot-highlight"), problems);
         PackHud hud = PackHud.load(dataFolder, migrated.orThrow().get("hud"), problems);
         glyphs.putAll(hud.glyphs());
@@ -245,7 +251,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             return Result.rejected(problems);
         }
         return Result.accepted(new PackSource(glyphs, items, backgrounds, defaultFont, merges,
-                onConflict.equals("keep-first"), highlight, hud));
+                onConflict.equals("keep-first"), highlight, hud, hubTheme));
     }
 
     private static List<Merge> merges(Object raw, List<Problem> problems) {

@@ -33,6 +33,22 @@ public final class GlyphIndex {
         this.hud = hud;
     }
 
+    private final Set<UUID> loaded = ConcurrentHashMap.newKeySet();
+
+    /** Records whether a player's client reported the pack VibeCore offered as loaded. */
+    public void packLoaded(UUID player, boolean has) {
+        if (has) {
+            loaded.add(player);
+        } else {
+            loaded.remove(player);
+        }
+    }
+
+    /** True only on the client's own word; unknown counts as not loaded. */
+    public boolean hasLoadedPack(UUID player) {
+        return loaded.contains(player);
+    }
+
     public void update(Map<String, Integer> glyphs) {
         update(glyphs, Map.of(), Map.of());
     }

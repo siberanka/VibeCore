@@ -69,11 +69,13 @@ public final class AdminHub implements Listener {
     private final VibeCorePlugin plugin;
     private final Messages messages;
     private final ChatInput chatInput;
+    private final HubTheme theme;
 
-    public AdminHub(VibeCorePlugin plugin, Messages messages, ChatInput chatInput) {
+    public AdminHub(VibeCorePlugin plugin, Messages messages, ChatInput chatInput, HubTheme theme) {
         this.plugin = plugin;
         this.messages = messages;
         this.chatInput = chatInput;
+        this.theme = theme;
     }
 
     public void open(Player viewer) {
@@ -98,9 +100,18 @@ public final class AdminHub implements Listener {
         }
         String locale = messages.localeOf(viewer);
         Holder holder = new Holder(page, buttons);
-        holder.inventory = Bukkit.createInventory(holder, HubModel.SIZE, messages.render(locale,
-                "hub.title." + page.section().name().toLowerCase(Locale.ROOT), "name", page.argument()));
-        buttons.forEach(button -> holder.inventory.setItem(button.slot(), item(locale, button)));
+        boolean themed = theme.themed(viewer.getUniqueId());
+        Component title = messages.render(locale, "hub.title." + page.section().name().toLowerCase(Locale.ROOT),
+                "name", page.argument());
+        holder.inventory = Bukkit.createInventory(holder, HubModel.SIZE, themed
+                ? theme.title(viewer.getUniqueId(), title, page.section() == HubModel.Section.HOME) : title);
+        buttons.forEach(button -> {
+            ItemStack stack = item(locale, button);
+            if (themed) {
+                theme.dress(stack, button.icon(), button.name().key());
+            }
+            holder.inventory.setItem(button.slot(), stack);
+        });
         viewer.openInventory(holder.inventory);
     }
 
@@ -255,6 +266,16 @@ public final class AdminHub implements Listener {
             @Override
             public boolean setting(String key) {
                 return AdminAction.setting(plugin.state().get().settings(), key);
+            }
+
+            @Override
+            public String version() {
+                return plugin.getPluginMeta().getVersion();
+            }
+
+            @Override
+            public String server() {
+                return Bukkit.getName() + " " + Bukkit.getMinecraftVersion();
             }
 
             @Override

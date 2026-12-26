@@ -25,6 +25,10 @@ backgrounds:
 #   hide-vanilla: [health, food, armor, air, experience]
 #   crosshair: cross            # vanilla, none, dot, cross, circle or {image: aim.png}
 
+# The look of /vibecore admin for players who loaded this pack: dark, light or
+# none (plain vanilla chests).
+# hub-theme: dark
+
 # glyphs:
 #   coin: {image: coin.png, height: 8, ascent: 7}     # <glyph:coin>
 # items:

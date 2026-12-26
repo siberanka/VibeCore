@@ -221,6 +221,8 @@ Builds are reproducible: entry timestamps are fixed by `project.build.outputTime
 
 `/vibecore admin` (operators, `vibecore.admin.panel`) opens a chest menu that manages every module without editing files. Each button runs an ordinary VibeCore command as you, so it only works with that command's permission, and buttons you may not use are left out. No item can be taken or put in.
 
+Players whose client loaded the VibeCore resource pack see it dressed: its own dark background, one family of icons, the modules in groups with a state pane under each, and the versions at the top. `hub-theme: light` in `pack.yml` switches to the light background and `hub-theme: none` keeps the vanilla chest. Without the pack, before it has loaded, after it is declined and on Bedrock the hub uses plain vanilla items with the same names, tooltips and clicks.
+
 | Page | What you can do |
 | --- | --- |
 | Home | Switch modules on and off (the editor module also needs `vibecore.editor.admin`), reload, diagnostics, module status |

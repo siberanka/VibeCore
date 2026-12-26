@@ -11,10 +11,13 @@ import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.logging.Level;
 import java.util.regex.Pattern;
@@ -44,6 +47,11 @@ public final class DraftForms implements Listener {
     private static final int MAX_TEXT = 256;
     private static final Pattern PRICE = Pattern.compile("[0-9]{1,9}(\\.[0-9]{1,2})?");
     private static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,48}");
+    private static final Set<String> SELF_DESCRIBED = Set.of("editor.form.line", "editor.form.element",
+            "editor.form.entry", "editor.form.layer", "editor.form.pixel");
+    /** The pictures of lines and elements that are controls; anything else there shows the item itself. */
+    private static final Set<Material> CONTENT_ICONS = EnumSet.of(Material.PAPER, Material.PAINTING, Material.MAP,
+            Material.BRICKS, Material.LIGHT_BLUE_WOOL, Material.ITEM_FRAME);
 
     /** A page that changes one file of a draft. */
     interface Page {
@@ -155,13 +163,36 @@ public final class DraftForms implements Listener {
         context.chatInput().cancelViewer(player.getUniqueId());
         try {
             Form form = new Form(page);
-            form.inventory = Bukkit.createInventory(form, 54, Component.text(page.title()));
+            UUID viewer = player.getUniqueId();
+            boolean themed = context.theme().themed(viewer);
+            Component title = Component.text(page.title());
+            form.inventory = Bukkit.createInventory(form, 54,
+                    themed ? context.theme().title(viewer, title, false) : title);
             page.draw(form, read(page));
+            footer(form, player);
             player.openInventory(form.inventory);
         } catch (MenuFile.Refused refused) {
             context.messages().send(player, "editor.menu-refused", "reason", refused.getMessage());
         } catch (IOException failure) {
             failed(player, failure);
+        }
+    }
+
+    /** The versions and the close button, where the hub's own pages have them, unless a form uses the slot. */
+    private void footer(Form form, Player player) {
+        String locale = context.messages().localeOf(player);
+        ItemStack info = icon(Material.NETHER_STAR, plain(context.messages().render(locale, "hub.info.name",
+                "version", context.plugin().getPluginMeta().getVersion())), List.of(plain(context.messages()
+                .render(locale, "hub.info.server", "server",
+                        Bukkit.getName() + " " + Bukkit.getMinecraftVersion()))));
+        if (context.theme().themed(player.getUniqueId())) {
+            context.theme().dress(info, "nether_star", "hub.info.name");
+        }
+        if (form.inventory.getItem(52) == null) {
+            form.inventory.setItem(52, info);
+        }
+        if (form.inventory.getItem(53) == null) {
+            button(form, player, 53, Material.BARRIER, "hub.close", List.of(), click -> player.closeInventory());
         }
     }
 
@@ -220,11 +251,29 @@ public final class DraftForms implements Listener {
         String locale = context.messages().localeOf(player);
         List<Component> lore = new ArrayList<>();
         detail.forEach(line -> lore.add(plain(Component.text(line))));
-        form.inventory.setItem(slot, icon(icon,
-                plain(context.messages().render(locale, key, arguments)), lore));
+        // names that already say what each click does get no hint
+        if (click != null && !SELF_DESCRIBED.contains(key)) {
+            lore.add(plain(context.messages().render(locale,
+                    key.equals("editor.form.adjust") ? "hub.hint.change" : "hub.hint.left")));
+        }
+        ItemStack stack = icon(icon, plain(context.messages().render(locale, key, arguments)), lore);
+        if (dressable(key, icon) && context.theme().themed(player.getUniqueId())) {
+            context.theme().dress(stack, icon.getKey().getKey(), key);
+        }
+        form.inventory.setItem(slot, stack);
         if (click != null) {
             form.clicks.put(slot, click);
         }
+    }
+
+    /** A shop entry, a painted pixel, a colour swatch and an item of a hologram keep their real picture. */
+    private static boolean dressable(String key, Material icon) {
+        return switch (key) {
+            case "editor.form.entry", "editor.form.pixel", "editor.form.colour-pick",
+                    "editor.form.colour-chosen" -> false;
+            case "editor.form.line", "editor.form.element" -> CONTENT_ICONS.contains(icon);
+            default -> true;
+        };
     }
 
     static Component plain(Component text) {

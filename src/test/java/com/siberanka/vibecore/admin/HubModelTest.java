@@ -92,6 +92,24 @@ class HubModelTest {
     }
 
     @Test
+    void theHomePageShowsStatesHintsAndVersions() {
+        List<Button> home = HubModel.build(Page.HOME, data(1), ALL);
+        assertEquals("nether_star", at(home, 4).icon());
+        assertEquals("hub.info.name", at(home, 4).name().key());
+        Button tile = at(home, 10);
+        assertTrue(tile.lore().getFirst().key().startsWith("hub.desc."), "a tile starts with its description");
+        assertTrue(tile.lore().stream().anyMatch(line -> "hub.hint.shift-switch".equals(line.key())));
+        assertEquals("lime_stained_glass_pane", at(home, 19).icon());
+        assertEquals(tile.shift(), at(home, 19).left(), "the tile and its pane switch the same module");
+        Set<String> viewer = Set.of(AdminAction.PANEL, "vibecore.menu.list");
+        List<Button> limited = HubModel.build(Page.HOME, data(1), viewer::contains);
+        assertNull(at(limited, 19).left());
+        assertTrue(at(limited, 10).lore().stream().noneMatch(line -> "hub.hint.shift-switch".equals(line.key())));
+        Button entry = at(HubModel.build(Page.HOME.open(Section.MENUS, ""), data(1), ALL), 0);
+        assertEquals("hub.desc.entry-menu", entry.lore().getFirst().key());
+    }
+
+    @Test
     void longListsArePaged() {
         Page menus = Page.HOME.open(Section.MENUS, "");
         List<Button> first = HubModel.build(menus, data(100), ALL);
@@ -136,6 +154,9 @@ class HubModelTest {
                 }
             }
             keys.add("hub.title." + page.section().name().toLowerCase(Locale.ROOT));
+        }
+        for (String state : List.of("enabled", "disabled", "not-implemented", "unsupported", "failed")) {
+            keys.add("hub.module.state-" + state);
         }
         for (String locale : List.of("en", "tr")) {
             var file = YamlConfiguration.loadConfiguration(new InputStreamReader(
