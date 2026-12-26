@@ -27,7 +27,7 @@ Paper 1.21.4 build 232, Java 25.0.2, offline mode, protocol-level 1.21.4 test cl
 
 ### Real client
 
-Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 421 checks in four suites:
+Paper 1.21.4 build 232 and a real 1.21.4 Java client driven by a local test harness, offline mode, 421 checks in four suites. In the last pass one of them, a sampling-rate check under Loop smoothness, fell short on the test machine (194 samples where 200 are wanted), with the unchanged build as well; the movement checks passed:
 
 | Area | Checks | What is covered |
 | --- | --- | --- |
