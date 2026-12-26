@@ -92,6 +92,16 @@ public final class BadgeArt {
         return "badge_" + badge.path().replaceAll("[^a-z0-9_]", "_");
     }
 
+    /** Draws a style that is not saved yet, for the editor's preview. */
+    public static Result<BufferedImage> preview(Map<?, ?> style, Path images) {
+        List<Problem> problems = new ArrayList<>();
+        Map<String, Object> copy = new LinkedHashMap<>();
+        style.forEach((key, value) -> copy.put(String.valueOf(key), value));
+        Picture picture = draw(new Identifier("vibecore", "preview"), "badge_preview", copy, "", images, problems);
+        return picture == null || !problems.isEmpty() ? Result.rejected(problems)
+                : Result.accepted(picture.image().decode());
+    }
+
     /** Draws every badge of the data folder that has a style, by glyph id. */
     public static Result<Map<String, Picture>> load(Path dataFolder) {
         List<Problem> problems = new ArrayList<>();

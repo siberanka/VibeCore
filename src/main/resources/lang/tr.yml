@@ -294,6 +294,28 @@ bedrock:
 
 editor:
   form:
+    to-canvas: "<aqua>Serbest tuvale çevir</aqua>"
+    add-image: "<yellow>Resim veya GIF ekle</yellow>"
+    add-qr: "<white>QR kod ekle</white>"
+    qr-prompt: "<yellow>QR kodun metnini veya bağlantısını yazın.</yellow>"
+    add-head: "<gold>İzleyenin kafasını ekle</gold>"
+    add-face: "<aqua>İzleyenin yüzünü piksel olarak ekle</aqua>"
+    canvas-help: "<gray>Eklemek için envanterinizdeki bir eşyaya tıklayın. Bırakma tuşu siler; tuval öğesini taşımak için tıklayın.</gray>"
+    element: "<white><number>. öğe</white> <gray>(tık: yerleştir, bırak: sil)</gray>"
+    image: "<white><file></white>"
+    image-help: "<gray>assets/images/ içindeki PNG ve GIF dosyaları. Taslak uygulanıp paket yeniden üretilince oyunculara ulaşır.</gray>"
+    adjust: "<white><name>: <value></white>"
+    badge-name: "<white>Görünen ad</white>"
+    badge-text-prompt: "<yellow>Rozet yazısını girin (büyük harf, rakam, Türkçe harfler).</yellow>"
+    colour-prompt: "<yellow>#ffcc00 gibi bir renk, virgülle iki renk, none veya hazır ayar için - yazın.</yellow>"
+    paint: "<light_purple>Küçük simge boya</light_purple>"
+    add-layer: "<green><type> katmanı ekle</green>"
+    layer: "<white><type> katmanı: <value></white> <gray>(sol: göster/gizle, sağ: saydamlık, bırak: sil)</gray>"
+    badge-help: "<gray>Rozeti görmek için dürbünün üzerine gelin. Pakete girmesi için taslağı uygulayın.</gray>"
+    preview: "<white>Önizleme</white>"
+    pixel: "<gray>Sol: boya, sağ: sil</gray>"
+    colour-chosen: "<green>Seçili renk</green>"
+    colour-pick: "<gray>Bu rengi kullan</gray>"
     invalid: "<red>Bu değer kabul edilmedi.</red>"
     name: "<white>Ad</white>"
     name-prompt: "<yellow>Eşya adını yazın (MiniMessage kullanılabilir).</yellow>"
@@ -319,8 +341,9 @@ editor:
     line: "<white>Satır <number></white> <gray>(sol: değiştir, atma: kaldır)</gray>"
     add-line: "<green>Satır ekle</green>"
     line-prompt: "<yellow>Satırı yazın (MiniMessage kullanılabilir).</yellow>"
+  badge-name: "<red>Rozet adı 1-24 karakter a-z, 0-9 ve _ olmalı.</red>"
   disabled: "<red>Editör modülü etkin değil.</red>"
-  usage: "<gray>Kullanım: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><taslak></white> | history, undo, redo, revert <white><numara></white> | menu <white><taslak> <menü> [satır]</white> | title <white><metin></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white></gray>"
+  usage: "<gray>Kullanım: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><taslak></white> | history, undo, redo, revert <white><numara></white> | menu <white><taslak> <menü> [satır]</white> | title <white><metin></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white> | badge <white><draft> <badge></white></gray>"
   name: "<red>Taslak adı 1-32 karakter olmalı: a-z, 0-9, _ ve -.</red>"
   unknown: "<red><white><draft></white> adlı bir taslak yok.</red>"
   exists: "<red><white><draft></white> taslağı zaten var.</red>"
@@ -382,6 +405,7 @@ hub:
   status: "<aqua>Modül durumu</aqua>"
   title:
     element: "HUD öğesi: <name>"
+    draft_badges: "<name> rozetleri"
     variables: "Değişkenler"
     home: "VibeCore yönetimi"
     menus: "Menüler"
@@ -419,6 +443,7 @@ hub:
   click:
     self: "<gray>Sol: kendin için</gray>"
     for-player: "<gray>Sağ: bir oyuncu için</gray>"
+    edit-badge: "<gray>Bırakma tuşu: düzenle (hub taslağı)</gray>"
     variable: "<gray>Sol: kendin için ayarla · sağ: göster · atma tuşu: sıfırla</gray>"
     edit-draft: "<gray>Bu taslakta düzenlemek için tıkla</gray>"
     edit-entries: "<gray>Atma tuşu: ürün ve fiyatları düzenle (hub taslağı)</gray>"
@@ -437,6 +462,7 @@ hub:
     move-here: "<gray>Sağ: buraya taşı</gray>"
     remove: "<red>Atma tuşu: kaldır</red>"
   badge:
+    new: "<green>Yeni rozet</green>"
     preview: "<gray>Önizlemek ve kopyalamak için tıkla</gray>"
   confirm:
     "yes": "<green>Evet, yap</green>"
@@ -486,6 +512,9 @@ hub:
     undo: "<yellow>Son uygulamayı geri al</yellow>"
     redo: "<yellow>Yinele</yellow>"
   draft:
+    badges: "<gold>Rozetleri düzenle</gold>"
+    badge-prompt: "<yellow>Rozetin adını yazın (a-z, 0-9 veya _).</yellow>"
+    new-badge: "<green>Yeni rozet</green>"
     shops: "<green>Mağazaları düzenle</green>"
     holograms: "<light_purple>Hologram yazılarını düzenle</light_purple>"
     new-shop: "<green>Yeni mağaza</green>"

@@ -73,7 +73,8 @@ class BadgeArtTest {
     void stylesBecomePackGlyphsAndBadges() throws IOException {
         badge("team/admin", "schema-version: 1\nname: Admin\nstyle: {text: ADMIN, preset: ruby}\n");
         PackSource source = PackSource.load(dataFolder).orThrow();
-        assertEquals(Set.of("badge_team_admin"), source.glyphs().keySet());
+        // the pixel character comes with drawn badges, for the editor preview
+        assertEquals(Set.of("badge_team_admin", PackSource.PIXEL), source.glyphs().keySet());
         var pack = PackCompiler.compile(source, StableIdRegistry.glyphs("glyph:vibecore", 0xE200, 0xF8FF)).orThrow();
         assertTrue(pack.glyphs().containsKey("badge_team_admin"));
         BadgeCatalog catalog = BadgeCatalog.load(dataFolder, source.glyphs().keySet()).orThrow();

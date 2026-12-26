@@ -125,7 +125,7 @@ public final class PackCompiler {
         }
         // spaces and the invisible item come with backgrounds only, so a pack without any is built as before
         boolean screens = !source.backgrounds().isEmpty();
-        boolean spaced = screens || source.hud().elements();
+        boolean spaced = screens || source.hud().elements() || source.glyphs().containsKey(PackSource.PIXEL);
         Map<String, Backdrop> backdrops = new TreeMap<>();
         for (PackSource.Background background : source.backgrounds().values()) {
             Result<Integer> code = registry.allocate(new Identifier(NAMESPACE, "background/" + background.id()));

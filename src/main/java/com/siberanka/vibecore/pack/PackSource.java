@@ -6,6 +6,8 @@ import com.siberanka.vibecore.core.io.AtomicFiles;
 import com.siberanka.vibecore.core.validation.MapReader;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
+import com.siberanka.vibecore.hologram.HologramArt;
+import java.awt.image.BufferedImage;
 import com.siberanka.vibecore.project.MigrationChain;
 import java.io.IOException;
 import java.nio.file.Files;
@@ -92,6 +94,9 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
     public record SlotHighlight(AssetImage back, AssetImage front) {
     }
 
+    /** A white square: coloured by the text colour, it is one cell of pixel art in text. */
+    public static final String PIXEL = "vc_pixel";
+
     private static final int MAX_MERGES = 8;
     private static final int HIGHLIGHT_SIZE = 24;
 
@@ -120,6 +125,16 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         if (!badges.isAccepted()) {
             return Result.rejected(badges.problems());
         }
+        Result<HologramArt.Glyphs> holograms = HologramArt.load(dataFolder);
+        if (!holograms.isAccepted()) {
+            return Result.rejected(holograms.problems());
+        }
+        Map<String, Glyph> generated = badgeGlyphs(badges.orThrow());
+        generated.putAll(holograms.orThrow().glyphs());
+        // badge previews in the editor and skin faces are drawn with the pixel character
+        if (!badges.orThrow().isEmpty() || holograms.orThrow().faces()) {
+            generated.put(PIXEL, pixel());
+        }
         Path assets = dataFolder.resolve("assets");
         Path file = assets.resolve("pack.yml");
         if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
@@ -128,9 +143,8 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             if (!found.isEmpty()) {
                 return Result.rejected(found);
             }
-            Map<String, Glyph> drawn = badgeGlyphs(badges.orThrow());
-            drawn.putAll(hud.glyphs());
-            return Result.accepted(new PackSource(drawn, Map.of(), Map.of(), false, List.of(), false, null, hud));
+            generated.putAll(hud.glyphs());
+            return Result.accepted(new PackSource(generated, Map.of(), Map.of(), false, List.of(), false, null, hud));
         }
         List<Problem> problems = new ArrayList<>();
         Map<String, Object> document = CoreStateLoader.readYaml(file, "assets/pack.yml", problems);
@@ -158,7 +172,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         for (String id : glyphSection.keys()) {
             String path = "assets/pack.yml: glyphs." + id;
             MapReader entry = glyphSection.section(id);
-            entry.rejectUnknownKeys(Set.of("image", "height", "ascent", "codepoint", "source"));
+            entry.rejectUnknownKeys(Set.of("image", "qr", "height", "ascent", "codepoint", "source"));
             String pinned = entry.text("codepoint", "", 8);
             Integer codepoint = codepoint(pinned);
             if (!pinned.isEmpty() && codepoint == null) {
@@ -166,7 +180,8 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             }
             String source = entry.text("source", "", 256);
             String image = entry.text("image", "", 128);
-            int height = entry.integer("height", 8, 1, 256);
+            String qr = entry.text("qr", "", QrCode.MAX_BYTES);
+            int height = entry.integer("height", qr.isEmpty() ? 8 : 64, 1, 256);
             int ascent = entry.integer("ascent", 7, -256, 256);
             if (ascent > height) {
                 entry.report("ascent", "range", "must not be greater than height");
@@ -174,7 +189,8 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             if (!ID.matcher(id).matches()) {
                 problems.add(new Problem(path, "format", "ids must match [a-z0-9_]{1,32}"));
             }
-            Result<AssetImage> read = readImage(images, image, path + ".image", 256, 256);
+            Result<AssetImage> read = qr.isEmpty() ? readImage(images, image, path + ".image", 256, 256)
+                    : qr(path + ".qr", image, qr);
             problems.addAll(read.problems());
             if (read.isAccepted() && ID.matcher(id).matches()) {
                 glyphs.put(id, new Glyph(id, read.orThrow(), height, ascent, codepoint, source));
@@ -196,10 +212,10 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
                 items.put(id, new Item(id, read.orThrow()));
             }
         }
-        badgeGlyphs(badges.orThrow()).forEach((id, glyph) -> {
+        generated.forEach((id, glyph) -> {
             if (glyphs.putIfAbsent(id, glyph) != null) {
                 problems.add(new Problem("assets/pack.yml: glyphs." + id, "duplicate",
-                        "a badge with a style already uses this id"));
+                        "a generated badge or hologram picture already uses this id"));
             }
         });
         Map<String, Background> backgrounds = new TreeMap<>();
@@ -287,6 +303,24 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         }
         problems.add(new Problem(path, "format", "use vanilla, none, a colour or {back: .., front: ..}"));
         return null;
+    }
+
+    private static Result<AssetImage> qr(String path, String image, String text) {
+        if (!image.isEmpty() || !QrCode.fits(text)) {
+            return Result.rejected(path, "source", "set either image or a qr text of up to " + QrCode.MAX_BYTES
+                    + " bytes");
+        }
+        return AssetImage.of(path, QrCode.image(text));
+    }
+
+    private static Glyph pixel() {
+        BufferedImage white = new BufferedImage(10, 10, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 10; y++) {
+            for (int x = 0; x < 10; x++) {
+                white.setRGB(x, y, -1);
+            }
+        }
+        return new Glyph(PIXEL, AssetImage.of(PIXEL, white).orThrow(), 10, 7);
     }
 
     private static Map<String, Glyph> badgeGlyphs(Map<String, BadgeArt.Picture> pictures) {

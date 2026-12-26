@@ -23,7 +23,7 @@ public final class HubModel {
 
     public enum Section {
         HOME, MENUS, SHOPS, HUD, ELEMENT, HOLOGRAMS, PLACEMENTS, BADGES, PACK, SCREENS, EDITOR, DRAFT, DRAFT_MENUS,
-        DRAFT_SHOPS, DRAFT_HOLOGRAMS,
+        DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES,
         VARIABLES, SETTINGS, PLAYERS, CONFIRM
     }
 
@@ -135,7 +135,7 @@ public final class HubModel {
             case BADGES -> has.test("vibecore.badge");
             case PACK -> has.test("vibecore.pack.status");
             case SCREENS -> has.test("vibecore.screen.list");
-            case EDITOR, DRAFT, DRAFT_MENUS, DRAFT_SHOPS, DRAFT_HOLOGRAMS -> has.test("vibecore.editor.use");
+            case EDITOR, DRAFT, DRAFT_MENUS, DRAFT_SHOPS, DRAFT_HOLOGRAMS, DRAFT_BADGES -> has.test("vibecore.editor.use");
             case VARIABLES -> has.test("vibecore.variables");
             case SETTINGS -> has.test("vibecore.admin.settings");
         };
@@ -150,9 +150,7 @@ public final class HubModel {
             case ELEMENT -> element(page);
             case HOLOGRAMS -> holograms(page);
             case PLACEMENTS -> placements(page);
-            case BADGES -> entries(page, "badge", data.ids("badges"), "name_tag", (slot, id) -> add(slot, "name_tag",
-                    Label.literal(id), lore("hub.badge.preview"), leave("vibecore badge preview " + id), null,
-                    null, null));
+            case BADGES -> badges(page);
             case PACK -> pack(page);
             case SCREENS -> screens(page);
             case EDITOR -> editor(page);
@@ -160,6 +158,7 @@ public final class HubModel {
             case DRAFT_MENUS -> draftMenus(page);
             case DRAFT_SHOPS -> draftFiles(page, "shop", "shops", "emerald");
             case DRAFT_HOLOGRAMS -> draftFiles(page, "hologram", "designs", "end_crystal");
+            case DRAFT_BADGES -> draftFiles(page, "badge", "badges", "name_tag");
             case SETTINGS -> settings();
             case VARIABLES -> variables(page);
             case PLAYERS -> players(page);
@@ -216,6 +215,27 @@ public final class HubModel {
         }
         if (has.test("vibecore.admin.status")) {
             button(49, "book", Label.of("hub.status"), leave("vibecore status"));
+        }
+    }
+
+    private boolean edits() {
+        return data.running("editor") && has.test("vibecore.editor.use") && has.test("vibecore.editor.edit");
+    }
+
+    private void badges(Page page) {
+        boolean edit = edits();
+        entries(page, "badge", data.ids("badges"), "name_tag", (slot, id) -> {
+            List<Label> lore = new ArrayList<>(lore("hub.badge.preview"));
+            Action drop = null;
+            if (edit) {
+                lore.add(Label.of("hub.click.edit-badge"));
+                drop = leave("vibecore editor badge hub " + id);
+            }
+            add(slot, "name_tag", Label.literal(id), lore, leave("vibecore badge preview " + id), null, null, drop);
+        });
+        if (edit) {
+            button(46, "anvil", Label.of("hub.badge.new"), new Action.Ask("hub.draft.badge-prompt",
+                    "vibecore editor badge hub {input}", "[a-z0-9_]{1,24}", false));
         }
     }
 
@@ -354,6 +374,10 @@ public final class HubModel {
         }
         button(49, "compass", Label.of("hub.hologram.nearest"), leave("vibecore hologram nearest"));
         button(51, "feather", Label.of("hub.hologram.undo"), new Action.Run("vibecore hologram undo"));
+        if (edits()) {
+            button(52, "anvil", Label.of("hub.draft.new-hologram"), new Action.Ask("hub.draft.hologram-prompt",
+                    "vibecore editor hologram hub {input}", "[a-z0-9_-]{1,48}", false));
+        }
     }
 
     private void placements(Page page) {
@@ -452,6 +476,8 @@ public final class HubModel {
                     new Action.Open(page.open(Section.DRAFT_SHOPS, name)));
             button(32, "end_crystal", Label.of("hub.draft.holograms"),
                     new Action.Open(page.open(Section.DRAFT_HOLOGRAMS, name)));
+            button(33, "name_tag", Label.of("hub.draft.badges"),
+                    new Action.Open(page.open(Section.DRAFT_BADGES, name)));
         }
     }
 
@@ -470,7 +496,7 @@ public final class HubModel {
         entries(page, action, data.ids(kind), icon, (slot, id) -> add(slot, icon, Label.literal(id),
                 lore("hub.click.edit-draft"), leave(command + id), null, null, null));
         button(46, "anvil", Label.of("hub.draft.new-" + action), new Action.Ask("hub.draft." + action + "-prompt",
-                command + "{input}", "[a-z0-9_-]{1,48}", false));
+                command + "{input}", action.equals("badge") ? "[a-z0-9_]{1,24}" : "[a-z0-9_-]{1,48}", false));
     }
 
     private void variables(Page page) {

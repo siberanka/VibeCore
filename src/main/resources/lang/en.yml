@@ -294,6 +294,28 @@ bedrock:
 
 editor:
   form:
+    to-canvas: "<aqua>Turn into a free canvas</aqua>"
+    add-image: "<yellow>Add an image or GIF</yellow>"
+    add-qr: "<white>Add a QR code</white>"
+    qr-prompt: "<yellow>Type the text or link of the QR code.</yellow>"
+    add-head: "<gold>Add the viewer's head</gold>"
+    add-face: "<aqua>Add the viewer's face as pixels</aqua>"
+    canvas-help: "<gray>Click an item in your inventory to add it. Drop key removes an entry; click a canvas element to move it.</gray>"
+    element: "<white>Element <number></white> <gray>(click: place, drop: remove)</gray>"
+    image: "<white><file></white>"
+    image-help: "<gray>PNG and GIF files of assets/images/. They reach players after the draft is applied and the pack rebuilt.</gray>"
+    adjust: "<white><name>: <value></white>"
+    badge-name: "<white>Display name</white>"
+    badge-text-prompt: "<yellow>Type the badge text (capitals, digits, Turkish letters).</yellow>"
+    colour-prompt: "<yellow>Type a colour like #ffcc00, two separated by a comma, none, or - for the preset.</yellow>"
+    paint: "<light_purple>Paint a small icon</light_purple>"
+    add-layer: "<green>Add a <type> layer</green>"
+    layer: "<white><type> layer: <value></white> <gray>(left: show or hide, right: opacity, drop: remove)</gray>"
+    badge-help: "<gray>Hover the spyglass to see the badge. Apply the draft to put it in the pack.</gray>"
+    preview: "<white>Preview</white>"
+    pixel: "<gray>Left: paint, right: erase</gray>"
+    colour-chosen: "<green>Selected colour</green>"
+    colour-pick: "<gray>Use this colour</gray>"
     invalid: "<red>That value was not accepted.</red>"
     name: "<white>Name</white>"
     name-prompt: "<yellow>Type the item name (MiniMessage is allowed).</yellow>"
@@ -319,8 +341,9 @@ editor:
     line: "<white>Line <number></white> <gray>(left: change, drop: remove)</gray>"
     add-line: "<green>Add a line</green>"
     line-prompt: "<yellow>Type the line (MiniMessage is allowed).</yellow>"
+  badge-name: "<red>Badge names are 1 to 24 of a-z, 0-9 and _.</red>"
   disabled: "<red>The editor module is not enabled.</red>"
-  usage: "<gray>Usage: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><draft></white> | history, undo, redo, revert <white><number></white> | menu <white><draft> <menu> [rows]</white> | title <white><text></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white></gray>"
+  usage: "<gray>Usage: <white>/vibecore editor</white> drafts | new, status, diff, validate, apply, rebase, discard <white><draft></white> | history, undo, redo, revert <white><number></white> | menu <white><draft> <menu> [rows]</white> | title <white><text></white> | rows <white><1-6></white> | shop <white><draft> <shop></white> | hologram <white><draft> <design></white> | badge <white><draft> <badge></white></gray>"
   name: "<red>Draft names are 1 to 32 of a-z, 0-9, _ and -.</red>"
   unknown: "<red>There is no draft <white><draft></white>.</red>"
   exists: "<red>The draft <white><draft></white> already exists.</red>"
@@ -382,6 +405,7 @@ hub:
   status: "<aqua>Module status</aqua>"
   title:
     element: "HUD element: <name>"
+    draft_badges: "Badges of <name>"
     variables: "Variables"
     home: "VibeCore administration"
     menus: "Menus"
@@ -419,6 +443,7 @@ hub:
   click:
     self: "<gray>Left: for yourself</gray>"
     for-player: "<gray>Right: for a player</gray>"
+    edit-badge: "<gray>Drop key: edit it (draft hub)</gray>"
     variable: "<gray>Left: set for yourself · right: show · drop key: reset</gray>"
     edit-draft: "<gray>Click to edit it in this draft</gray>"
     edit-entries: "<gray>Drop key: edit entries and prices (draft hub)</gray>"
@@ -437,6 +462,7 @@ hub:
     move-here: "<gray>Right: move it here</gray>"
     remove: "<red>Drop key: remove</red>"
   badge:
+    new: "<green>New badge</green>"
     preview: "<gray>Click to preview and copy</gray>"
   confirm:
     "yes": "<green>Yes, do it</green>"
@@ -486,6 +512,9 @@ hub:
     undo: "<yellow>Undo the last apply</yellow>"
     redo: "<yellow>Redo</yellow>"
   draft:
+    badges: "<gold>Edit badges</gold>"
+    badge-prompt: "<yellow>Type the name of the badge (a-z, 0-9 or _).</yellow>"
+    new-badge: "<green>New badge</green>"
     shops: "<green>Edit shops</green>"
     holograms: "<light_purple>Edit hologram texts</light_purple>"
     new-shop: "<green>New shop</green>"

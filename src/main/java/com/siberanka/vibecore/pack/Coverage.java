@@ -18,13 +18,13 @@ public record Coverage(List<Area> areas) {
 
     /** The pack design, which is all that revisions without a coverage entry held. */
     public static final Coverage PACK = new Coverage(List.of(new Area("badges/", ".yml"),
-            new Area("assets/pack.yml", ""), new Area("assets/images/", ".png")));
+            new Area("assets/pack.yml", ""), new Area("assets/images/", ".png"), new Area("assets/images/", ".gif")));
 
     /** Every design file the editor works on. */
     public static final Coverage DESIGN = new Coverage(List.of(new Area("menus/", ".yml"), new Area("shops/", ".yml"),
             new Area("huds/", ".yml"), new Area("popups/", ".yml"), new Area("screens/", ".yml"),
             new Area("holograms/", ".yml"), new Area("badges/", ".yml"), new Area("variables.yml", ""),
-            new Area("assets/pack.yml", ""), new Area("assets/images/", ".png")));
+            new Area("assets/pack.yml", ""), new Area("assets/images/", ".png"), new Area("assets/images/", ".gif")));
 
     public Coverage {
         areas = List.copyOf(areas);

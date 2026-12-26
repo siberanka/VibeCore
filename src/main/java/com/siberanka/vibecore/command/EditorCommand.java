@@ -47,7 +47,8 @@ final class EditorCommand {
             Map.entry("apply", APPLY), Map.entry("rebase", EDIT), Map.entry("discard", EDIT),
             Map.entry("history", USE), Map.entry("undo", APPLY), Map.entry("redo", APPLY),
             Map.entry("revert", APPLY), Map.entry("menu", EDIT), Map.entry("title", EDIT),
-            Map.entry("rows", EDIT), Map.entry("shop", EDIT), Map.entry("hologram", EDIT));
+            Map.entry("rows", EDIT), Map.entry("shop", EDIT), Map.entry("hologram", EDIT),
+            Map.entry("badge", EDIT));
 
     private final VibeCorePlugin plugin;
     private final Messages messages;
@@ -92,7 +93,7 @@ final class EditorCommand {
                     restore(sender, editor, history -> history.revert(number), "revert " + number);
                 }
                 case "menu", "title", "rows" -> menu(sender, module.get(), action, args);
-                case "shop", "hologram" -> form(sender, module.get(), action, args);
+                case "shop", "hologram", "badge" -> form(sender, module.get(), action, args);
                 default -> draft(sender, editor, action, args);
             }
         } catch (IOException | IllegalArgumentException failure) {
@@ -236,7 +237,11 @@ final class EditorCommand {
             messages.send(sender, "editor.owner");
             return;
         }
-        if (action.equals("shop")) {
+        if (action.equals("badge")) {
+            if (!module.forms().badge(player, name, target)) {
+                messages.send(sender, "editor.badge-name");
+            }
+        } else if (action.equals("shop")) {
             module.forms().shop(player, name, target);
         } else {
             module.forms().hologram(player, name, target);

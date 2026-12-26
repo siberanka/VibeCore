@@ -33,11 +33,6 @@ public final class GlyphIndex {
         this.hud = hud;
     }
 
-    /** Whether a player's client is known not to have the pack. */
-    public boolean lacksPack(UUID player) {
-        return withoutPack.contains(player);
-    }
-
     public void update(Map<String, Integer> glyphs) {
         update(glyphs, Map.of(), Map.of());
     }
@@ -66,6 +61,11 @@ public final class GlyphIndex {
         } else {
             withoutPack.remove(player);
         }
+    }
+
+    /** Whether the player's client is known to lack the pack. */
+    public boolean lacksPack(UUID player) {
+        return withoutPack.contains(player);
     }
 
     public int size() {

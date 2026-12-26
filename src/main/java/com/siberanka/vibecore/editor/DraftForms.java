@@ -46,7 +46,7 @@ public final class DraftForms implements Listener {
     private static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,48}");
 
     /** A page that changes one file of a draft. */
-    private interface Page {
+    interface Page {
         String draft();
 
         String path();
@@ -57,15 +57,15 @@ public final class DraftForms implements Listener {
         void draw(Form form, String text) throws MenuFile.Refused;
     }
 
-    private interface Change {
+    interface Change {
         String apply(String text) throws MenuFile.Refused;
     }
 
-    private static final class Form implements InventoryHolder {
+    static final class Form implements InventoryHolder {
         private final Page page;
-        private final Map<Integer, Consumer<ClickType>> clicks = new HashMap<>();
-        private Consumer<Material> picked = material -> { };
-        private Inventory inventory;
+        final Map<Integer, Consumer<ClickType>> clicks = new HashMap<>();
+        Consumer<Material> picked = material -> { };
+        Inventory inventory;
 
         private Form(Page page) {
             this.page = page;
@@ -77,8 +77,8 @@ public final class DraftForms implements Listener {
         }
     }
 
-    private final ModuleContext context;
-    private final DesignEditor editor;
+    final ModuleContext context;
+    final DesignEditor editor;
 
     DraftForms(ModuleContext context, DesignEditor editor) {
         this.context = context;
@@ -119,18 +119,31 @@ public final class DraftForms implements Listener {
         String path = "holograms/" + design + ".yml";
         create(draft, path, "schema-version: 1\nbillboard: center\nslides:\n  - seconds: 5\n    lines:\n"
                 + "      - \"" + design + "\"\n");
-        show(player, new HologramPage(player, draft, path, design));
+        show(player, new CanvasForms(this).page(player, draft, path, design));
         return true;
     }
 
-    private void create(String draft, String path, String content) throws IOException {
+    /** The style of a draft badge, which is created when the draft has none of that name. */
+    public boolean badge(Player player, String draft, String badge) throws IOException {
+        if (!badge.matches("[a-z0-9_]{1,24}")) {
+            return false;
+        }
+        String path = "badges/" + badge + ".yml";
+        String text = badge.replace("_", " ").toUpperCase(java.util.Locale.ROOT);
+        create(draft, path, "schema-version: 1\nname: \"<white>" + badge + "\"\nstyle:\n  text: \""
+                + text.substring(0, Math.min(16, text.length())) + "\"\n  preset: dark\n");
+        show(player, new BadgeForms(this).page(player, draft, path, badge));
+        return true;
+    }
+
+    void create(String draft, String path, String content) throws IOException {
         Path file = AtomicFiles.resolveContained(editor.drafts().files(draft), path);
         if (!Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS)) {
             editor.drafts().write(draft, path, content.getBytes(StandardCharsets.UTF_8));
         }
     }
 
-    private String read(Page page) throws IOException {
+    String read(Page page) throws IOException {
         Path file = AtomicFiles.resolveContained(editor.drafts().files(page.draft()), page.path());
         if (Files.size(file) > 256 * 1024) {
             throw new IOException("The file is too large");
@@ -138,7 +151,7 @@ public final class DraftForms implements Listener {
         return Files.readString(file);
     }
 
-    private void show(Player player, Page page) {
+    void show(Player player, Page page) {
         context.chatInput().cancelViewer(player.getUniqueId());
         try {
             Form form = new Form(page);
@@ -152,7 +165,7 @@ public final class DraftForms implements Listener {
         }
     }
 
-    private void change(Player player, Page page, Change change) {
+    void change(Player player, Page page, Change change) {
         try {
             String text = read(page);
             String changed = change.apply(text);
@@ -180,7 +193,7 @@ public final class DraftForms implements Listener {
     }
 
     /** Asks in chat and shows the page again with the answer applied by {@code answer}. */
-    private void ask(Player player, Page page, String prompt, Consumer<String> answer) {
+    void ask(Player player, Page page, String prompt, Consumer<String> answer) {
         player.closeInventory();
         context.chatInput().request(player, this,
                 context.messages().render(context.messages().localeOf(player), prompt), INPUT_SECONDS,
@@ -202,7 +215,7 @@ public final class DraftForms implements Listener {
                 });
     }
 
-    private void button(Form form, Player player, int slot, Material icon, String key, List<String> detail,
+    void button(Form form, Player player, int slot, Material icon, String key, List<String> detail,
                         Consumer<ClickType> click, String... arguments) {
         String locale = context.messages().localeOf(player);
         List<Component> lore = new ArrayList<>();
@@ -214,11 +227,11 @@ public final class DraftForms implements Listener {
         }
     }
 
-    private static Component plain(Component text) {
+    static Component plain(Component text) {
         return text.decorationIfAbsent(TextDecoration.ITALIC, TextDecoration.State.FALSE);
     }
 
-    private static ItemStack icon(Material material, Component name, List<Component> lore) {
+    static ItemStack icon(Material material, Component name, List<Component> lore) {
         ItemStack stack = new ItemStack(material);
         ItemMeta meta = stack.getItemMeta();
         meta.displayName(name);
@@ -227,7 +240,7 @@ public final class DraftForms implements Listener {
         return stack;
     }
 
-    private static Material material(Object key, Material otherwise) {
+    static Material material(Object key, Material otherwise) {
         Material material = key instanceof String text ? Material.matchMaterial(text) : null;
         return material != null && !material.isLegacy() && material.isItem() && !material.isAir() ? material : otherwise;
     }

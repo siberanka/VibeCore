@@ -7,6 +7,10 @@ import com.siberanka.vibecore.core.module.VibeModule;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
 import com.siberanka.vibecore.logic.LogicEngine;
+import com.destroystokyo.paper.profile.PlayerProfile;
+import com.destroystokyo.paper.profile.ProfileProperty;
+import com.siberanka.vibecore.menu.HeadSpec;
+import com.siberanka.vibecore.pack.PackSource;
 import com.siberanka.vibecore.project.Identifier;
 import com.siberanka.vibecore.runtime.ModuleContext;
 import com.siberanka.vibecore.shop.ShopCurrency;
@@ -29,6 +33,8 @@ import java.util.Optional;
 import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
+import net.kyori.adventure.text.format.NamedTextColor;
+import org.bukkit.inventory.meta.SkullMeta;
 import org.bukkit.Bukkit;
 import org.bukkit.Color;
 import org.bukkit.entity.BlockDisplay;
@@ -62,6 +68,10 @@ public final class HologramModule implements VibeModule, Listener {
     private static final long STEP_TICKS = 10;
     /** Most client interpolation updates sent in one tick; further due displays wait for the next tick. */
     static final int MAX_ANIMATION_UPDATES_PER_TICK = 40;
+    /** Most picture frames changed in one tick; the others catch up on a later tick. */
+    static final int MAX_FRAME_UPDATES_PER_TICK = 100;
+    /** Blocks per font pixel of a text display at scale 1. */
+    static final float PIXEL = 0.025f;
 
     private final ModuleContext context;
     private final Path placementsFile;
@@ -69,6 +79,8 @@ public final class HologramModule implements VibeModule, Listener {
     private final LatestWriter writer;
     private final Map<String, Map<UUID, Shown>> shown = new HashMap<>();
     private final SequencedSet<Part> animatedParts = new LinkedHashSet<>();
+    private final SequencedSet<Part> framedParts = new LinkedHashSet<>();
+    private SkinSource skins;
     private volatile HologramCatalog catalog;
     /** The currencies the active catalog was validated against. */
     private volatile Map<String, ShopCurrency> currencies = Map.of();
@@ -94,18 +106,28 @@ public final class HologramModule implements VibeModule, Listener {
         }
     }
 
+    /** Where an element sits relative to the hologram, before any animation. */
+    record Placement(Vector3f offset, Quaternionf rotation) {
+        static final Placement ORIGIN = new Placement(new Vector3f(), new Quaternionf());
+    }
+
     private static final class Part {
         private final Display entity;
         private final AnimationState animation;
         private final float scale;
         private final float spin;
+        private final Placement placement;
         private long nextSpinUpdate;
+        private List<Component> frames = List.of();
+        private HologramDesign.Picture picture;
+        private int frame;
 
-        private Part(Display entity, AnimationState animation, float scale, float spin) {
+        private Part(Display entity, AnimationState animation, float scale, float spin, Placement placement) {
             this.entity = entity;
             this.animation = animation;
             this.scale = scale;
             this.spin = spin;
+            this.placement = placement;
         }
     }
 
@@ -153,6 +175,7 @@ public final class HologramModule implements VibeModule, Listener {
         catalog = loaded.orThrow();
         currencies = configured;
         placements = stored;
+        skins = new SkinSource(context);
         context.plugin().getServer().getPluginManager().registerEvents(this, context.plugin());
         wand = new HologramWand(this, context);
         context.plugin().getServer().getPluginManager().registerEvents(wand, context.plugin());
@@ -185,6 +208,7 @@ public final class HologramModule implements VibeModule, Listener {
         }
         shown.values().forEach(viewers -> viewers.values().forEach(this::remove));
         shown.clear();
+        framedParts.clear();
     }
 
     @Override
@@ -356,6 +380,7 @@ public final class HologramModule implements VibeModule, Listener {
     private void remove(Shown display) {
         for (Part part : display.parts()) {
             animatedParts.remove(part);
+            framedParts.remove(part);
             part.entity.remove();
         }
     }
@@ -397,10 +422,9 @@ public final class HologramModule implements VibeModule, Listener {
                     continue;
                 }
                 var slide = design.slideAt(now);
-                boolean textOnly = slide.lines().stream().allMatch(HologramDesign.Text.class::isInstance);
+                boolean textOnly = textOnly(slide);
                 boolean compatible = current != null && current.valid()
-                        && (current.slide() == slide || (textOnly && current.slide().lines().stream()
-                        .allMatch(HologramDesign.Text.class::isInstance)));
+                        && (current.slide() == slide || textOnly && textOnly(current.slide()));
                 if (!compatible) {
                     if (current != null) {
                         remove(current);
@@ -436,9 +460,14 @@ public final class HologramModule implements VibeModule, Listener {
         return result.isAccepted() && result.orThrow();
     }
 
+    private static boolean textOnly(HologramDesign.Slide slide) {
+        return slide.elements().isEmpty() && slide.lines().stream().allMatch(HologramDesign.Text.class::isInstance);
+    }
+
     /** Sends the due client interpolations, at most {@link #MAX_ANIMATION_UPDATES_PER_TICK} per tick. */
     private void animate() {
         tick++;
+        animateFrames(System.currentTimeMillis());
         int budget = MAX_ANIMATION_UPDATES_PER_TICK;
         int remaining = animatedParts.size();
         while (budget > 0 && remaining-- > 0) {
@@ -464,6 +493,24 @@ public final class HologramModule implements VibeModule, Listener {
                 advance(part, state);
             }
             budget--;
+        }
+    }
+
+    private void animateFrames(long now) {
+        int budget = MAX_FRAME_UPDATES_PER_TICK;
+        int remaining = framedParts.size();
+        while (budget > 0 && remaining-- > 0) {
+            Part part = framedParts.removeFirst();
+            if (!part.entity.isValid()) {
+                continue;
+            }
+            framedParts.addLast(part);
+            int frame = part.picture.frameAt(now);
+            if (frame != part.frame) {
+                part.frame = frame;
+                ((TextDisplay) part.entity).text(part.frames.get(frame));
+                budget--;
+            }
         }
     }
 
@@ -500,15 +547,39 @@ public final class HologramModule implements VibeModule, Listener {
     }
 
     static Transformation transformation(Animation.Pose pose, float baseScale) {
-        Quaternionf rotation = new Quaternionf().rotateY((float) Math.toRadians(pose.yaw()))
+        return transformation(pose, baseScale, Placement.ORIGIN);
+    }
+
+    /** An animation moves a canvas as one body: it turns and scales the elements' offsets with it. */
+    static Transformation transformation(Animation.Pose pose, float baseScale, Placement placement) {
+        Quaternionf turn = new Quaternionf().rotateY((float) Math.toRadians(pose.yaw()))
                 .rotateX((float) Math.toRadians(pose.pitch())).rotateZ((float) Math.toRadians(pose.roll()));
         float scale = baseScale * pose.scale();
-        return new Transformation(new Vector3f(pose.x(), pose.y(), pose.z()), rotation,
+        Vector3f translation = turn.transform(new Vector3f(placement.offset()).mul(pose.scale()))
+                .add(pose.x(), pose.y(), pose.z());
+        return new Transformation(translation, turn.mul(placement.rotation(), new Quaternionf()),
                 new Vector3f(scale, scale, scale), new Quaternionf());
     }
 
+    /**
+     * Where an element's display goes so that its anchor point lies on the offset and stays there while it is
+     * rotated.
+     *
+     * @param width  of the display at its total scale, in blocks
+     * @param bottom whether the display's own origin is at its bottom edge (text) or its centre (models)
+     */
+    static Placement place(HologramDesign.Element element, float scale, float width, float height, boolean bottom) {
+        Quaternionf rotation = new Quaternionf().rotateY((float) Math.toRadians(element.yaw()))
+                .rotateX((float) Math.toRadians(element.pitch())).rotateZ((float) Math.toRadians(element.roll()));
+        Vector3f anchor = new Vector3f(element.anchor().horizontal() * width / 2,
+                (element.anchor().vertical() + (bottom ? 1 : 0)) * height / 2, 0);
+        Vector3f offset = new Vector3f(element.x(), element.y(), element.z() + element.layer() * 0.01f)
+                .mul(scale).sub(rotation.transform(anchor));
+        return new Placement(offset, rotation);
+    }
+
     private static Transformation transform(Part part, Animation.Pose pose, long tick) {
-        Transformation result = transformation(pose, part.scale);
+        Transformation result = transformation(pose, part.scale, part.placement);
         if (part.spin != 0) {
             result.getRightRotation().rotateY((float) Math.toRadians(
                     (tick * (double) part.spin / Animation.TICKS_PER_SECOND) % 360));
@@ -521,6 +592,11 @@ public final class HologramModule implements VibeModule, Listener {
         return result;
     }
 
+    private static List<HologramDesign.Line> contents(HologramDesign.Slide slide) {
+        return slide.elements().isEmpty() ? slide.lines()
+                : slide.elements().stream().map(HologramDesign.Element::content).toList();
+    }
+
     private void refreshText(Shown shown, HologramDesign.Slide slide, boolean textOnly,
                              Player viewer, PlayerWorld facts) {
         if (textOnly) {
@@ -530,12 +606,41 @@ public final class HologramModule implements VibeModule, Listener {
             updateText((TextDisplay) shown.parts().getFirst().entity, text);
             return;
         }
-        for (int i = 0; i < slide.lines().size(); i++) {
-            if (slide.lines().get(i) instanceof HologramDesign.Text line) {
-                updateText((TextDisplay) shown.parts().get(i).entity,
+        List<HologramDesign.Line> contents = contents(slide);
+        for (int i = 0; i < contents.size(); i++) {
+            Part part = shown.parts().get(i);
+            switch (contents.get(i)) {
+                case HologramDesign.Text line -> updateText((TextDisplay) part.entity,
                         context.text().render(line.value(), viewer, facts, null));
+                case HologramDesign.Face face -> updateText((TextDisplay) part.entity, face(face, viewer));
+                case HologramDesign.Picture picture -> {
+                    part.frames = frames(picture, viewer);
+                    part.frame = picture.frameAt(System.currentTimeMillis());
+                    updateText((TextDisplay) part.entity, part.frames.get(part.frame));
+                }
+                default -> { }
             }
         }
+    }
+
+    /** The character of every frame, or the picture's name for a viewer without the pack. */
+    private List<Component> frames(HologramDesign.Picture picture, Player viewer) {
+        List<Component> frames = new ArrayList<>(picture.glyphs().size());
+        for (String glyph : picture.glyphs()) {
+            frames.add(context.glyphs().lacksPack(viewer.getUniqueId()) ? Component.text("[" + picture.alt() + "]")
+                    : context.glyphs().component(glyph).map(c -> c.color(NamedTextColor.WHITE))
+                    .orElseGet(() -> Component.text("[" + picture.alt() + "]")));
+        }
+        return frames;
+    }
+
+    private Component face(HologramDesign.Face face, Player viewer) {
+        int[] cells = skins.face(face.source(), viewer, face.hat());
+        Optional<Component> pixel = context.glyphs().component(PackSource.PIXEL);
+        if (cells == null || pixel.isEmpty() || context.glyphs().lacksPack(viewer.getUniqueId())) {
+            return Component.empty();
+        }
+        return PixelArt.rows(cells, 8, context.glyphs());
     }
 
     private static void updateText(TextDisplay display, Component text) {
@@ -548,23 +653,32 @@ public final class HologramModule implements VibeModule, Listener {
                         Player viewer, HologramDesign.Slide slide, boolean textOnly) {
         Location location = new Location(world, placement.x(), placement.y(), placement.z());
         List<Part> parts = new ArrayList<>();
-        float top = 0;
-        List<HologramDesign.Line> lines = textOnly ? List.of(new HologramDesign.Text("")) : slide.lines();
         try {
-            for (HologramDesign.Line line : lines) {
-                float scale = design.scale() * switch (line) {
-                    case HologramDesign.Item item -> item.scale();
-                    case HologramDesign.Block block -> block.scale();
-                    case HologramDesign.Text ignored -> 1;
-                };
-                float height = line instanceof HologramDesign.Text ? scale * 0.3f : scale;
-                // lines stack downwards; a text display is anchored at its bottom, item and block displays at their centre
-                float offset = 0;
-                if (!textOnly) {
-                    offset = line instanceof HologramDesign.Text ? top - height : top - height / 2;
-                    top -= height + 0.08f;
+            if (textOnly) {
+                spawnPart(parts, location, design, new HologramDesign.Text(""), design.scale(),
+                        design.billboard(), Placement.ORIGIN, viewer);
+            } else if (!slide.elements().isEmpty()) {
+                for (HologramDesign.Element element : slide.elements()) {
+                    HologramDesign.Line content = element.content();
+                    float scale = design.scale() * element.scale() * scaleOf(content);
+                    float width = widthOf(content) * scale;
+                    float height = heightOf(content) * scale;
+                    Placement at = place(element, design.scale(), width, height, textLike(content));
+                    spawnPart(parts, location, design, content, scale, element.billboard(), at, viewer);
                 }
-                spawnPart(parts, location.clone().add(0, offset, 0), design, line, scale);
+            } else {
+                float top = 0;
+                for (HologramDesign.Line line : slide.lines()) {
+                    float scale = design.scale() * scaleOf(line);
+                    float height = line instanceof HologramDesign.Text ? scale * 0.3f
+                            : textLike(line) ? heightOf(line) * scale : scale;
+                    // lines stack downwards; a text display is anchored at its bottom, models at their centre
+                    float offset = textLike(line) ? top - height : top - height / 2;
+                    top -= height + 0.08f;
+                    boolean flat = line instanceof HologramDesign.Item || line instanceof HologramDesign.Block;
+                    spawnPart(parts, location.clone().add(0, offset, 0), design, line, scale,
+                            flat ? HologramDesign.Billboard.FIXED : design.billboard(), Placement.ORIGIN, viewer);
+                }
             }
             for (Part part : parts) {
                 viewer.showEntity(context.plugin(), part.entity);
@@ -572,6 +686,9 @@ public final class HologramModule implements VibeModule, Listener {
             for (Part part : parts) {
                 if (part.animation != null || part.spin != 0) {
                     animatedParts.add(part);
+                }
+                if (part.frames.size() > 1) {
+                    framedParts.add(part);
                 }
             }
             return new Shown(slide, List.copyOf(parts));
@@ -581,8 +698,45 @@ public final class HologramModule implements VibeModule, Listener {
         }
     }
 
+    private static float scaleOf(HologramDesign.Line line) {
+        return switch (line) {
+            case HologramDesign.Item item -> item.scale();
+            case HologramDesign.Block block -> block.scale();
+            case HologramDesign.Head head -> head.scale();
+            case HologramDesign.Picture picture -> picture.scale();
+            case HologramDesign.Face face -> face.scale();
+            case HologramDesign.Text ignored -> 1;
+        };
+    }
+
+    private static boolean textLike(HologramDesign.Line line) {
+        return line instanceof HologramDesign.Text || line instanceof HologramDesign.Picture
+                || line instanceof HologramDesign.Face;
+    }
+
+    /** Blocks at scale 1; the width of text is not known to the server, and text has no side anchors. */
+    private static float widthOf(HologramDesign.Line line) {
+        return switch (line) {
+            case HologramDesign.Picture picture -> picture.width() * PIXEL;
+            case HologramDesign.Face ignored -> 80 * PIXEL;
+            case HologramDesign.Head ignored -> 0.5f;
+            case HologramDesign.Text ignored -> 0;
+            default -> 1;
+        };
+    }
+
+    private static float heightOf(HologramDesign.Line line) {
+        return switch (line) {
+            case HologramDesign.Picture picture -> picture.height() * PIXEL;
+            case HologramDesign.Face ignored -> 80 * PIXEL;
+            case HologramDesign.Head ignored -> 0.5f;
+            case HologramDesign.Text text -> 10 * PIXEL * (text.value().split("<newline>|<br>|\n", -1).length);
+            default -> 1;
+        };
+    }
+
     private void spawnPart(List<Part> parts, Location location, HologramDesign design, HologramDesign.Line line,
-                           float scale) {
+                           float scale, HologramDesign.Billboard billboard, Placement placement, Player viewer) {
         AnimationState animation = null;
         if (design.animation() != null) {
             Animation specification = design.animation();
@@ -597,14 +751,17 @@ public final class HologramModule implements VibeModule, Listener {
         AnimationState state = animation;
         Class<? extends Display> type = switch (line) {
             case HologramDesign.Item ignored -> ItemDisplay.class;
+            case HologramDesign.Head ignored -> ItemDisplay.class;
             case HologramDesign.Block ignored -> BlockDisplay.class;
-            case HologramDesign.Text ignored -> TextDisplay.class;
+            default -> TextDisplay.class;
         };
         location.getWorld().spawn(location, type, entity -> {
             entity.setPersistent(false);
             entity.setVisibleByDefault(false);
             entity.setViewRange((float) (design.viewRange() / 64.0));
+            entity.setBillboard(Display.Billboard.valueOf(billboard.name()));
             float spin = 0;
+            List<Component> frames = List.of();
             switch (line) {
                 case HologramDesign.Item item -> {
                     ItemStack stack = new ItemStack(Material.matchMaterial(item.material()));
@@ -617,23 +774,68 @@ public final class HologramModule implements VibeModule, Listener {
                         }
                     });
                     ((ItemDisplay) entity).setItemStack(stack);
+                    ((ItemDisplay) entity).setItemDisplayTransform(
+                            ItemDisplay.ItemDisplayTransform.valueOf(item.display()));
                     spin = item.spin();
+                }
+                case HologramDesign.Head head -> {
+                    ((ItemDisplay) entity).setItemStack(headItem(head.source(), viewer));
+                    spin = head.spin();
                 }
                 case HologramDesign.Block block -> ((BlockDisplay) entity).setBlock(Bukkit.createBlockData(block.data()));
                 case HologramDesign.Text ignored -> {
                     TextDisplay text = (TextDisplay) entity;
-                    text.setBillboard(Display.Billboard.valueOf(design.billboard().name()));
                     text.setShadowed(design.shadow());
                     if (design.background() != null) {
                         text.setDefaultBackground(false);
                         text.setBackgroundColor(Color.fromARGB(design.background()));
                     }
                 }
+                case HologramDesign.Picture picture -> {
+                    TextDisplay text = art((TextDisplay) entity);
+                    frames = frames(picture, viewer);
+                    text.text(frames.get(picture.frameAt(System.currentTimeMillis())));
+                }
+                case HologramDesign.Face face -> art((TextDisplay) entity).text(face(face, viewer));
             }
-            Part part = new Part(entity, state, scale, spin);
+            Part part = new Part(entity, state, scale, spin, placement);
+            if (line instanceof HologramDesign.Picture picture) {
+                part.picture = picture;
+                part.frames = frames;
+                part.frame = picture.frameAt(System.currentTimeMillis());
+            }
             parts.add(part);
             entity.setTransformation(transform(part, sample(state, tick), tick));
         });
+    }
+
+    /** Pictures keep their own colours: no background, no shadow, full light and never wrapped. */
+    private static TextDisplay art(TextDisplay text) {
+        text.setDefaultBackground(false);
+        text.setBackgroundColor(Color.fromARGB(0));
+        text.setBrightness(new Display.Brightness(15, 15));
+        text.setLineWidth(10_000);
+        return text;
+    }
+
+    private ItemStack headItem(String source, Player viewer) {
+        ItemStack stack = new ItemStack(Material.PLAYER_HEAD);
+        stack.editMeta(SkullMeta.class, meta -> {
+            UUID id = HeadSpec.uuid(source);
+            if (source.equals(HeadSpec.VIEWER)) {
+                meta.setPlayerProfile(viewer.getPlayerProfile());
+            } else if (id != null) {
+                Player online = Bukkit.getPlayer(id);
+                // an offline player keeps the default skin; nothing is looked up
+                meta.setPlayerProfile(online != null ? online.getPlayerProfile() : Bukkit.createProfile(id));
+            } else {
+                PlayerProfile profile = Bukkit.createProfile(
+                        UUID.nameUUIDFromBytes(source.getBytes(StandardCharsets.UTF_8)), "VibeCore");
+                profile.setProperty(new ProfileProperty("textures", source));
+                meta.setPlayerProfile(profile);
+            }
+        });
+        return stack;
     }
 
     @EventHandler(priority = EventPriority.MONITOR)

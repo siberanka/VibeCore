@@ -47,7 +47,7 @@ public final class HeadSpec {
         return null;
     }
 
-    static UUID uuid(String text) {
+    public static UUID uuid(String text) {
         if (text.length() != 36) {
             return null;
         }
@@ -59,7 +59,7 @@ public final class HeadSpec {
     }
 
     /** The skin URL of a texture value, or null when it is not a valid official skin texture. */
-    static String textureUrl(String value) {
+    public static String textureUrl(String value) {
         if (value.length() > MAX_TEXTURE_LENGTH) {
             return null;
         }
