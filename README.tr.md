@@ -145,13 +145,13 @@ Canlı dosyaya dokunmadan menüyü taslakta yeniden düzenleyin. Ayrıntılar: [
 | Hologram eşya ve blok satırları, imleç sekmeleri ve metin girişi, özel para birimleri (değişken destekli olan canlı denendi; eşya destekli olan birim testli) | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi; eşya ve blok satırları, sekmeler, metin girişi ve değişken destekli para birimi gerçek istemcide denendi |
 | Hologram görselleri ve hareketli GIF, oyuncu kafaları, görünüm yüzleri, QR kodlar ve serbest tuval ([kılavuz](docs/HOLOGRAMS.md)); oyun içinde rozet oluşturma | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle ve gerçek istemcide denendi |
 | Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; sohbette çizilmiş rozet gerçek istemcide denendi |
-| Rozet piksel stüdyosu, metin rasterleştirme, Bedrock rozet fontları | Planlandı |
+| Rozet piksel stüdyosu, metin rasterleştirme | Planlandı |
 | Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; glifler, eşya modelleri, arka planlar, yuva vurgusu ve birleştirilmiş paketler gerçek istemcide denendi |
 | Paket dağıtımı: girişte veya komutla sunma, yanıt takibi, tut ya da at politikası | Uygulandı; paket teklifi, indirme ve uygulama gerçek istemcide denendi |
 | Dahili paket barındırma: yalnız güncel paket, hash ile, hız sınırlı, varsayılan kapalı | Uygulandı, birim testleri var; HTTP davranışı Paper 1.21.4 üzerinde canlı denendi |
-| Bedrock paketi | Planlandı |
+| Aynı kaynaklardan Bedrock paketi: font sayfaları, eşya dokuları, Geyser eşlemeleri, çeviriler | Deneysel; yalnız birim testleri var |
 | Görsel editör ve dağıtım | Planlandı |
-| Floodgate ile Bedrock erişimi: menüler ve mağazalar form olarak; diğer yüzeyler gizli | Deneysel; birim testleri var, gerçek Floodgate kurulu canlı sunucuda Geyser oyuncusu gibi davranan protokol istemcisiyle denendi; Bedrock cihazında henüz denenmedi |
+| Floodgate ile Bedrock erişimi: menüler, mağazalar, imleç ekranları ve yönetim merkezi form olarak; HUD öğeleri action bar metni olarak | Deneysel; birim testleri var. Menü ve mağaza formları daha önce canlı sunucuda Geyser oyuncusu gibi davranan protokol istemcisiyle denendi; kalanı ve Bedrock cihazı denenmedi |
 
 Planlanan bir modül `config.yml` içinde açılırsa `/vibecore status` onu `not-implemented` (henüz uygulanmadı) olarak gösterir; hiçbir özellik çalışmadan çalışıyormuş gibi sunulmaz. Ayrıntılar için [yol haritası](docs/ROADMAP.md).
 
@@ -534,12 +534,11 @@ Yüklemek yerine paketi VibeCore da barındırabilir: `pack.host` (varsayılan k
 
 ### Bedrock oyuncuları (deneysel)
 
-VibeCore'un Floodgate veya Geyser'a zorunlu bağımlılığı yoktur. Bu sunucuda [Floodgate](https://geysermc.org/wiki/floodgate/) kuruluysa ve `modules.bedrock: true` ise, onunla bağlanan oyuncular Bedrock oyuncusu sayılır; Floodgate yoksa modül `unsupported` bildirir ve herkes Java oyuncusu kabul edilir. Yalnız proxy'de Geyser yetmez, sunucuda Floodgate gerekir.
+VibeCore'un Floodgate veya Geyser'a zorunlu bağımlılığı yoktur. Bu sunucuda [Floodgate](https://geysermc.org/wiki/floodgate/) kuruluysa ve `modules.bedrock: true` ise, onunla bağlanan oyuncular menüleri, mağazaları, imleç ekranlarını ve yönetim merkezini form olarak görür; izin ve işlem denetimleri Java oyuncularıyla aynıdır. HUD öğeleri action bar'a yazılır; hologramlar gösterilmez.
 
-- Menüler ve mağazalar düğmeli formlar olarak açılır. Her düğme görünen bir eşyadır; adının altında ilk lore satırı gösterilir, eylemsiz eşyalar düğmelerin üstünde metin olur. Birden fazla tıklama türüne tepki veren eşya önce hangisinin istendiğini sorar. Düğmeye basmak envanter tıklamasıyla aynı izin, görünürlük, koşul, limit ve işlem denetimlerinden geçer; her form beş dakika içinde bir kez cevaplanabilir. Formu kapatmak, ölmek veya dünya değiştirmek menüyü kapatır.
-- `emit: {type: input}` Java oyuncularındaki gibi sohbette sorar.
-- İmleç ekranları bir mesajla reddedilir, hologramlar gösterilmez, Java kaynak paketi sunulmaz, `<glyph:>` ve `<space:>` bir şey üretmez.
-- Kapsam dışı: Bedrock kaynak paketi, özel eşya ve glyph eşlemeleri ve başka eklentilere giden `<badge>` karakterleri.
+`modules.pack: true` ise her derleme `plugins/VibeCore/packs/bedrock/` klasörüne bir Bedrock paketi ve Geyser eşya eşlemeleri de yazar. Bunları Geyser'ın `packs` ve `custom_mappings` klasörlerine kopyalayın veya `bedrock.copy-to-geyser: true` yapın. Bedrock oyuncuları paket karakterlerini yalnız paket onlardaysa görür, aksi halde düz metin görür.
+
+Paket ve yeni formlar yalnız birim testleriyle doğrulandı; canlı bir Geyser veya Bedrock cihazıyla çalıştırılmadı. Ayrıntılar ve sınırlar: [docs/BEDROCK.md](docs/BEDROCK.md) (İngilizce).
 
 ### Editör (deneysel)
 

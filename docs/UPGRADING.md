@@ -35,6 +35,8 @@ An existing `config.yml` is not rewritten. Keys it does not have use these defau
 | `shop.timezone`, `shop.currencies` | `system`, none | Limit windows and extra currencies |
 | `chat-input.grace-millis` | `1500` | Chat held back after a private answer |
 
+An optional `bedrock` section in `config.yml` controls the Bedrock pack; without it the defaults apply (nothing is copied to Geyser). See [BEDROCK.md](BEDROCK.md).
+
 `modules.bedrock` now starts the experimental Bedrock module when Floodgate is installed; it was reported as `not-implemented` before. Leave it `false` to keep the old behaviour.
 
 Behaviour that became stricter in 0.1.0:

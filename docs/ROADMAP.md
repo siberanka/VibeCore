@@ -9,10 +9,10 @@ The core foundation and the first versions of the menu, shop, cursor, HUD, holog
 | Shops | Generated shops with a hub, amount selector, sell-all, limits, stock and a transaction log checked live with Vault, a variable-backed custom currency, pack backgrounds and item models checked live, background alignment checked in a real client | Icons in a real client |
 | Cursor interfaces | Panels with buttons, toggles, sliders, progress bars, scroll lists, modals, mouse-wheel input, tabs and text input checked live; layout, GUI scale and field of view checked in a real client | Pack assets; cursor feel judged by a person |
 | Holograms | Text designs, per-viewer slides, placements, preset and keyframe animation, the placement wand and item and block lines checked live; animation interpolation checked in a real client | Images and animated media; smoothness and item and block lines checked by a person; performance measurements |
-| HUD | Action bar, boss bar and per-player sidebar HUDs and popups checked live, sidebar lines checked in a real client | Bedrock behaviour |
+| HUD | Action bar, boss bar and per-player sidebar HUDs and popups checked live, sidebar lines checked in a real client | Live check of the Bedrock action bar fallback |
 | Rank badges | Named pack glyphs with search and click-to-copy, and badges drawn from configuration checked live, a drawn badge in chat checked in a real client | Badges in the tab list and name tags; a graphical badge editor (badges are layered and painted from files today; the editor handles their files as drafts) |
 | Integrations | Vault economy and PlaceholderAPI (text and a separate expansion), Vault permission and chat data, merging of other packs and the proxy message checked live | A real proxy run; store fulfilment after a separate design |
-| Bedrock access | Experimental: menus and shops as forms through Floodgate, other surfaces hidden, checked with a protocol-level client | A real Bedrock device, cursor screen and HUD alternatives, a Bedrock pack |
+| Bedrock access | Experimental: menus, shops, cursor screens and the hub as forms, a Bedrock pack and Geyser mappings; menu and shop forms checked with a protocol-level client | Live checks of the pack and the new forms, a real Bedrock device |
 | Editing | Planned | Authenticated editing, previews, validation and controlled persistence after a threat review |
 
 Each stage requires documentation, permission review and checks on the supported Paper and client versions.

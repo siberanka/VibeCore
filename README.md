@@ -151,14 +151,14 @@ Rearrange a menu in a draft without touching the live file. See the [editor guid
 | Hologram item and block media, cursor tabs and text input, custom shop currencies (variable backing checked live; item backing unit tested) | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; item and block lines, tabs, text input and variable currencies checked in a real client |
 | Hologram images and animated GIFs, heads, skin faces, QR codes and a free canvas ([guide](docs/HOLOGRAMS.md)); in-game badge creation | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client and in a real client |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; a drawn badge in chat checked in a real client |
-| Badge pixel studio, text rasterizing, Bedrock badge fonts | Planned |
+| Badge pixel studio, text rasterizing | Planned |
 | Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; glyphs, item models, backgrounds, slot highlight and merged packs checked in a real client |
 | Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer, download and apply checked in a real client |
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
-| Bedrock pack | Planned |
+| Bedrock pack from the same sources: font pages, item textures, Geyser mappings, translations | Experimental; unit tested only |
 | Admin hub: chest menus that manage every module, and a `var` command for variables | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client |
 | Editor: drafts, diff, apply, undo, and in-game editors for menus, shops, cursor screens, holograms and badges; off by default | Experimental |
-| Bedrock access through Floodgate: menus and shops as forms; other surfaces hidden | Experimental; unit tested and checked on a live server with real Floodgate and a protocol-level client posing as a Geyser player; not yet checked with a Bedrock device |
+| Bedrock access through Floodgate: menus, shops, cursor screens and the admin hub as forms; HUD elements as action bar text | Experimental; unit tested. Menu and shop forms were checked earlier on a live server with a protocol-level client posing as a Geyser player; the rest and a Bedrock device are not checked |
 
 Enabling a planned module in `config.yml` reports it as `not-implemented` in `/vibecore status`; nothing claims to work before it does. See [the roadmap](docs/ROADMAP.md).
 
@@ -644,12 +644,11 @@ A store plugin can deliver purchases with the console command `vibecore deliver 
 
 ## Bedrock players (experimental)
 
-VibeCore has no hard dependency on Floodgate or Geyser. With [Floodgate](https://geysermc.org/wiki/floodgate/) installed on this server and `modules.bedrock: true`, players who join through it are treated as Bedrock players; without Floodgate the module reports `unsupported` and everyone counts as a Java player. The server needs Floodgate itself, not only Geyser on a proxy.
+VibeCore has no hard dependency on Floodgate or Geyser. With [Floodgate](https://geysermc.org/wiki/floodgate/) on this server and `modules.bedrock: true`, players who join through it get menus, shops, cursor screens and the admin hub as forms, with the same permission and transaction checks as Java players. HUD elements are written on the action bar; holograms are not shown.
 
-- Menus and shops open as button forms. A button stands for one visible item; its first lore line is shown under the name, and items without actions become text above the buttons. An item that reacts to several click kinds first asks which one. Pressing a button runs the same permission, visibility, condition, limit and transaction checks as an inventory click, and each form can be answered once, within five minutes. Closing the form, dying or changing worlds closes the menu.
-- `emit: {type: input}` asks in chat, as for Java players.
-- Cursor screens are refused with a message, holograms are not shown, the Java resource pack is not offered and `<glyph:>` and `<space:>` produce nothing.
-- Not covered: a Bedrock resource pack, custom item and glyph mappings, and `<badge>` characters sent to other plugins.
+With `modules.pack: true` every build also writes a Bedrock pack and Geyser item mappings to `plugins/VibeCore/packs/bedrock/`. Copy them into Geyser's `packs` and `custom_mappings` folders, or set `bedrock.copy-to-geyser: true`. Bedrock players see pack characters only when they have the pack, and plain text otherwise.
+
+The pack and the new forms are covered by unit tests only; they have not been run against a live Geyser or a Bedrock device. Details and limits: [docs/BEDROCK.md](docs/BEDROCK.md).
 
 ## Development
 

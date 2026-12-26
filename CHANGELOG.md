@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Bedrock (experimental)
+
+- Every pack build also writes a Bedrock pack (font pages for glyphs, badges and HUD pictures, item textures, translations) and Geyser item mappings to `packs/bedrock/`; `bedrock.copy-to-geyser` places them in a Geyser on the same server (off by default). See [docs/BEDROCK.md](docs/BEDROCK.md).
+- With the bedrock module, cursor screens and `/vibecore admin` open as forms for Bedrock players, and HUD elements are written on the action bar.
+- Bedrock players get pack characters when they have the pack and plain text otherwise. New hub page for the pack and the Floodgate and Geyser state.
+- Unit tested only; not run against a live Geyser or a Bedrock device.
+
 ### Web editor and store delivery
 
 - An offline web editor in one HTML file (menus, cursor screens, holograms, HUD elements, badges, a small texture editor). Designs come back with `/vibecore editor import` or the `web-editor/inbox/` folder and only ever make a draft. See [docs/WEB-EDITOR.md](docs/WEB-EDITOR.md).
@@ -95,7 +102,7 @@ First release of VibeCore for Paper 1.21.4, Java 21 or newer. Every module is of
 ### Known limitations
 
 - Custom glyphs and item models, merged packs beyond one bitmap font, the light and three-row backgrounds and animation smoothness have not been judged in a real Java client; see [the acceptance plan](docs/ACCEPTANCE.md).
-- Bedrock support has not been tried with a Bedrock device and there is no Bedrock resource pack.
+- Bedrock support has not been tried with a Bedrock device.
 - The built-in pack host cannot tell clients apart before their request arrives, so a connection flood can keep players from downloading; public servers should use `pack.url` or a reverse proxy.
 - No visual editor yet; no web store, webhook or payment handling.
 - Versions newer than Paper 1.21.4 need their own acceptance run.
