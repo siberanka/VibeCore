@@ -12,6 +12,7 @@
 ### Administration
 
 - `/vibecore admin`: chest menus that manage every module: module switches, settings, menus, shops, HUDs and popups, hologram placements, badges, resource pack, cursor screens, variables and editor drafts. Every button keeps the permission check of its command.
+- With the resource pack loaded, the hub and its forms use the plugin's own background and icons with grouped modules, state panes, descriptions and click hints; `hub-theme` in `pack.yml` picks dark, light or none.
 - With the editor module running, the menus edit a menu item's name, lore, material, glow and click action, shop entries and prices, and hologram text, all in a draft. New commands `/vibecore editor shop` and `editor hologram`; shift + left click opens an item's properties in the menu layout editor.
 - `/vibecore var` reads and changes declared variables (new permission `vibecore.variables`, operators).
 - The admin panel can now switch the editor module (with `vibecore.editor.admin`) and the Bedrock module.

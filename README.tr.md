@@ -50,7 +50,7 @@ Aynı panel Türkçe.
 
 | Eşya formu | Mağaza formu | Hologram formu |
 | :---: | :---: | :---: |
-| ![Menü eşyasının adını, açıklamasını, malzemesini ve eylemlerini düzenleyen form](docs/media/hub-item-form.png) | ![Mağaza kayıtlarını ve fiyatlarını listeleyen form](docs/media/hub-shop-form.png) | ![Hologramın yazı satırlarını düzenleyen form](docs/media/hub-hologram-form.png) |
+| ![Menü eşyasının adını, açıklamasını, malzemesini ve eylemlerini düzenleyen form](docs/media/hub-item-form.png) | ![Mağaza kayıtlarını ve fiyatlarını listeleyen form](docs/media/hub-shop-form.png) | ![Hologram tuvalindeki resim, QR kodu, kafa ve yüzü düzenleyen form](docs/media/hub-hologram-form.png) |
 | Menü eşyaları. | Mağaza kayıtları. | Hologram yazısı. |
 
 #### Envanter menüleri
@@ -106,13 +106,13 @@ Barlar oyuncu verisini izler; öğeler gizlenebilir, gösterilebilir ve canland�
 
 Hareketli metin, eşya ve blok satırları ve VibeCore'un çizdiği rozetler.
 
-![Slayt değiştiren karşılama hologramı, dönen elmas ve salınan yazı animasyonu](docs/media/holograms.gif)
+![Resim, logo, yüz, QR kodu, kafa ve eşyalı serbest tuval hologramı](docs/media/hologram-canvas.png)
 
-Süreli slaytlar ve animasyon.
+Resim, yüz ve QR kodlu serbest tuval; satırlar süreli slaytlarla da değişir.
 
-| Eşya ve blok satırları | Rütbe rozetleri |
+| Rozet önizlemesi | Simge boyayıcı |
 | :---: | :---: |
-| ![Eşya ve blok vitrinli karşılama hologramı](docs/media/holograms.png) | ![Hologramda ve sohbet rozet listesinde VIP, MVP ve yönetici rozetleri](docs/media/badges.png) |
+| ![Yeni rütbe rozetinin renkli hücrelerle önizlemesini gösteren rozet formu](docs/media/badge-preview.png) | ![Rozet simgesini sandık ızgarasında boyama](docs/media/badge-painter.png) |
 | Metin, eşya ve blok satırları. | Dünyada ve sohbette rozetler. |
 
 #### Oyun içi sandık editörü (deneysel)

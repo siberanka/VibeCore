@@ -56,7 +56,7 @@ The same panel in Turkish.
 
 | Item form | Shop form | Hologram form |
 | :---: | :---: | :---: |
-| ![Form editing the name, lore, material and actions of a menu item](docs/media/hub-item-form.png) | ![Form listing the entries and prices of a shop](docs/media/hub-shop-form.png) | ![Form editing the text lines of a hologram](docs/media/hub-hologram-form.png) |
+| ![Form editing the name, lore, material and actions of a menu item](docs/media/hub-item-form.png) | ![Form listing the entries and prices of a shop](docs/media/hub-shop-form.png) | ![Form arranging the images, QR code, head and face of a hologram canvas](docs/media/hub-hologram-form.png) |
 | Menu items. | Shop entries. | Hologram text. |
 
 ### Inventory menus
@@ -112,13 +112,13 @@ Bars follow player data; elements can be hidden, shown and animated.
 
 Animated text, item and block lines, and badges drawn by VibeCore. See [holograms](#holograms) and [rank badges](#rank-badges).
 
-![Animation of a welcome hologram changing slides beside a spinning gem and a swinging text](docs/media/holograms.gif)
+![Canvas hologram with a picture, a logo, a face, a QR code, a head and items](docs/media/hologram-canvas.png)
 
-Timed slides and animation.
+A free canvas with pictures, faces and QR codes; lines also change in timed slides.
 
-| Media lines | Rank badges |
+| Badge preview | Icon painter |
 | :---: | :---: |
-| ![Welcome hologram with an item and block display case](docs/media/holograms.png) | ![VIP, MVP and staff badges in a hologram and in the chat badge list](docs/media/badges.png) |
+| ![Badge form showing the preview of a new rank badge as coloured cells](docs/media/badge-preview.png) | ![Painting the small icon of a badge on a chest grid](docs/media/badge-painter.png) |
 | Text, item and block lines. | Badges in the world and in chat. |
 
 ### In-game chest editor (experimental)
