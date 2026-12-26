@@ -6,6 +6,7 @@
 *.md text eol=lf
 *.ps1 text eol=lf
 *.sh text eol=lf
+*.vsh text eol=lf
 LICENSE text eol=lf
 NOTICE text eol=lf
 *.png binary
