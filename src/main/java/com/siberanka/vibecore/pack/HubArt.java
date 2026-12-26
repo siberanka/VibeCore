@@ -46,13 +46,14 @@ public final class HubArt {
             case "hub.info.name" -> "info";
             case "hub.section.bedrock" -> "bedrock";
             case "editor.form.add-qr" -> "qr";
-            case "editor.form.add-head" -> "face";
-            case "editor.form.image" -> "painting";
+            // a picture is a framed picture; the box belongs to the resource pack
+            case "editor.form.image", "editor.form.add-image" -> "item_frame";
             case "editor.form.adjust" -> switch (material) {
                 case "redstone" -> "axis_x";
                 case "clock" -> "tilt";
                 default -> null;
             };
+            case "editor.form.element", "editor.form.line" -> material.equals("painting") ? "item_frame" : null;
             default -> null;
         };
         if (own != null) {

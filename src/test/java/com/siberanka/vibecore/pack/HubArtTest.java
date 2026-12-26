@@ -44,12 +44,27 @@ class HubArtTest {
         assertEquals("vc_hub_history", HubArt.model("book", "hub.pack.history"));
         assertEquals("vc_hub_info", HubArt.model("nether_star", "hub.info.name"));
         assertNull(HubArt.model("player_head", null));
+        assertEquals("vc_hub_item_frame", HubArt.model("painting", "editor.form.add-image"));
+        assertEquals("vc_hub_item_frame", HubArt.model("ender_pearl", "editor.form.image"));
+        assertEquals("vc_hub_painting", HubArt.model("painting", "hub.section.pack"));
         for (String control : List.of("slime_ball", "lapis_lazuli", "recovery_compass", "lead", "ender_eye",
                 "blue_dye", "iron_bars", "ink_sac", "brush", "filled_map", "bricks", "light_blue_wool")) {
             assertTrue(items.containsKey(HubArt.model(control, "editor.form.adjust")), control);
         }
         assertEquals("vc_hub_axis_x", HubArt.model("redstone", "editor.form.adjust"));
         assertEquals("vc_hub_redstone", HubArt.model("redstone", "hub.reload"));
+    }
+
+    @Test
+    void everyKeyOverrideHasItsItem() {
+        Map<String, PackSource.Item> items = HubArt.add(source("dark")).items();
+        for (String key : List.of("hub.editor.history", "hub.pack.history", "hub.shop.log", "hub.info.name",
+                "hub.section.bedrock", "editor.form.add-qr", "editor.form.image",
+                "editor.form.add-image")) {
+            assertTrue(items.containsKey(HubArt.model("stone", key)), key);
+        }
+        assertTrue(items.containsKey(HubArt.model("redstone", "editor.form.adjust")));
+        assertTrue(items.containsKey(HubArt.model("clock", "editor.form.adjust")));
     }
 
     @Test
