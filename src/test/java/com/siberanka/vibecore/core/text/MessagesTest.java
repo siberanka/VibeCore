@@ -46,6 +46,16 @@ class MessagesTest {
     }
 
     @Test
+    void propertyNamesAreTranslatedWhenThereIsAWord() {
+        Map<String, String> english = Map.of("editor.word.gradient", "gradient");
+        Map<String, String> turkish = Map.of("editor.word.gradient", "geçiş");
+        var words = MessageCatalog.build(Map.of("en", english, "tr", turkish), Map.of()).orThrow();
+        Messages messages = new Messages(() -> words, () -> "en");
+        assertEquals("geçiş", messages.word("tr", "gradient"));
+        assertEquals("ruby", messages.word("tr", "ruby"), "no word: the id is shown as it is");
+    }
+
+    @Test
     void missingTranslationIsRejected() {
         var result = MessageCatalog.build(Map.of("en", Map.of("a", "x", "b", "y"), "tr", Map.of("a", "x")), Map.of());
         assertFalse(result.isAccepted());

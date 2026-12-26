@@ -221,7 +221,7 @@ Builds are reproducible: entry timestamps are fixed by `project.build.outputTime
 
 `/vibecore admin` (operators, `vibecore.admin.panel`) opens a chest menu that manages every module without editing files. Each button runs an ordinary VibeCore command as you, so it only works with that command's permission, and buttons you may not use are left out. No item can be taken or put in.
 
-Players whose client loaded the VibeCore resource pack see it dressed: its own dark background, one family of icons, the modules in groups with a state pane under each, and the versions at the top. `hub-theme: light` in `pack.yml` switches to the light background and `hub-theme: none` keeps the vanilla chest. Without the pack, before it has loaded, after it is declined and on Bedrock the hub uses plain vanilla items with the same names, tooltips and clicks.
+Players whose client loaded the VibeCore resource pack see it dressed: its own dark background, one family of icons, the modules in groups with a state pane under each, and the versions at the top. New installs have `hub-theme: dark` in `pack.yml`; `light` switches to the light background and `none`, or no `hub-theme` line at all, keeps the vanilla chest. Without the pack, before it has loaded, after it is declined and on Bedrock the hub uses plain vanilla items with the same names, tooltips and clicks.
 
 | Page | What you can do |
 | --- | --- |
@@ -616,7 +616,7 @@ backgrounds:
 - `model: ruby` on a menu item, state, page entry, shop entry or shop category shows a pack item (checked against `assets/pack.yml`). `model: invisible` with `hide-tooltip: true` makes a click area with nothing in it, for buttons painted on a background.
 - `<space:-8>` moves the following text by that many pixels, in any VibeCore text. It and `model: invisible` need a pack with at least one background.
 - Upgrading a server does not add backgrounds or badges by itself, so its pack stays as it was; declare them to use them.
-- Players whose client reports that it declined or could not load the pack get plain titles. Players who were never offered the pack by VibeCore are assumed to have it (you may ship it through `server.properties` or another plugin).
+- Players whose client reports that it declined or could not load the pack get plain titles, `<glyph:>` and `<space:>` are left out of their text, items with a model of the pack keep the vanilla look of their material, and badges are shown as `[id]`. Players who were never offered the pack by VibeCore are assumed to have it (you may ship it through `server.properties` or another plugin).
 - A paginated screen with a background or glyphs in its title is reopened on a page change, because the server can only retitle an open inventory in the default font.
 
 To deliver the pack, upload `packs/vibecore-java.zip` after every build to an HTTPS address you control and set `pack.url` in `config.yml`. Clients check the file against the build's SHA-1, so the uploaded file must be the built one. `pack.send-on-join` offers it when players join and `/vibecore pack send [player|*]` offers it on demand. `pack.on-decline` decides whether players who decline or cannot load it stay online (`keep`) or are disconnected (`kick`); a pack is never re-offered in a loop. `/vibecore pack status` shows the responses of online players.

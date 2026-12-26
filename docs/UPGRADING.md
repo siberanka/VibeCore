@@ -1,5 +1,26 @@
 # Upgrading
 
+## From 0.1.0 to the current `main`
+
+Back up `plugins/VibeCore/`, replace the JAR and restart. No file of yours is rewritten and no key was renamed or removed. This was checked on Paper 1.21.4 by creating a data folder with the 0.1.0 JAR and starting the new one on it: the modules start, placements, variables and glyph characters are kept, and every file outside `packs/` is byte for byte unchanged.
+
+**The pack hash changes once.** Players download the pack again, and if you set `pack.url` yourself, upload the new `packs/vibecore-java.zip`. Two things change in a pack you have not edited:
+
+- The `panel3` and `panel6` backgrounds now have a light plate behind the "Inventory" label.
+- The pack is now written in a fixed order. In 0.1.0 the order of the font list, and so the hash, could differ from one server start to the next.
+
+Nothing else is added to the pack until you use a new feature.
+
+| New key or file | Default on an upgraded server | Meaning |
+| --- | --- | --- |
+| `editor.allow-command-effects` in `config.yml` | `false` | Editor limit on changes that affect commands |
+| `modules.editor` | your value (`false` if unchanged) | The editor, now implemented |
+| `hub-theme` in `assets/pack.yml` | `none` | The look of `/vibecore admin`. Add `hub-theme: dark` or `light` to use the pack's own look, as new installs do |
+| `hud` in `assets/pack.yml`, `elements` in `huds/` | unused | HUD elements, hidden vanilla parts, crosshair |
+| `holograms/media.yml` | written once | An example design; nothing is placed |
+
+New permissions: `vibecore.hud.element` and `vibecore.hud.animation` (everyone), `vibecore.variables` and `vibecore.editor.use`, `edit`, `apply` and `admin` (operators).
+
 ## From a development build to 0.1.0
 
 0.1.0 is the first release. `config-version` and the schema version of definition files stay at 1, and no key was renamed or removed. Back up `plugins/VibeCore/`, replace the JAR and restart.

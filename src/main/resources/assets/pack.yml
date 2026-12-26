@@ -26,8 +26,9 @@ backgrounds:
 #   crosshair: cross            # vanilla, none, dot, cross, circle or {image: aim.png}
 
 # The look of /vibecore admin for players who loaded this pack: dark, light or
-# none (plain vanilla chests).
-# hub-theme: dark
+# none (plain vanilla chests). Without this line it is none. Changing it changes
+# the pack hash, so clients download the pack again.
+hub-theme: dark
 
 # glyphs:
 #   coin: {image: coin.png, height: 8, ascent: 7}     # <glyph:coin>

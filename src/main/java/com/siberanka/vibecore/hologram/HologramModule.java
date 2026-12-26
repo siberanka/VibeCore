@@ -782,7 +782,8 @@ public final class HologramModule implements VibeModule, Listener {
                 case HologramDesign.Item item -> {
                     ItemStack stack = new ItemStack(Material.matchMaterial(item.material()));
                     stack.editMeta(meta -> {
-                        if (item.model() != null) {
+                        if (item.model() != null
+                                && context.glyphs().showsModel(item.model().toString(), viewer.getUniqueId())) {
                             meta.setItemModel(item.model());
                         }
                         if (item.customModelData() != null) {

@@ -5,6 +5,7 @@ import com.siberanka.vibecore.core.io.AtomicFiles;
 import com.siberanka.vibecore.hologram.PixelArt;
 import com.siberanka.vibecore.pack.AnimatedImage;
 import com.siberanka.vibecore.pack.AssetImage;
+import com.siberanka.vibecore.pack.PackSource;
 import com.siberanka.vibecore.pack.PixelColor;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -115,8 +116,8 @@ final class BadgeForms {
         }
 
         @Override
-        public String title() {
-            return "Badge " + badge + " (" + draft + ")";
+        public String[] title() {
+            return new String[] {"editor.title.badge", "badge", badge, "draft", draft};
         }
 
         private void set(Object value, Object... steps) {
@@ -240,13 +241,19 @@ final class BadgeForms {
                         }
                         styleAndShow("layers", all);
                     }, "type", String.valueOf(layer.get("type")), "value",
-                    (visible ? "" : "hidden, ") + Math.round(opacity * 100) + "%");
+                    (visible ? "" : forms.context.messages().word(
+                    forms.context.messages().localeOf(player), "hidden") + ", ") + Math.round(opacity * 100) + "%");
         }
 
         private void preview(DraftForms.Form form, Map<String, Object> style) {
             var drawn = BadgeArt.preview(style, images(draft));
             List<Component> lore = new ArrayList<>();
-            if (!drawn.isAccepted()) {
+            if (forms.context.glyphs().lacksPack(player.getUniqueId())
+                    || forms.context.glyphs().characters(PackSource.HALF_TOP).isEmpty()) {
+                // the pixel preview is written in pack characters, which this client would draw as boxes
+                lore.add(DraftForms.plain(forms.context.messages().render(
+                        forms.context.messages().localeOf(player), "editor.form.preview-needs-pack")));
+            } else if (!drawn.isAccepted()) {
                 drawn.problems().stream().limit(6).forEach(problem -> lore.add(DraftForms.plain(
                         Component.text(problem.path() + ": " + problem.detail(), NamedTextColor.RED))));
             } else {
@@ -290,8 +297,8 @@ final class BadgeForms {
         }
 
         @Override
-        public String title() {
-            return "Icon of " + badge.badge;
+        public String[] title() {
+            return new String[] {"editor.title.badge-icon", "badge", badge.badge};
         }
 
         private void glint(DraftForms.Form form, int slot) {

@@ -13,6 +13,7 @@ import com.siberanka.vibecore.runtime.ModuleContext;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.Set;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.JoinConfiguration;
@@ -88,25 +89,38 @@ public final class BadgeModule implements VibeModule {
     }
 
     /**
+     * What one reader sees for a badge: its picture, or its id when the client cannot draw the pack's
+     * characters.
+     *
+     * @param viewer the reading player, or null for the console
+     */
+    public Component shown(BadgeCatalog.Badge badge, UUID viewer) {
+        if (viewer != null && (context.bedrock().player(viewer) || context.glyphs().lacksPack(viewer))) {
+            return Component.text("[" + badge.id().path() + "]");
+        }
+        return picture(badge).orElse(Component.text("?"));
+    }
+
+    /**
      * Click-to-copy forms of a badge: the character itself, its Java escape,
      * its code point and the MiniMessage tag.
      */
-    public Optional<Component> copyForms(BadgeCatalog.Badge badge) {
+    public Optional<Component> copyForms(BadgeCatalog.Badge badge, UUID viewer, Component hint) {
         return context.glyphs().codePoint(badge.glyph()).map(code -> {
             String character = new String(Character.toChars(code));
             String escape = String.format(Locale.ROOT, "\\u%04X", code);
             String point = String.format(Locale.ROOT, "U+%04X", code);
             String tag = "<glyph:" + badge.glyph() + ">";
             return Component.join(JoinConfiguration.separator(Component.text("  ")),
-                    copy(character, context.glyphs().component(badge.glyph()).orElse(Component.text(character))),
-                    copy(escape, Component.text(escape)), copy(point, Component.text(point)),
-                    copy(tag, Component.text(tag)));
+                    copy(character, shown(badge, viewer), hint),
+                    copy(escape, Component.text(escape), hint), copy(point, Component.text(point), hint),
+                    copy(tag, Component.text(tag), hint));
         });
     }
 
-    private static Component copy(String value, Component label) {
+    private static Component copy(String value, Component label, Component hint) {
         return label.color(NamedTextColor.WHITE)
                 .clickEvent(ClickEvent.copyToClipboard(value))
-                .hoverEvent(HoverEvent.showText(Component.text("Copy", NamedTextColor.GRAY)));
+                .hoverEvent(HoverEvent.showText(hint));
     }
 }

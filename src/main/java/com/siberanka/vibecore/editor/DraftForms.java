@@ -47,6 +47,8 @@ public final class DraftForms implements Listener {
     private static final int MAX_TEXT = 256;
     private static final Pattern PRICE = Pattern.compile("[0-9]{1,9}(\\.[0-9]{1,2})?");
     private static final Pattern NAME = Pattern.compile("[a-z0-9_-]{1,48}");
+    /** Properties whose value is one of a few words. */
+    private static final Set<String> CHOICES = Set.of("gradient", "highlight", "rounded");
     private static final Set<String> SELF_DESCRIBED = Set.of("editor.form.line", "editor.form.element",
             "editor.form.entry", "editor.form.layer", "editor.form.pixel");
     /** The pictures of lines and elements that are controls; anything else there shows the item itself. */
@@ -59,7 +61,8 @@ public final class DraftForms implements Listener {
 
         String path();
 
-        String title();
+        /** The message key of the title, followed by placeholder names and values. */
+        String[] title();
 
         /** Fills the form; {@code text} is the file as it is now. */
         void draw(Form form, String text) throws MenuFile.Refused;
@@ -165,7 +168,9 @@ public final class DraftForms implements Listener {
             Form form = new Form(page);
             UUID viewer = player.getUniqueId();
             boolean themed = context.theme().themed(viewer);
-            Component title = Component.text(page.title());
+            String[] heading = page.title();
+            Component title = context.messages().render(context.messages().localeOf(player), heading[0],
+                    Arrays.copyOfRange(heading, 1, heading.length));
             form.inventory = Bukkit.createInventory(form, 54,
                     themed ? context.theme().title(viewer, title, false) : title);
             page.draw(form, read(page));
@@ -256,7 +261,7 @@ public final class DraftForms implements Listener {
             lore.add(plain(context.messages().render(locale,
                     key.equals("editor.form.adjust") ? "hub.hint.change" : "hub.hint.left")));
         }
-        ItemStack stack = icon(icon, plain(context.messages().render(locale, key, arguments)), lore);
+        ItemStack stack = icon(icon, plain(context.messages().render(locale, key, worded(locale, arguments))), lore);
         if (dressable(key, icon) && context.theme().themed(player.getUniqueId())) {
             context.theme().dress(stack, icon.getKey().getKey(), key);
         }
@@ -264,6 +269,25 @@ public final class DraftForms implements Listener {
         if (click != null) {
             form.clicks.put(slot, click);
         }
+    }
+
+    /**
+     * Arguments with the names of properties and layer kinds, and the on/off style values, in the player's
+     * language. Values the owner typed are never changed.
+     */
+    private String[] worded(String locale, String[] arguments) {
+        String[] words = arguments.clone();
+        boolean choice = false;
+        for (int index = 0; index + 1 < words.length; index += 2) {
+            boolean property = words[index].equals("name") || words[index].equals("type");
+            if (words[index].equals("name")) {
+                choice = CHOICES.contains(words[index + 1]);
+            }
+            if (property || choice && words[index].equals("value")) {
+                words[index + 1] = context.messages().word(locale, words[index + 1]);
+            }
+        }
+        return words;
     }
 
     /** A shop entry, a painted pixel, a colour swatch and an item of a hologram keep their real picture. */
@@ -361,8 +385,8 @@ public final class DraftForms implements Listener {
         }
 
         @Override
-        public String title() {
-            return "Item " + key + " (" + draft + ")";
+        public String[] title() {
+            return new String[] {"editor.title.item", "key", key, "draft", draft};
         }
 
         private List<Object> at(Object... steps) {
@@ -436,8 +460,8 @@ public final class DraftForms implements Listener {
         }
 
         @Override
-        public String title() {
-            return channel + " click of " + item.key;
+        public String[] title() {
+            return new String[] {"editor.title." + channel + "-click", "key", item.key};
         }
 
         @Override
@@ -512,8 +536,8 @@ public final class DraftForms implements Listener {
         }
 
         @Override
-        public String title() {
-            return "Shop " + shop + " (" + draft + ")";
+        public String[] title() {
+            return new String[] {"editor.title.shop", "shop", shop, "draft", draft};
         }
 
         @Override
@@ -616,8 +640,8 @@ public final class DraftForms implements Listener {
         }
 
         @Override
-        public String title() {
-            return "Hologram " + design + " (" + draft + ")";
+        public String[] title() {
+            return new String[] {"editor.title.hologram", "design", design, "draft", draft};
         }
 
         @Override

@@ -218,6 +218,7 @@ class MediaTest {
     void generatedPixelCharactersAreLoadable() throws IOException {
         Files.createDirectories(data.resolve("badges"));
         Files.writeString(data.resolve("badges/a.yml"), "schema-version: 1\nstyle: {text: A}\n");
+        Files.writeString(data.resolve("config.yml"), "modules:\n  editor: true\n");
         var glyphs = PackSource.load(data).orThrow().glyphs();
         assertEquals(4, glyphs.size());
         glyphs.values().forEach(glyph -> assertTrue(glyph.ascent() <= glyph.height(), glyph.id()));

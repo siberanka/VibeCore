@@ -168,7 +168,8 @@ public final class ChestEditor implements Listener {
         context.chatInput().cancelViewer(player.getUniqueId());
         Holder holder = new Holder(session);
         holder.inventory = Bukkit.createInventory(holder, layout.rows() * 9,
-                Component.text("Edit " + session.draft + ": " + session.menu));
+                context.messages().render(context.messages().localeOf(player), "editor.title.layout",
+                        "draft", session.draft, "menu", session.menu));
         render(holder, layout);
         sessions.put(player.getUniqueId(), session);
         player.openInventory(holder.inventory);

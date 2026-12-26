@@ -34,6 +34,20 @@ public final class GlyphIndex {
     }
 
     private final Set<UUID> loaded = ConcurrentHashMap.newKeySet();
+    private volatile Set<String> models = Set.of();
+
+    /** Records the item models that only the built pack provides. */
+    public void models(Set<String> models) {
+        this.models = Set.copyOf(models);
+    }
+
+    /**
+     * Whether an item may carry this model for a viewer: a client that declined the pack would draw a
+     * model of the pack as a missing-texture cube, so it keeps the vanilla look of the material.
+     */
+    public boolean showsModel(String model, UUID viewer) {
+        return !models.contains(model) || !withoutPack.contains(viewer);
+    }
 
     /** Records whether a player's client reported the pack VibeCore offered as loaded. */
     public void packLoaded(UUID player, boolean has) {

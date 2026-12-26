@@ -89,6 +89,10 @@ public final class MessageCatalog {
         return template;
     }
 
+    public boolean has(String key) {
+        return templates.get(FALLBACK_LOCALE).containsKey(key);
+    }
+
     public Set<String> keys() {
         return templates.get(FALLBACK_LOCALE).keySet();
     }

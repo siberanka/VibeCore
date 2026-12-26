@@ -14,6 +14,7 @@ import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -40,7 +41,7 @@ import java.util.regex.Pattern;
  *   - {file: other.zip, license: "CC BY 4.0, by Someone"}
  * merge-conflicts: reject       # or keep-first
  * hud: {}                       # see {@link PackHud}
- * hub-theme: dark               # the /vibecore admin look: dark, light or none
+ * hub-theme: dark               # the /vibecore admin look: dark, light or none (none when absent)
  * </pre>
  */
 public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
@@ -106,14 +107,16 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
 
     public PackSource {
         merges = List.copyOf(merges);
-        glyphs = Map.copyOf(new TreeMap<>(glyphs));
-        items = Map.copyOf(new TreeMap<>(items));
-        backgrounds = Map.copyOf(new TreeMap<>(backgrounds));
+        // sorted, not Map.copyOf: that one iterates in an order that differs from one server start to the
+        // next, which would change the built pack's bytes and hash
+        glyphs = Collections.unmodifiableMap(new TreeMap<>(glyphs));
+        items = Collections.unmodifiableMap(new TreeMap<>(items));
+        backgrounds = Collections.unmodifiableMap(new TreeMap<>(backgrounds));
     }
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map<String, Background> backgrounds,
                       boolean defaultFont) {
-        this(glyphs, items, backgrounds, defaultFont, List.of(), false, null, PackHud.empty(), "dark");
+        this(glyphs, items, backgrounds, defaultFont, List.of(), false, null, PackHud.empty(), "none");
     }
 
     public PackSource(Map<String, Glyph> glyphs, Map<String, Item> items) {
@@ -122,6 +125,14 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
 
     public static PackSource empty() {
         return new PackSource(Map.of(), Map.of());
+    }
+
+    private static boolean editorEnabled(Path dataFolder) {
+        Path config = dataFolder.resolve("config.yml");
+        Map<String, Object> document = Files.exists(config, LinkOption.NOFOLLOW_LINKS)
+                ? CoreStateLoader.readYaml(config, "config.yml", new ArrayList<>()) : null;
+        return document != null && document.get("modules") instanceof Map<?, ?> modules
+                && Boolean.TRUE.equals(modules.get("editor"));
     }
 
     public static Result<PackSource> load(Path dataFolder) {
@@ -135,19 +146,30 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         }
         Map<String, Glyph> generated = badgeGlyphs(badges.orThrow());
         generated.putAll(holograms.orThrow().glyphs());
-        // badge previews in the editor and skin faces are drawn with the pixel character
-        if (!badges.orThrow().isEmpty() || holograms.orThrow().faces()) {
+        List<Problem> problems = new ArrayList<>();
+        Path assets = dataFolder.resolve("assets");
+        Path file = assets.resolve("pack.yml");
+        Map<String, Object> document = null;
+        if (Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+            document = CoreStateLoader.readYaml(file, "assets/pack.yml", problems);
+            if (document == null) {
+                return Result.rejected(problems);
+            }
+        }
+        // The editor's badge preview needs pixel characters. They are added only when the editor or the hub
+        // theme is in use, so a pack of an existing install does not change just because it has badges.
+        boolean previews = !badges.orThrow().isEmpty() && (editorEnabled(dataFolder)
+                || document != null && !"none".equals(document.getOrDefault("hub-theme", "none")));
+        if (previews || holograms.orThrow().faces()) {
             generated.put(PIXEL, square(PIXEL, 10, 10, 7));
         }
-        if (!badges.orThrow().isEmpty()) {
+        if (previews) {
             // the client refuses a whole font whose ascent is above a character's height, so the upper square
             // is 7 high with its two lowest rows empty
             generated.put(HALF_TOP, square(HALF_TOP, 5, 7, 7));
             generated.put(HALF_BOTTOM, square(HALF_BOTTOM, 5, 5, 2));
         }
-        Path assets = dataFolder.resolve("assets");
-        Path file = assets.resolve("pack.yml");
-        if (!Files.exists(file, LinkOption.NOFOLLOW_LINKS)) {
+        if (document == null) {
             List<Problem> found = new ArrayList<>();
             PackHud hud = PackHud.load(dataFolder, null, found);
             if (!found.isEmpty()) {
@@ -155,12 +177,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
             }
             generated.putAll(hud.glyphs());
             return Result.accepted(new PackSource(generated, Map.of(), Map.of(), false, List.of(), false, null, hud,
-                    "dark"));
-        }
-        List<Problem> problems = new ArrayList<>();
-        Map<String, Object> document = CoreStateLoader.readYaml(file, "assets/pack.yml", problems);
-        if (document == null) {
-            return Result.rejected(problems);
+                    "none"));
         }
         Result<Map<String, Object>> migrated = SCHEMA.migrate(document);
         if (!migrated.isAccepted()) {
@@ -239,7 +256,7 @@ public record PackSource(Map<String, Glyph> glyphs, Map<String, Item> items, Map
         if (!onConflict.equals("reject") && !onConflict.equals("keep-first")) {
             root.report("merge-conflicts", "format", "use reject or keep-first");
         }
-        String hubTheme = root.text("hub-theme", "dark", 16);
+        String hubTheme = root.text("hub-theme", "none", 16);
         if (!Set.of("dark", "light", "none").contains(hubTheme)) {
             root.report("hub-theme", "format", "use dark, light or none");
         }

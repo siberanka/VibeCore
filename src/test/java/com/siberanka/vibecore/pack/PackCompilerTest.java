@@ -186,6 +186,41 @@ class PackCompilerTest {
     }
 
     @Test
+    void aDeclinedViewerGetsNoItemModelOfThePack() throws IOException {
+        image("ruby.png", png(8, 8));
+        packYml("schema-version: 1\nitems:\n  ruby: {texture: ruby.png}\n");
+        PackCompiler.Output pack = PackCompiler.compile(PackSource.load(dataFolder).orThrow(), registry()).orThrow();
+        assertTrue(pack.models().contains("vibecore:ruby"), pack.models().toString());
+
+        GlyphIndex index = new GlyphIndex();
+        index.models(pack.models());
+        java.util.UUID viewer = java.util.UUID.randomUUID();
+        assertTrue(index.showsModel("vibecore:ruby", viewer), "assumed to have the pack until it says otherwise");
+        index.packMissing(viewer, true);
+        assertFalse(index.showsModel("vibecore:ruby", viewer));
+        assertTrue(index.showsModel("minecraft:diamond", viewer), "a vanilla model is always drawable");
+        assertTrue(index.showsModel("otherpack:thing", viewer), "a model this pack does not provide is kept");
+    }
+
+    @Test
+    void theBuiltBytesDoNotDependOnIterationOrder() throws IOException {
+        image("g.png", png(8, 8));
+        StringBuilder yaml = new StringBuilder("schema-version: 1\nglyphs:\n");
+        for (char name = 'z'; name >= 'a'; name--) {
+            yaml.append("  ").append(name).append(": {image: g.png}\n");
+        }
+        packYml(yaml.toString());
+        PackSource source = PackSource.load(dataFolder).orThrow();
+        // a sorted map stays the same after a restart; Map.copyOf is salted per JVM
+        List<String> ids = new ArrayList<>(source.glyphs().keySet());
+        assertEquals(ids.stream().sorted().toList(), ids);
+        byte[] zip = PackCompiler.compile(source, registry()).orThrow().zip();
+        String mapping = entry(zip, "vibecore-mapping.txt");
+        assertTrue(mapping.indexOf("  a ") < mapping.indexOf("  b "), mapping);
+        assertTrue(mapping.indexOf("U+E200") < mapping.indexOf("U+E201"), "characters are given out in id order");
+    }
+
+    @Test
     void theDefaultFontIsOptIn() throws IOException {
         image("coin.png", png(8, 8));
         packYml("schema-version: 1\nglyphs:\n  coin: {image: coin.png}\n");

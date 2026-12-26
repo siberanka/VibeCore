@@ -146,6 +146,7 @@ public final class PackModule implements VibeModule, Listener {
         stopHost();
         statuses.clear();
         glyphs.update(Map.of());
+        glyphs.models(Set.of());
     }
 
     /** Offers the last built pack to a player; the reason is returned when it cannot be offered. */
@@ -368,6 +369,7 @@ public final class PackModule implements VibeModule, Listener {
                 lastBuild = result.orThrow();
                 glyphs.update(outcome.pack().glyphs(), outcome.pack().spaces(), outcome.pack().backgrounds());
                 glyphs.hud(outcome.pack().hud());
+                glyphs.models(outcome.pack().models());
                 if (host != null) {
                     host.serve(lastBuild.sha1(), outcome.pack().zip());
                 }

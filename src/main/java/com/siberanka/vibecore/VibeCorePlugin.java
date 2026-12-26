@@ -124,7 +124,8 @@ public final class VibeCorePlugin extends JavaPlugin {
         GlyphIndex glyphs = new GlyphIndex();
         panel = new AdminPanel(this, messages, loader);
         Bedrock bedrock = new Bedrock(getLogger());
-        ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel, bedrock::player);
+        ViewerText text = new ViewerText(variables, glyphs, new PlaceholderApi(getServer()), panel,
+                viewer -> bedrock.player(viewer) || glyphs.lacksPack(viewer));
         var chatInput = new ChatInput(this, tasks, messages, () -> state.get().settings().inputGraceMillis());
         getServer().getPluginManager().registerEvents(chatInput, this);
         HubTheme theme = new HubTheme(glyphs, bedrock::player);

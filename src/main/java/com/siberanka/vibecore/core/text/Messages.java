@@ -35,6 +35,15 @@ public final class Messages {
         return MessageCatalog.resolveLocale(null, defaultLocale.get());
     }
 
+    /**
+     * A property or value name of the editor forms in a language, or the name itself when there is no word
+     * for it.
+     */
+    public String word(String locale, String name) {
+        String key = "editor.word." + name;
+        return catalog.get().has(key) ? catalog.get().template(locale, key) : name;
+    }
+
     /** Renders a message; {@code arguments} alternate placeholder names and values. */
     public Component render(String locale, String key, String... arguments) {
         return render(locale, key, TagResolver.empty(), arguments);

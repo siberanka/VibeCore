@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+### Fixed
+
+- The built resource pack is the same after every restart. The order of its font list, and so its SHA-1, could differ from one server start to the next.
+- A player who declined the pack no longer sees missing-character boxes from `<glyph:>` text or badges, or missing-texture items in menus and holograms.
+- An upgraded server keeps its pack free of the new hub art and preview characters until it asks for them: `hub-theme` is `none` when `pack.yml` has no such line, and new installs write `hub-theme: dark`.
+- Editor form titles, property names and layer names, and the badge copy hint, follow the player's language (Turkish showed English words).
+
 ### Holograms and badges
 
 - Images and animated GIFs from `assets/images/` as pack characters, one text display and one small change per frame, with hard limits and checks before decoding.

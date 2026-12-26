@@ -6,8 +6,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import com.siberanka.vibecore.core.validation.Problem;
 import com.siberanka.vibecore.core.validation.Result;
-import com.siberanka.vibecore.pack.registry.StableIdRegistry;
 import com.siberanka.vibecore.hud.HudLayout;
+import com.siberanka.vibecore.pack.registry.StableIdRegistry;
 import com.siberanka.vibecore.project.Identifier;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -21,6 +21,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -42,6 +45,7 @@ public final class PackCompiler {
     public static final String FONT = NAMESPACE + ":glyphs";
 
     private static final LocalDateTime FIXED_TIME = LocalDateTime.of(1980, 1, 1, 0, 0);
+    private static final Pattern ITEM_DEFINITION = Pattern.compile("assets/([^/]+)/items/(.+)\\.json");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
 
     /** Widest horizontal shift one {@code <space:n>} character provides; larger shifts combine several. */
@@ -53,9 +57,10 @@ public final class PackCompiler {
 
     /** A built pack and the code points it assigned; {@code spaces} maps a shift in pixels to its character. */
     public record Output(byte[] zip, String sha1, Map<String, Integer> glyphs, Map<Integer, Integer> spaces,
-                         Map<String, Backdrop> backgrounds, List<String> conflicts, Hud hud) {
+                         Map<String, Backdrop> backgrounds, List<String> conflicts, Hud hud, Set<String> models) {
         public Output {
             conflicts = List.copyOf(conflicts);
+            models = Set.copyOf(models);
             zip = zip.clone();
             glyphs = Map.copyOf(glyphs);
             spaces = Map.copyOf(spaces);
@@ -239,7 +244,16 @@ public final class PackCompiler {
         byte[] zip = zip(files);
         Hud hud = source.hud().elements()
                 ? new Hud(source.hud().screen(), source.hud().carrier(), sprites) : null;
-        return Result.accepted(new Output(zip, sha1(zip), codes, spaces, backdrops, conflicts, hud));
+        return Result.accepted(new Output(zip, sha1(zip), codes, spaces, backdrops, conflicts, hud,
+                itemModels(files.keySet())));
+    }
+
+    /** The item models only this pack provides, as {@code namespace:path}. */
+    private static Set<String> itemModels(Set<String> files) {
+        return files.stream().map(ITEM_DEFINITION::matcher).filter(Matcher::matches)
+                .filter(match -> !match.group(1).equals("minecraft"))
+                .map(match -> match.group(1) + ":" + match.group(2))
+                .collect(Collectors.toSet());
     }
 
     /** An inventory sprite with the vanilla nine-slice scaling. */

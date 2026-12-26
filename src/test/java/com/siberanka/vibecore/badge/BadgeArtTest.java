@@ -72,6 +72,9 @@ class BadgeArtTest {
     @Test
     void stylesBecomePackGlyphsAndBadges() throws IOException {
         badge("team/admin", "schema-version: 1\nname: Admin\nstyle: {text: ADMIN, preset: ruby}\n");
+        // without the editor or a hub theme, as on an upgraded install, badges add nothing but themselves
+        assertEquals(Set.of("badge_team_admin"), PackSource.load(dataFolder).orThrow().glyphs().keySet());
+        Files.writeString(dataFolder.resolve("config.yml"), "modules:\n  editor: true\n");
         PackSource source = PackSource.load(dataFolder).orThrow();
         // the pixel characters come with drawn badges, for the editor preview
         assertEquals(Set.of("badge_team_admin", PackSource.PIXEL, PackSource.HALF_TOP,

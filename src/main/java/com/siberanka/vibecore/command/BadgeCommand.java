@@ -11,10 +11,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.minimessage.tag.resolver.Placeholder;
 import net.kyori.adventure.text.minimessage.tag.resolver.TagResolver;
 import org.bukkit.command.CommandSender;
+import org.bukkit.entity.Player;
 
 /** {@code /vibecore badge list [search]} and {@code /vibecore badge preview <badge>}. */
 final class BadgeCommand {
@@ -37,12 +39,13 @@ final class BadgeCommand {
         }
         String action = args.length == 0 ? "list" : args[0].toLowerCase(Locale.ROOT);
         String locale = messages.localeOf(sender);
+        UUID viewer = sender instanceof Player player ? player.getUniqueId() : null;
         switch (action) {
             case "list" -> {
                 List<BadgeCatalog.Badge> found = module.get().catalog().search(args.length > 1 ? args[1] : "");
                 messages.send(sender, "badge.list", "count", Integer.toString(found.size()));
                 for (BadgeCatalog.Badge badge : found.stream().limit(LIST_LIMIT).toList()) {
-                    sender.sendMessage(messages.render(locale, "badge.entry", resolver(module.get(), badge),
+                    sender.sendMessage(messages.render(locale, "badge.entry", resolver(module.get(), badge, viewer),
                             "id", badge.id().path()));
                 }
             }
@@ -58,9 +61,9 @@ final class BadgeCommand {
                     messages.send(sender, "badge.unknown", "badge", args[1]);
                     return;
                 }
-                sender.sendMessage(messages.render(locale, "badge.preview", resolver(module.get(), badge.get()),
+                sender.sendMessage(messages.render(locale, "badge.preview", resolver(module.get(), badge.get(), viewer),
                         "id", badge.get().id().path()));
-                module.get().copyForms(badge.get()).ifPresentOrElse(
+                module.get().copyForms(badge.get(), viewer, messages.render(locale, "badge.copy-hint")).ifPresentOrElse(
                         forms -> sender.sendMessage(messages.render(locale, "badge.copy",
                                 Placeholder.component("forms", forms))),
                         () -> messages.send(sender, "badge.not-built"));
@@ -69,9 +72,9 @@ final class BadgeCommand {
         }
     }
 
-    private TagResolver resolver(BadgeModule module, BadgeCatalog.Badge badge) {
+    private TagResolver resolver(BadgeModule module, BadgeCatalog.Badge badge, UUID viewer) {
         return TagResolver.resolver(
-                Placeholder.component("glyph", module.picture(badge).orElse(Component.text("?"))),
+                Placeholder.component("glyph", module.shown(badge, viewer)),
                 Placeholder.parsed("name", badge.name()),
                 Placeholder.parsed("description", badge.description()));
     }

@@ -700,7 +700,7 @@ public final class MenuModule implements VibeModule, Listener {
             if (Boolean.TRUE.equals(look.glow())) {
                 meta.setEnchantmentGlintOverride(true);
             }
-            if (look.model() != null) {
+            if (look.model() != null && context.glyphs().showsModel(look.model(), viewer.getUniqueId())) {
                 meta.setItemModel(NamespacedKey.fromString(look.model()));
             }
             if (look.customModelData() != null) {

@@ -138,8 +138,8 @@ final class CanvasForms {
         }
 
         @Override
-        public String title() {
-            return "Hologram " + design + " (" + draft + ")";
+        public String[] title() {
+            return new String[] {"editor.title.hologram", "design", design, "draft", draft};
         }
 
         private void append(Object content) {
@@ -227,8 +227,8 @@ final class CanvasForms {
         }
 
         @Override
-        public String title() {
-            return "Images (" + design.draft + ")";
+        public String[] title() {
+            return new String[] {"editor.title.images", "draft", design.draft};
         }
 
         @Override
@@ -290,8 +290,9 @@ final class CanvasForms {
         }
 
         @Override
-        public String title() {
-            return "Element " + (index + 1) + " of " + design.design;
+        public String[] title() {
+            return new String[] {"editor.title.element", "number", Integer.toString(index + 1), "design",
+                    design.design};
         }
 
         /** Rewrites the element; the whole list is written, so any YAML style of the element works. */
