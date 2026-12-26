@@ -28,11 +28,7 @@ Anahtarlar, kaydırıcılar ve ilerleme çubukları.
 
 #### Yönetim paneli
 
-Modüller, paket dağıtım ayarları, dil ve tanı bilgisi tek ekranda; İngilizce ve Türkçe. Ekran, paketle gelen ekranın salt okunur iki kutusu çıkarılmış hâlidir.
-
-![Panelde gezinme ve tanı penceresini açma animasyonu](docs/media/admin-panel.gif)
-
-Üzerine gelme durumları ve tanı penceresi.
+Modüller, paket dağıtım ayarları, dil ve tanı bilgisi tek ekranda; İngilizce ve Türkçe. 
 
 | Kontrol paneli | Tanı |
 | :---: | :---: |
@@ -42,6 +38,20 @@ Modüller, paket dağıtım ayarları, dil ve tanı bilgisi tek ekranda; İngili
 ![Türkçe kontrol paneli](docs/media/admin-panel-tr.png)
 
 Aynı panel Türkçe.
+
+#### Sandık yönetim merkezi
+
+`/vibecore admin` her modülü sandık menülerinden yönetir; eşya, mağaza ve hologramlar taslakta düzenlenir.
+
+| Merkez | HUD öğesi |
+| :---: | :---: |
+| ![Her modül için kutu ve modül anahtarları olan sandık yönetim merkezi](docs/media/admin-hub.png) | ![Göster, gizle, değiştir ve animasyon düğmeli öğe sayfası](docs/media/hub-element.png) |
+| Modüller ve bölümler. | Görünürlük ve animasyon denetimleri. |
+
+| Eşya formu | Mağaza formu | Hologram formu |
+| :---: | :---: | :---: |
+| ![Menü eşyasının adını, açıklamasını, malzemesini ve eylemlerini düzenleyen form](docs/media/hub-item-form.png) | ![Mağaza kayıtlarını ve fiyatlarını listeleyen form](docs/media/hub-shop-form.png) | ![Hologramın yazı satırlarını düzenleyen form](docs/media/hub-hologram-form.png) |
+| Menü eşyaları. | Mağaza kayıtları. | Hologram yazısı. |
 
 #### Envanter menüleri
 
@@ -77,7 +87,15 @@ Kısa mağaza dosyaları; hub, stok, limit, miktar seçici ve özel para birimli
 
 #### HUD ve popup'lar
 
-Değişkenler ve oyuncu verisiyle çalışan yan panel, bossbar, actionbar ve başlık popup'ları.
+Değişkenler ve oyuncu verisiyle çalışan yan panel, bossbar, actionbar ve başlık popup'ları; ayrıca paket karakterleriyle ekranın her yerine yerleştirilen bar, yazı ve resimler, özel nişangâh ve gizlenen vanilla parçaları.
+
+![Köşelerde öğelerle can, zırh, açlık, hava ve deneyim barları](docs/media/hud-bars.png)
+
+Vanilla HUD yerine barlar; kenar ve köşelere sabitlenmiş öğeler.
+
+![Can barının azaldığı ve görev barının gizlenip gösterildiği animasyon](docs/media/hud-bars.gif)
+
+Barlar oyuncu verisini izler; öğeler gizlenebilir, gösterilebilir ve canlandırılabilir.
 
 | HUD | Popup |
 | :---: | :---: |
@@ -331,6 +349,52 @@ Kaydırıcı aralığı sonludur ve en çok 1.000 adım içerir. Son aralık `st
 `modules.hud: true` ile açılır. HUD'lar `huds/`, popup'lar `popups/` klasöründeki YAML dosyalarıdır. Her oyuncu, en yüksek `priority` ve sonra ada göre `when` koşulu tutan ilk HUD'u görür; HUD actionbar metni, bossbar (metin, renk, görünüm ve `value`/`max` ilerlemesi), sidebar (sağdaki liste) veya bunların herhangi bir karışımını içerir ve `refresh-ticks` aralığıyla yenilenir. `sidebar` bir `title` ve 1-15 `lines` alır; satır metin veya `{text, when}` olabilir (koşul tutmazken gizlenir), `""` boş satırdır ve skor sayıları gizlidir. Her oyuncu için ayrı bir scoreboard kullanılır; HUD gizlenince, değişince veya modül durunca önceki geri verilir, başka bir eklenti oyuncuya farklı bir scoreboard verirse ona dokunulmaz. Önceki scoreboard çıkışta, reload'da ve eklenti kapanırken de geri verilir. Can, açlık, zırh, deneyim ve hotbar sunucudan oyuncu bazında gizlenemez.
 
 > **İsim etiketi takımları:** sidebar oyuncuya kendi scoreboard'unu verir. Gösterildiği sürece sunucunun ana scoreboard'undaki takımlar (isim etiketi ön ekleri, renkler, görünürlük ve çarpışma kuralları) o oyuncunun gördüklerine uygulanmaz. Bu takımlara dayanan bir eklentiyle birlikte `sidebar` kullanmayın. `/vibecore hud show|hide|reset|who` oyuncu çıkana kadar seçimi değiştirir veya açıklar; `when` koşulu olan bir HUD'u oyuncu kendisi için yalnızca koşul tutarken seçebilir (yetki, grup veya başka veri). `/vibecore popup <popup> <oyuncu|*>` 0,5–600 saniyelik başlık veya actionbar popup'ını oyuncu başına 8'lik sıraya ekler.
+
+### Öğeler: ekranın her yerine bar, yazı ve resim
+
+Bir HUD ayrıca `elements` taşıyabilir: kaynak paketi karakterleriyle çizilir ve ekranın dokuz noktasından birine (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`) GUI pikseli cinsinden `x`/`y` kaymasıyla sabitlenir (artı değer sağa ve aşağı, -400 ile 400 arası). `hud` ve `pack` modülleri gerekir; değiştirdikten sonra `/vibecore pack build` (veya reload) çalıştırın.
+
+```yaml
+# huds/survival.yml
+schema-version: 1
+priority: 10
+refresh-ticks: 5
+elements:
+  health: {type: bar, source: health, anchor: bottom, x: -50, y: -30}
+  food:   {type: bar, source: food, anchor: bottom, x: 50, y: -30, reverse: true}
+  armor:  {type: bar, source: armor, anchor: bottom, x: -50, y: -41, fill: "#c9d1d9"}
+  air:    {type: bar, source: air, anchor: bottom, x: 50, y: -41, reverse: true}
+  xp:     {type: bar, source: xp, style: smooth, segments: 90, anchor: bottom, y: -24}
+  level:  {type: text, anchor: bottom, y: -38, text: "<green><data:level>"}
+  logo:   {type: image, image: logo.png, anchor: top-right, x: -6, y: 6, animation: {type: sway, period: 40, distance: 3}}
+```
+
+- `bar`: `source` `health`, `food`, `armor`, `air`, `xp` veya `custom` olabilir (`value` ve `max`: sayı, `{var: ...}` veya `{data: ...}`). `style` `icons`, `segments` veya `smooth`; `segments` 1-50; renkler `fill`, `empty`, `border`; `reverse` sağdan doldurur, `hide-full` doluyken gizler (hava için varsayılan), `creative: true` yaratıcı ve izleyici modunda da gösterir.
+- `text`: diğer HUD yazılarıyla aynı etiketli MiniMessage. Yazdırılabilir ASCII ve Türkçe harfleri içerir; diğer karakterler `?` olur, `<glyph:>` burada kullanılamaz.
+- `image`: `assets/images/` altından PNG; `height` ile ölçeklenir, `frames` alt alta dizilmiş kareler.
+- Her öğe `when`, `hidden: true` ve `animation` (`frames`, `blink` veya `sway`; `period` tick, `distance`, `play`) alır.
+- `/vibecore hud element <show|hide|toggle> <öğe> [oyuncu]` (`vibecore.hud.element`) ve `/vibecore hud anim <play|pause|restart> <öğe> [oyuncu]` (`vibecore.hud.animation`); başkaları için ayrıca `vibecore.hud.others` gerekir. Seçimler `hud reset` veya çıkışa kadar sürer. Menüler ve imleç ekranları da aynısını yapabilir: `emit: {type: hud-element, element: logo, do: toggle}` ve `emit: {type: hud-animation, element: logo, do: pause}`. Yönetim merkezinin HUD sayfasında hepsi vardır.
+
+`assets/pack.yml` içinde isteğe bağlı paket ayarları:
+
+```yaml
+hud:
+  anchoring: shader            # veya fixed: shader yok, konumlar aşağıdaki ekranı varsayar
+  assumed-screen: {width: 480, height: 270}
+  carrier-color: white         # bu boss bar rengi görünmez olur
+  hide-vanilla: [health, food, armor, air, experience]
+  crosshair: cross             # vanilla, none, dot, cross, circle veya {image: aim.png}
+```
+
+Vanilla bir parça yalnızca aynı değeri gösteren bir öğe barı varsa gizlenir.
+
+**Gerçek sınırlar:**
+
+- Sunucu oyuncunun pencere boyutunu ve GUI ölçeğini bilmez. `anchoring: shader` ile her öğeyi istemci gerçek ekranına yerleştirir; köşeler her GUI ölçeğinde ve ultrawide ekranlarda köşede kalır. Boyutlar GUI pikselidir: büyük GUI ölçeğinde öğeler büyük görünür ve üst üste binebilir; küçük pencerede kaydırılmış öğeler birbirine girebilir.
+- Shader, vanilla `rendertype_text` köşe shader'ının yerini alır. Shader modları (Iris, OptiFine shader paketleri) veya aynı dosyayı taşıyan başka bir paket onu ezebilir; öğeler o zaman ekran dışında kalır. Orada `anchoring: fixed` kullanın: yalnızca varsayılan ekran boyutunda tam doğrudur ve en üstteki birkaç piksele çıkamaz.
+- Öğeler görünmez bir boss bar'ın adında taşınır. Taşıyıcı renkteki diğer boss bar'lar da görünmez olur; başka bir eklentinin daha önce gösterdiği boss bar öğeleri 19 piksel aşağı iter.
+- Gizlenen vanilla parçaları, paketi yükleyen herkes için gizlidir; öğeniz gizliyken veya `hud` modülü kapalıyken de. İstemci paketi reddettiğini veya yükleyemediğini bildirmedikçe (ve Bedrock değilse) öğeler gönderilir; paketi girişte dağıtın: paketi hiç almamış istemci eksik karakter kutuları gösterir. Paketi olmayan oyuncular vanilla HUD'u görür. Binek kalpleri ve zıplama barı kalır. `experience` gizliyken seviye sayısını yalnızca shader kaldırır.
+- Nişangâh vanilla'nın ters renk karışımını korur; rengi arkasındaki dünyaya göre değişir.
 
 ### Hologramlar
 

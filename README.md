@@ -34,11 +34,7 @@ Toggles, sliders and progress bars.
 
 ### Admin panel
 
-Modules, pack delivery settings, language and diagnostics from one screen, in English and Turkish. The screen is the bundled one without its two read-only tiles. See [admin panel](#admin-panel).
-
-![Animation of hovering the control panel and opening diagnostics](docs/media/admin-panel.gif)
-
-Hover states and the diagnostics modal.
+Modules, pack delivery settings, language and diagnostics from one screen, in English and Turkish. See [admin panel](#admin-panel).
 
 | Control panel | Diagnostics |
 | :---: | :---: |
@@ -48,6 +44,20 @@ Hover states and the diagnostics modal.
 ![The control panel in Turkish](docs/media/admin-panel-tr.png)
 
 The same panel in Turkish.
+
+### Chest admin hub
+
+`/vibecore admin` manages every module from chest menus and edits items, shops and holograms in a draft. See [admin hub](#admin-hub).
+
+| Hub | HUD element |
+| :---: | :---: |
+| ![Chest admin hub with a tile per module and module switches](docs/media/admin-hub.png) | ![Element page with show, hide, toggle and animation buttons](docs/media/hub-element.png) |
+| Modules and sections. | Visibility and animation controls. |
+
+| Item form | Shop form | Hologram form |
+| :---: | :---: | :---: |
+| ![Form editing the name, lore, material and actions of a menu item](docs/media/hub-item-form.png) | ![Form listing the entries and prices of a shop](docs/media/hub-shop-form.png) | ![Form editing the text lines of a hologram](docs/media/hub-hologram-form.png) |
+| Menu items. | Shop entries. | Hologram text. |
 
 ### Inventory menus
 
@@ -83,7 +93,15 @@ Short shop files become paged menus with a hub, stock, limits, an amount selecto
 
 ### HUD and pop-ups
 
-Sidebar, boss bar, action bar and title pop-ups driven by variables and player data. See [HUDs and popups](#huds-and-popups).
+Sidebar, boss bar, action bar and title pop-ups driven by variables and player data, plus bars, text and pictures placed anywhere on screen with pack glyphs, a custom crosshair and the vanilla parts hidden. See [HUDs and popups](#huds-and-popups).
+
+![Health, armour, hunger, air and experience bars with elements in the corners](docs/media/hud-bars.png)
+
+Bars replacing the vanilla HUD, with elements anchored to edges and corners.
+
+![Animation of the health bar dropping and a quest bar being hidden and shown](docs/media/hud-bars.gif)
+
+Bars follow player data; elements can be hidden, shown and animated.
 
 | HUD | Popup |
 | :---: | :---: |
@@ -179,6 +197,8 @@ Builds are reproducible: entry timestamps are fixed by `project.build.outputTime
 | `/vibecore shop export <shop>` | `vibecore.shop.export` | operators |
 | `/vibecore shop log [player] [limit]` | `vibecore.shop.log` | operators |
 | `/vibecore hud show <hud>`, `hide`, `reset`, `who` | `vibecore.hud`; others need `vibecore.hud.others` | everyone / operators |
+| `/vibecore hud element <show\|hide\|toggle> <element>` | `vibecore.hud.element` | everyone |
+| `/vibecore hud anim <play\|pause\|restart> <element>` | `vibecore.hud.animation` | everyone |
 | `/vibecore popup <popup> <player>`, `<popup> *` | `vibecore.popup`, `vibecore.popup.all` | operators |
 | `/vibecore screen open <screen> [player]` | `vibecore.screen.open`, plus `vibecore.screen.open.others` for a named player | self: everyone, others: operators |
 | `/vibecore screen close [player]` | `vibecore.screen.close.others` for a named player | self: everyone, others: operators |
@@ -402,6 +422,52 @@ sidebar:
 ```
 - `/vibecore hud show <hud>`, `hide`, `reset` and `who` change or explain a player's HUD until they leave; acting on others needs `vibecore.hud.others`. A HUD with a `when` condition can be chosen by yourself only while that condition holds (permission, group or any other data).
 - `/vibecore popup <popup> <player|*>` queues a title or action-bar popup for 0.5 to 600 seconds. Each player has a queue of 8; an action-bar popup takes the action bar while it is shown.
+
+### Elements: bars, text and pictures anywhere on screen
+
+A HUD can also carry `elements`, drawn with resource pack glyphs and pinned to one of nine points of the screen (`top-left`, `top`, `top-right`, `left`, `center`, `right`, `bottom-left`, `bottom`, `bottom-right`) with `x`/`y` offsets in GUI pixels (positive is right and down, -400 to 400). They need the `hud` and `pack` modules; run `/vibecore pack build` (or reload) after changing them.
+
+```yaml
+# huds/survival.yml
+schema-version: 1
+priority: 10
+refresh-ticks: 5
+elements:
+  health: {type: bar, source: health, anchor: bottom, x: -50, y: -30}
+  food:   {type: bar, source: food, anchor: bottom, x: 50, y: -30, reverse: true}
+  armor:  {type: bar, source: armor, anchor: bottom, x: -50, y: -41, fill: "#c9d1d9"}
+  air:    {type: bar, source: air, anchor: bottom, x: 50, y: -41, reverse: true}
+  xp:     {type: bar, source: xp, style: smooth, segments: 90, anchor: bottom, y: -24}
+  level:  {type: text, anchor: bottom, y: -38, text: "<green><data:level>"}
+  logo:   {type: image, image: logo.png, anchor: top-right, x: -6, y: 6, animation: {type: sway, period: 40, distance: 3}}
+```
+
+- `bar`: `source` is `health`, `food`, `armor`, `air`, `xp` or `custom` (with `value` and `max` as numbers, `{var: ...}` or `{data: ...}`). `style` is `icons`, `segments` or `smooth`, `segments` 1 to 50, colours `fill`, `empty` and `border`; `reverse` fills from the right, `hide-full` hides it while full (default for air), `creative: true` keeps it in creative and spectator mode.
+- `text`: MiniMessage with the same tags as other HUD text. It holds printable ASCII and Turkish letters; other characters become `?`, and `<glyph:>` tags are not available here.
+- `image`: a PNG from `assets/images/`, `height` to scale it, `frames` pictures stacked vertically.
+- Every element takes `when`, `hidden: true` and `animation` (`frames`, `blink` or `sway`, with `period` in ticks, `distance` and `play`).
+- `/vibecore hud element <show|hide|toggle> <element> [player]` (`vibecore.hud.element`) and `/vibecore hud anim <play|pause|restart> <element> [player]` (`vibecore.hud.animation`); other players also need `vibecore.hud.others`. Choices last until `hud reset` or quit. Menus and cursor screens can do the same: `emit: {type: hud-element, element: logo, do: toggle}` and `emit: {type: hud-animation, element: logo, do: pause}`. The admin hub's HUD page offers all of them.
+
+Pack settings, all optional, in `assets/pack.yml`:
+
+```yaml
+hud:
+  anchoring: shader            # or fixed: no shader, positions assume the screen below
+  assumed-screen: {width: 480, height: 270}
+  carrier-color: white         # this boss bar colour becomes invisible
+  hide-vanilla: [health, food, armor, air, experience]
+  crosshair: cross             # vanilla, none, dot, cross, circle or {image: aim.png}
+```
+
+A vanilla part is only hidden when some element bar shows the same value.
+
+**Limits, plainly:**
+
+- The server does not know a player's window size or GUI scale. With `anchoring: shader` the client places each element on its real screen, so corners stay corners at any GUI scale and on ultrawide screens. Sizes are GUI pixels: at a larger GUI scale elements look larger and may overlap, and a small window can push offset elements into each other.
+- The shader replaces the vanilla `rendertype_text` vertex shader. Shader mods (Iris, OptiFine shader packs) or another pack with the same file can override it; elements then appear off screen. Use `anchoring: fixed` there: it is exact only for the assumed screen size, and cannot go above the top few pixels.
+- Elements travel in the name of an invisible boss bar. Other boss bars of the carrier colour become invisible too, and a boss bar that another plugin showed first pushes the elements down by 19 pixels.
+- Hidden vanilla parts are hidden by the pack for everyone who loaded it, including while your element is hidden or the `hud` module is off. Elements are sent unless the client reported the pack as declined or failed (or is a Bedrock player), so deliver the pack on join: a client that was never given it shows missing-character boxes. Without the pack players keep the vanilla HUD and see no elements. Mount hearts and the jump bar stay. With `experience` hidden, the level number is removed only by the shader.
+- The crosshair keeps the vanilla inverting blend, so its colour follows the world behind it.
 
 ## Holograms
 
