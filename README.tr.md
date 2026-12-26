@@ -4,6 +4,108 @@
 
 VibeCore; envanter menüleri, imleçle kullanılan ekranlar, HUD ve açılır bildirimler, hologramlar, rütbe rozetleri ve kaynak paketi üretimini tek proje modeli, ortak koşul/eylem/değişken motoru ve tek görsel çalışma alanıyla yöneten modüler bir Paper eklentisidir.
 
+### Galeri
+
+Görüntüler Paper 1.21.4 test sunucusunda, gerçek bir 1.21.4 istemcisiyle ve örnek menü, ekran, mağaza, HUD ve hologram dosyalarıyla alındı. Envanter animasyonlarındaki fare imleci, kaydedilen konumuna sonradan çizildi.
+
+#### İmleç ekranları
+
+Dünyada duran, nişangâhla kullanılan paneller: anahtarlar, kaydırıcılar, ilerleme çubukları, sekmeler, kaydırmalı listeler, metin girişi ve modallar.
+
+![İmleç ekranında anahtarın açılıp kaydırıcının çevrildiği animasyon](docs/media/cursor-widgets.gif)
+
+Anahtarlar, kaydırıcılar ve ilerleme çubukları.
+
+| Sekmeler ve listeler | Profil sekmesi |
+| :---: | :---: |
+| ![Ekran sekmeleri arasında geçiş ve liste kaydırma animasyonu](docs/media/cursor-tabs.gif) | ![Takma ad alanı ve kaydırmalı liste içeren imleç ekranı](docs/media/cursor-profile.png) |
+| Kaydırmalı listeli sekmeler. | Metin giriş alanı ve liste. |
+
+| Modal | Metin girişi |
+| :---: | :---: |
+| ![İmleç ekranı üzerinde yardım modalı](docs/media/cursor-modal.png) | ![Ekran açıkken takma ad isteyen sohbet istemi](docs/media/text-input.png) |
+| Girdiyi kendine alan modallar. | Gizli sohbet yanıtları. |
+
+#### Yönetim paneli
+
+Modüller, paket dağıtım ayarları, dil ve tanı bilgisi tek ekranda; İngilizce ve Türkçe. Ekran, paketle gelen ekranın salt okunur iki kutusu çıkarılmış hâlidir.
+
+![Panelde gezinme ve tanı penceresini açma animasyonu](docs/media/admin-panel.gif)
+
+Üzerine gelme durumları ve tanı penceresi.
+
+| Kontrol paneli | Tanı |
+| :---: | :---: |
+| ![Modül durumları ve paket ayarlarıyla VibeCore kontrol paneli](docs/media/admin-panel.png) | ![Sürüm, modül sayıları ve zamanlanmış görevleri gösteren tanı kutusu](docs/media/admin-diagnostics.png) |
+| Modül ve paket denetimleri. | Tanı özeti. |
+
+![Türkçe kontrol paneli](docs/media/admin-panel-tr.png)
+
+Aynı panel Türkçe.
+
+#### Envanter menüleri
+
+Üretilen kaynak paketinden koyu ve açık paneller ile özel eşyalar.
+
+![Sunucu gezgini menüsünün koyu ve açık temada gezilme animasyonu](docs/media/menu-themes.gif)
+
+Ayrıntı ipuçları, koyu ve açık paneller.
+
+| Koyu | Açık |
+| :---: | :---: |
+| ![Özel elmas eşyalı koyu panelde sunucu gezgini menüsü](docs/media/menu-dark.png) | ![Aynı menü açık panelde](docs/media/menu-light.png) |
+| Koyu panel. | Açık panel. |
+
+#### Mağazalar ve para birimleri
+
+Kısa mağaza dosyaları; hub, stok, limit, miktar seçici ve özel para birimli sayfalı menülere dönüşür.
+
+| Mağaza | Miktar seçici |
+| :---: | :---: |
+| ![Fiyat, stok ve limit ipuçlarıyla maden mağazası animasyonu](docs/media/shop-buy.gif) | ![Satın alma miktarı seçme animasyonu](docs/media/shop-amount.gif) |
+| Fiyat, stok ve limitler. | Almadan önce miktarı seçin. |
+
+| Hub | Stok ve limit |
+| :---: | :---: |
+| ![Üç mağaza kategorisini listeleyen mağaza hub'ı](docs/media/shop-hub.png) | ![Alış ve satış fiyatı, stok ve günlük limit gösteren elmas ipucu](docs/media/shop-mining.png) |
+| Mağaza hub'ı. | Stok ve günlük limit. |
+
+| Özel para birimi | Tıklama eylemleri |
+| :---: | :---: |
+| ![Açık panelde, fiyatı mücevherle gösterilen takas mağazası](docs/media/shop-currency.png) | ![Sol, sağ ve shift tıklama eylemlerini listeleyen çiftlik mağazası ipucu](docs/media/shop-farm.png) |
+| Kendi para biriminizle fiyat. | Al, sat ve hepsini sat. |
+
+#### HUD ve popup'lar
+
+Değişkenler ve oyuncu verisiyle çalışan yan panel, bossbar, actionbar ve başlık popup'ları.
+
+| HUD | Popup |
+| :---: | :---: |
+| ![Bossbar, rütbe rozetli yan panel ve actionbar](docs/media/hud-sidebar.png) | ![HUD üzerinde büyük başlık popup'ı](docs/media/popup.png) |
+| Yan panel, bossbar ve actionbar. | Başlık popup'ı. |
+
+#### Hologramlar ve rütbe rozetleri
+
+Hareketli metin, eşya ve blok satırları ve VibeCore'un çizdiği rozetler.
+
+![Slayt değiştiren karşılama hologramı, dönen elmas ve salınan yazı animasyonu](docs/media/holograms.gif)
+
+Süreli slaytlar ve animasyon.
+
+| Eşya ve blok satırları | Rütbe rozetleri |
+| :---: | :---: |
+| ![Eşya ve blok vitrinli karşılama hologramı](docs/media/holograms.png) | ![Hologramda ve sohbet rozet listesinde VIP, MVP ve yönetici rozetleri](docs/media/badges.png) |
+| Metin, eşya ve blok satırları. | Dünyada ve sohbette rozetler. |
+
+#### Oyun içi sandık editörü (deneysel)
+
+Canlı dosyaya dokunmadan menüyü taslakta yeniden düzenleyin. Ayrıntılar: [editör kılavuzu](docs/EDITOR.md).
+
+| Düzenleme | Taslak |
+| :---: | :---: |
+| ![Sandık editöründe eşya taşıma, ekleme ve kopyalama animasyonu](docs/media/chest-editor.gif) | ![Menü taslağını gösteren sandık editörü](docs/media/chest-editor.png) |
+| Taşıyın, ekleyin, kopyalayın. | Değişiklikler uygulanana kadar taslakta kalır. |
+
 ### Geliştirme durumu
 
 > **VibeCore 0.1.0 ilk sürümdür** (2026-12-24). Aşağıda uygulandı olarak işaretlenen modüller birim testlerinden ve belirtilen yerlerde Paper 1.21.4 üzerindeki canlı denetimlerden geçer; diğerleri planlanmıştır. Yapılandırma, komutlar ve veri biçimleri 0.x sürümleri arasında değişebilir; güncellemeden önce [yükseltme notlarını](docs/UPGRADING.md) okuyun.

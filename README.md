@@ -10,6 +10,108 @@
 
 VibeCore is a modular Paper plugin for server interfaces and visual content: inventory menus, cursor-driven screens, HUDs and pop-ups, holograms, rank badges and resource pack generation, managed through one project model, one condition/action/variable engine and one visual workspace.
 
+## Gallery
+
+Captured on a Paper 1.21.4 test server with a real 1.21.4 client, using demo menu, screen, shop, HUD and hologram files. The mouse pointer in the inventory animations is drawn in from its recorded position.
+
+### Cursor screens
+
+Panels in the world, aimed with the crosshair: toggles, sliders, progress bars, tabs, scroll lists, text input and modals. See [cursor screens](#cursor-screens).
+
+![Animation of a cursor screen: a toggle is switched and a slider is scrolled](docs/media/cursor-widgets.gif)
+
+Toggles, sliders and progress bars.
+
+| Tabs and lists | Profile tab |
+| :---: | :---: |
+| ![Animation of switching screen tabs and scrolling a list](docs/media/cursor-tabs.gif) | ![Cursor screen with a nickname field and a scroll list](docs/media/cursor-profile.png) |
+| Tabs with a scrolling list. | Text input field and list. |
+
+| Modal | Text input |
+| :---: | :---: |
+| ![Modal help box over a cursor screen](docs/media/cursor-modal.png) | ![Chat prompt asking for a nickname while the screen stays open](docs/media/text-input.png) |
+| Modals that capture input. | Private chat answers. |
+
+### Admin panel
+
+Modules, pack delivery settings, language and diagnostics from one screen, in English and Turkish. The screen is the bundled one without its two read-only tiles. See [admin panel](#admin-panel).
+
+![Animation of hovering the control panel and opening diagnostics](docs/media/admin-panel.gif)
+
+Hover states and the diagnostics modal.
+
+| Control panel | Diagnostics |
+| :---: | :---: |
+| ![VibeCore control panel with module states and pack delivery settings](docs/media/admin-panel.png) | ![Diagnostics box showing revision, module counts and scheduled tasks](docs/media/admin-diagnostics.png) |
+| Module and pack controls. | Diagnostics summary. |
+
+![The control panel in Turkish](docs/media/admin-panel-tr.png)
+
+The same panel in Turkish.
+
+### Inventory menus
+
+Dark and light panels and custom items from the generated resource pack. See [menus](#menus) and [screen backgrounds](#screen-backgrounds-and-icons).
+
+![Animation of hovering a server navigator menu in the dark and light themes](docs/media/menu-themes.gif)
+
+Hover details, dark and light panels.
+
+| Dark | Light |
+| :---: | :---: |
+| ![Server navigator menu on a dark panel with a custom gem item](docs/media/menu-dark.png) | ![The same menu on a light panel](docs/media/menu-light.png) |
+| Dark panel. | Light panel. |
+
+### Shops and currencies
+
+Short shop files become paged menus with a hub, stock, limits, an amount selector and custom currencies. See [shops](#shops).
+
+| Shop | Amount selector |
+| :---: | :---: |
+| ![Animation of a mining shop with price, stock and limit tooltips](docs/media/shop-buy.gif) | ![Animation of choosing a purchase amount](docs/media/shop-amount.gif) |
+| Prices, stock and limits. | Choose the amount before buying. |
+
+| Hub | Stock and limits |
+| :---: | :---: |
+| ![Shop hub listing three shop categories](docs/media/shop-hub.png) | ![Diamond tooltip with buy and sell price, stock and daily limit](docs/media/shop-mining.png) |
+| Shop hub. | Stock and daily limits. |
+
+| Custom currency | Click actions |
+| :---: | :---: |
+| ![Gem exchange shop on a light panel with a price in gems](docs/media/shop-currency.png) | ![Farm shop tooltip listing left, right and shift click actions](docs/media/shop-farm.png) |
+| Prices in your own currency. | Buy, sell and sell all. |
+
+### HUD and pop-ups
+
+Sidebar, boss bar, action bar and title pop-ups driven by variables and player data. See [HUDs and popups](#huds-and-popups).
+
+| HUD | Popup |
+| :---: | :---: |
+| ![Boss bar, sidebar with a rank badge and action bar](docs/media/hud-sidebar.png) | ![Large title popup over the HUD](docs/media/popup.png) |
+| Sidebar, boss bar and action bar. | Title popup. |
+
+### Holograms and rank badges
+
+Animated text, item and block lines, and badges drawn by VibeCore. See [holograms](#holograms) and [rank badges](#rank-badges).
+
+![Animation of a welcome hologram changing slides beside a spinning gem and a swinging text](docs/media/holograms.gif)
+
+Timed slides and animation.
+
+| Media lines | Rank badges |
+| :---: | :---: |
+| ![Welcome hologram with an item and block display case](docs/media/holograms.png) | ![VIP, MVP and staff badges in a hologram and in the chat badge list](docs/media/badges.png) |
+| Text, item and block lines. | Badges in the world and in chat. |
+
+### In-game chest editor (experimental)
+
+Rearrange a menu in a draft without touching the live file. See the [editor guide](docs/EDITOR.md).
+
+| Arranging | Draft |
+| :---: | :---: |
+| ![Animation of moving, adding and copying items in the chest editor](docs/media/chest-editor.gif) | ![Chest editor showing a menu draft](docs/media/chest-editor.png) |
+| Move, add and copy items. | Changes stay in the draft until applied. |
+
 ## Development status
 
 > **VibeCore 0.1.0 is the first release** (2026-12-24). The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change between 0.x versions; read [the upgrade notes](docs/UPGRADING.md) before updating.
