@@ -1,25 +1,44 @@
 # Upgrading
 
-## From 0.1.0 to the current `main`
+## From 0.1.0 to 0.2.0
 
-Back up `plugins/VibeCore/`, replace the JAR and restart. No file of yours is rewritten and no key was renamed or removed. This was checked on Paper 1.21.4 by creating a data folder with the 0.1.0 JAR and starting the new one on it: the modules start, placements, variables and glyph characters are kept, and every file outside `packs/` is byte for byte unchanged.
+1. Back up `plugins/VibeCore/`.
+2. Replace `vibecore-0.1.0.jar` with `vibecore-0.2.0.jar` (do not keep both) and restart.
+3. If you use the PlaceholderAPI expansion, delete `VibeCore-PlaceholderAPI-0.1.0.jar` from `plugins/PlaceholderAPI/expansions/`, add the 0.2.0 one and run `/papi reload`.
+4. If you set `pack.url`, upload the new `packs/vibecore-java.zip`.
 
-**The pack hash changes once.** Players download the pack again, and if you set `pack.url` yourself, upload the new `packs/vibecore-java.zip`. Two things change in a pack you have not edited:
+No file of yours is rewritten and no key was renamed or removed. Missing example and data files, such as `stores.yml`, `web-editor/index.html` and the Bedrock pack id, are added. The 0.2.0 release JAR was checked on Paper 1.21.4 on a data folder created by 0.1.0: the modules started without errors, placements, variables and glyph characters were kept, no existing file outside `packs/` changed, the pack hash stayed the same across restarts, and the editor and Bedrock modules stayed off.
 
-- The `panel3` and `panel6` backgrounds now have a light plate behind the "Inventory" label.
+**Rebuild the pack; its hash changes once.** The pack is rebuilt when the module starts (or with `/vibecore pack build`). Players download it again, and if you set `pack.url` yourself, upload the new `packs/vibecore-java.zip`. With an external `pack.url`, players keep the old art, without the light label plate, until you upload it. Two things change in a pack you have not edited:
+
+- The `panel3` and `panel6` backgrounds (dark panel art) now have a light plate behind the "Inventory" label.
 - The pack is now written in a fixed order. In 0.1.0 the order of the font list, and so the hash, could differ from one server start to the next.
 
 Nothing else is added to the pack until you use a new feature.
 
+Everything new is off or unused until you turn it on:
+
 | New key or file | Default on an upgraded server | Meaning |
 | --- | --- | --- |
-| `editor.allow-command-effects` in `config.yml` | `false` | Editor limit on changes that affect commands |
-| `modules.editor` | your value (`false` if unchanged) | The editor, now implemented |
-| `hub-theme` in `assets/pack.yml` | `none` | The look of `/vibecore admin`. Add `hub-theme: dark` or `light` to use the pack's own look, as new installs do |
-| `hud` in `assets/pack.yml`, `elements` in `huds/` | unused | HUD elements, hidden vanilla parts, crosshair |
+| `modules.editor` | your value (`false` if unchanged) | The editor, implemented now; it opens no port |
+| `editor.allow-command-effects` in `config.yml` | `false` | Whether the editor may change anything that affects commands |
+| `modules.bedrock` | your value | Now also opens cursor screens and the admin hub as forms (experimental, not tried live) |
+| `bedrock.copy-to-geyser`, `bedrock.pack-applied`, `bedrock.item-bases` | `false`, `auto`, `[paper]` | The Bedrock pack in `packs/bedrock/`, written with every pack build |
+| `hub-theme` in `assets/pack.yml` | `none` | The look of `/vibecore admin`. Add `hub-theme: dark` or `light` to use the pack's own look; new installs write `dark`. Changing it changes the pack hash |
+| `hud` in `assets/pack.yml`, `elements` in `huds/` | unused | HUD elements, anchoring, hidden vanilla parts, crosshair |
+| `stores.yml` | written with no packages | Rewards for `/vibecore deliver`; nothing is delivered until you define a package |
 | `holograms/media.yml` | written once | An example design; nothing is placed |
 
-New permissions: `vibecore.hud.element` and `vibecore.hud.animation` (everyone), `vibecore.variables` and `vibecore.editor.use`, `edit`, `apply` and `admin` (operators).
+New permissions:
+
+| Permission | Default |
+| --- | --- |
+| `vibecore.hud.element`, `vibecore.hud.animation` | everyone |
+| `vibecore.variables` | operators |
+| `vibecore.deliver`, `vibecore.deliver.view` | operators (`deliver` also refuses everyone but the console) |
+| `vibecore.editor.use`, `vibecore.editor.edit`, `vibecore.editor.apply`, `vibecore.editor.admin` | operators |
+
+`vibecore.admin` now also includes the HUD element, animation, variables and delivery view permissions, but not the editor ones. `/vibecore admin` is a new chest hub; `/vibecore panel` works as before.
 
 ## From a development build to 0.1.0
 

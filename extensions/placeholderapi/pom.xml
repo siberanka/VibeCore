@@ -9,7 +9,7 @@
          public VibeCore#placeholder(OfflinePlayer, String) method through a method handle. -->
     <groupId>com.siberanka</groupId>
     <artifactId>vibecore-placeholderapi</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
     <name>VibeCore PlaceholderAPI expansion</name>
     <description>%vibecore_...% placeholders for PlaceholderAPI, read from a running VibeCore.</description>
 
@@ -24,7 +24,7 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <project.build.outputTimestamp>2026-12-24T00:00:00Z</project.build.outputTimestamp>
+        <project.build.outputTimestamp>2026-12-26T00:00:00Z</project.build.outputTimestamp>
     </properties>
 
     <repositories>

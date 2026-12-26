@@ -1,60 +1,83 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 - 2026-12-26
 
-### Bedrock (experimental)
+In-game and browser editing, a chest admin hub, screen-wide HUD elements, richer holograms, store delivery and a Bedrock pack. New features are off or unused until you turn them on. Read [UPGRADING.md](docs/UPGRADING.md) before updating from 0.1.0.
 
-- Every pack build also writes a Bedrock pack (font pages for glyphs, badges and HUD pictures, item textures, translations) and Geyser item mappings to `packs/bedrock/`; `bedrock.copy-to-geyser` places them in a Geyser on the same server (off by default). See [docs/BEDROCK.md](docs/BEDROCK.md).
-- With the bedrock module, cursor screens and `/vibecore admin` open as forms for Bedrock players, and HUD elements are written on the action bar.
-- Bedrock players get pack characters when they have the pack and plain text otherwise. New hub page for the pack and the Floodgate and Geyser state.
-- Unit tested only; not run against a live Geyser or a Bedrock device.
+### Added
 
-### Web editor and store delivery
+**Editor (experimental, `modules.editor`, off by default)**
 
-- An offline web editor in one HTML file (menus, cursor screens, holograms, HUD elements, badges, a small texture editor). Designs come back with `/vibecore editor import` or the `web-editor/inbox/` folder and only ever make a draft. See [docs/WEB-EDITOR.md](docs/WEB-EDITOR.md).
-- `/vibecore deliver` for a store's console commands: packages in `stores.yml`, once per transaction, queued for offline players, refunds of reversible rewards, and a read-only page in `/vibecore admin`. New permissions `vibecore.deliver` and `vibecore.deliver.view`. See [docs/STORE.md](docs/STORE.md).
+- `/vibecore editor`: work on menus, shops, HUDs, popups, screens, holograms, badges, variables and pack design files in a draft, see the diff, validate, apply and undo. It opens no network port. See [docs/EDITOR.md](docs/EDITOR.md).
+- A chest menu layout editor (move, swap, copy, remove and add items, title and rows; comments are kept) and forms for item name, lore, material, glow and click actions, shop entries and prices, and hologram text.
+- A cursor screen builder: templates and themes, adding, placing, resizing, ordering and deleting widgets, tabs and windows, placing with the crosshair on the real screen, and a try-out view that runs nothing. New widget type `label` for text and pictures.
+- Hologram forms for every slide: add, copy, reorder, remove, timing, animation preset and parameters, and an in-world preview.
+
+**Web editor (experimental)**
+
+- An offline editor in one HTML file for menus, cursor screens, holograms, HUD elements, badges and small textures. Its designs come back with `/vibecore editor import` or the `web-editor/inbox/` folder. See [docs/WEB-EDITOR.md](docs/WEB-EDITOR.md).
+
+**Admin hub and variables**
+
+- `/vibecore admin`: chest menus that manage every module, with the pack's own dark or light look (`hub-theme` in `pack.yml`).
+- `/vibecore var` reads and changes declared variables.
+
+**HUD**
+
+- Elements (bars, text, pictures) anchored to nine screen points with pixel offsets, drawn with pack glyphs and a text shader, with a fixed-position fallback (`anchoring: fixed`).
+- Health, hunger, armour, air, experience and custom bars in three styles; hidden vanilla parts; a replacement crosshair.
+- `/vibecore hud element` and `hud anim`, also as menu and screen effects.
+
+**Holograms and badges**
+
+- Images and animated GIFs from `assets/images/`, player head items, skin faces, item display poses and QR codes (also as pack glyphs).
+- A free canvas slide with offset, anchor, rotation, scale, billboard and layer per element. See [docs/HOLOGRAMS.md](docs/HOLOGRAMS.md).
+- Creating and editing badges in game (text, colours, layers, preview) with a small icon painter.
+
+**Store delivery**
+
+- `/vibecore deliver` for a store's console commands: packages in `stores.yml`, once per transaction, queued for offline players, refunds of reversible rewards and a read-only page in the hub. See [docs/STORE.md](docs/STORE.md).
+
+**Bedrock (experimental, not tried against a live Geyser or a Bedrock device)**
+
+- Every pack build also writes a Bedrock pack and Geyser item mappings to `packs/bedrock/`; `bedrock.copy-to-geyser` places them in a Geyser on the same server (off by default). See [docs/BEDROCK.md](docs/BEDROCK.md).
+- With the bedrock module, cursor screens and the admin hub open as forms and HUD elements are written on the action bar. Pack characters are used only when the player has the pack.
+
+**Documentation**
+
+- A gallery of real client captures and animations in both readmes.
+
+### Changed
+
+- **Breaking:** the built Java pack differs from 0.1.0 (dark panel art and file order), so players download it again; if you set `pack.url`, upload the new zip.
+- Uncoloured menu titles are white on dark drawn backgrounds, and the "Inventory" label has a light plate there.
+- The admin panel can also switch the editor module (with `vibecore.editor.admin`) and the Bedrock module.
+- An upgraded server keeps the vanilla hub look until `pack.yml` sets `hub-theme`; new installs write `hub-theme: dark`.
 
 ### Fixed
 
-- The built resource pack is the same after every restart. The order of its font list, and so its SHA-1, could differ from one server start to the next.
+- The built resource pack is the same after every restart; the order of its font list, and so its SHA-1, could differ between server starts.
 - A player who declined the pack no longer sees missing-character boxes from `<glyph:>` text or badges, or missing-texture items in menus and holograms.
-- An upgraded server keeps its pack free of the new hub art and preview characters until it asks for them: `hub-theme` is `none` when `pack.yml` has no such line, and new installs write `hub-theme: dark`.
-- Editor form titles, property names and layer names, and the badge copy hint, follow the player's language (Turkish showed English words).
+- A chat answer to a menu input is no longer lost when another menu is opened right after it is sent or while the server is lagging.
+- Custom glyphs keep their own colours in menu titles and item lore. A colour written around `<glyph:>` still applies.
+- A looping hologram animation that ends on a whole turn (the `spin` preset) no longer stops for a tick on each loop.
+- The shop amount selector no longer draws a taller background over the player inventory.
+- Module state reasons in the admin panel and `/vibecore status` follow the reader's language.
 
-### Screen builder and hologram slides
+### Security
 
-- Cursor screens can be built in game in a draft (`/vibecore editor screen`, or from `/vibecore admin`): templates and themes, adding, placing, resizing, ordering and deleting widgets, texts, colours, variables, list entries, actions and tabs. See [docs/EDITOR.md](docs/EDITOR.md).
-- Placing with the crosshair on the real screen (wheel to move or resize, swap-hands to change what it does), and a try-out view that runs nothing.
-- New cursor widget type `label` for text and pictures that cannot be clicked.
-- Hologram forms edit every slide: add, copy, reorder, remove, timing, animation preset and parameters, and an in-world preview.
+- Editor changes that could affect which commands run, or who can reach them, need `editor.allow-command-effects: true` and `vibecore.editor.admin`, also for undo and revert.
+- Web editor imports only ever make a draft and are limited in size, depth, paths and permissions; the page's Content-Security-Policy forbids network requests.
+- Store delivery accepts only the server console or RCON, gives a transaction once, journals it before acting and never repeats an interrupted one by itself. VibeCore holds no store secret and opens no HTTP listener for it.
+- Images and GIFs are checked against hard limits before they are decoded.
+- Bedrock form answers are checked again on the server; only the first answer to the latest form counts.
 
-### Holograms and badges
+### Known limitations
 
-- Images and animated GIFs from `assets/images/` as pack characters, one text display and one small change per frame, with hard limits and checks before decoding.
-- Player head items, skin faces drawn as coloured cells, item display poses and QR codes (also as `assets/pack.yml` glyphs).
-- A free canvas slide: offset, anchor, rotation, scale, billboard and layer per element. See [docs/HOLOGRAMS.md](docs/HOLOGRAMS.md).
-- From `/vibecore admin`, in a draft: canvas editing, adding images, QR codes, heads, faces and items, and creating badges with text, colours, layers, a preview and a small icon painter (`/vibecore editor badge`).
-
-### Administration
-
-- `/vibecore admin`: chest menus that manage every module: module switches, settings, menus, shops, HUDs and popups, hologram placements, badges, resource pack, cursor screens, variables and editor drafts. Every button keeps the permission check of its command.
-- With the resource pack loaded, the hub and its forms use the plugin's own background and icons with grouped modules, state panes, descriptions and click hints; `hub-theme` in `pack.yml` picks dark, light or none.
-- With the editor module running, the menus edit a menu item's name, lore, material, glow and click action, shop entries and prices, and hologram text, all in a draft. New commands `/vibecore editor shop` and `editor hologram`; shift + left click opens an item's properties in the menu layout editor.
-- `/vibecore var` reads and changes declared variables (new permission `vibecore.variables`, operators).
-- The admin panel can now switch the editor module (with `vibecore.editor.admin`) and the Bedrock module.
-
-- A chat answer to a menu input is no longer lost when the player opens another menu right after sending it, or while the server is lagging; the value is stored and the menu that was opened stays.
-- Custom glyphs keep their own colours in menu titles and item lore, which the client otherwise tints dark grey or purple. A colour written around `<glyph:>` still applies.
-- Menu titles and the "Inventory" label are readable on dark drawn backgrounds: an uncoloured title is white there and the label has a light plate. Rebuild the pack to get the plate.
-- A looping hologram animation that ends on a whole turn (the `spin` preset) no longer stops for a tick on each loop, and loops that snap back keep their planned length, so placements stay in step.
-
-### Editor (experimental)
-
-- `/vibecore editor`: work on menus, shops, HUDs, popups, screens, holograms, badges, variables and pack design files in a draft, see the diff, validate, apply and undo. Off by default (`modules.editor`); opens no network port.
-- An in-game menu layout editor in a chest: move, swap, copy, remove and add items, change title and rows. Comments in the file are kept.
-- Changes that could affect which commands run, or who can reach them, need `editor.allow-command-effects` and `vibecore.editor.admin`.
-- New permissions `vibecore.editor.use`, `edit`, `apply` and `admin`, all operator by default.
-- Design history revisions record which files they cover.
+- The Bedrock pack, item mappings and new forms are covered by unit tests only.
+- Shader mods and other packs that replace the text shader have not been checked with HUD elements.
+- The editor and web editor are experimental; store delivery has not been tried with a real store plugin.
+- Versions newer than Paper 1.21.4 need their own acceptance run.
 
 ## 0.1.0 - 2026-12-24
 

@@ -3,7 +3,7 @@
 [Türkçe](README.tr.md)
 
 [![Status](https://img.shields.io/badge/status-released-brightgreen)](#development-status)
-[![Version](https://img.shields.io/badge/version-0.1.0-6d5dfc)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-0.2.0-6d5dfc)](CHANGELOG.md)
 [![Paper](https://img.shields.io/badge/Paper-1.21.4%2B-3fa9f5)](docs/COMPATIBILITY.md)
 [![Java](https://img.shields.io/badge/Java-21%2B-e76f00)](docs/COMPATIBILITY.md)
 [![License: VibeCore License (PolyForm Noncommercial 1.0.0 with additional terms)](https://img.shields.io/badge/license-VibeCore%20License%20%28PolyForm%20NC%20%2B%20terms%29-blue.svg)](LICENSE)
@@ -132,7 +132,7 @@ Rearrange a menu in a draft without touching the live file. See the [editor guid
 
 ## Development status
 
-> **VibeCore 0.1.0 is the first release** (2026-12-24). The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change between 0.x versions; read [the upgrade notes](docs/UPGRADING.md) before updating.
+> **VibeCore 0.2.0 is the current release** (2026-12-26). The modules marked as implemented below pass unit tests and, where noted, live checks on Paper 1.21.4; the rest are planned. Configuration, commands and data formats may still change between 0.x versions; read [the upgrade notes](docs/UPGRADING.md) before updating.
 
 | Area | Status |
 | --- | --- |
@@ -151,7 +151,7 @@ Rearrange a menu in a draft without touching the live file. See the [editor guid
 | Hologram item and block media, cursor tabs and text input, custom shop currencies (variable backing checked live; item backing unit tested) | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client; item and block lines, tabs, text input and variable currencies checked in a real client |
 | Hologram images and animated GIFs, heads, skin faces, QR codes and a free canvas ([guide](docs/HOLOGRAMS.md)); in-game badge creation | Implemented, unit tested; checked on a live Paper 1.21.4 server with a protocol-level test client and in a real client |
 | Rank badges: named pack glyphs with search and click-to-copy forms | Implemented, unit tested; a drawn badge in chat checked in a real client |
-| Badge pixel studio, text rasterizing | Planned |
+| Text rasterizing for badges | Planned |
 | Java resource pack: glyphs and item models built deterministically from `assets/` | Implemented, unit tested; glyphs, item models, backgrounds, slot highlight and merged packs checked in a real client |
 | Pack delivery: offer on join or by command, response tracking, keep-or-kick policy | Implemented; the offer, download and apply checked in a real client |
 | Built-in pack hosting: only the current pack by hash, rate limited, off by default | Implemented, unit tested; HTTP behaviour checked live on Paper 1.21.4 |
@@ -177,7 +177,7 @@ mvn verify
 
 The plugin JAR is written to `target/`. The PlaceholderAPI expansion is built the same way in `extensions/placeholderapi`.
 
-Builds are reproducible: entry timestamps are fixed by `project.build.outputTimestamp`, dependency and plugin versions are pinned (the Paper API is a snapshot that is only compiled against, not packaged) and text files are checked out with LF endings. Building the same commit with the same JDK gives byte-identical JARs; 0.1.0 was built with JDK 25.0.2. Compare with `sha256sum`.
+Builds are reproducible: entry timestamps are fixed by `project.build.outputTimestamp`, dependency and plugin versions are pinned (the Paper API is a snapshot that is only compiled against, not packaged) and text files are checked out with LF endings. Building the same commit with the same JDK gives byte-identical JARs; 0.2.0 was built with JDK 25.0.2. Compare with `sha256sum`.
 
 ## Commands and permissions
 

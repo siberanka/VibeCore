@@ -126,7 +126,7 @@ Canlı dosyaya dokunmadan menüyü taslakta yeniden düzenleyin. Ayrıntılar: [
 
 ### Geliştirme durumu
 
-> **VibeCore 0.1.0 ilk sürümdür** (2026-12-24). Aşağıda uygulandı olarak işaretlenen modüller birim testlerinden ve belirtilen yerlerde Paper 1.21.4 üzerindeki canlı denetimlerden geçer; diğerleri planlanmıştır. Yapılandırma, komutlar ve veri biçimleri 0.x sürümleri arasında değişebilir; güncellemeden önce [yükseltme notlarını](docs/UPGRADING.md) okuyun.
+> **VibeCore güncel sürümü 0.2.0** (2026-12-26). Aşağıda uygulandı olarak işaretlenen modüller birim testlerinden ve belirtilen yerlerde Paper 1.21.4 üzerindeki canlı denetimlerden geçer; diğerleri planlanmıştır. Yapılandırma, komutlar ve veri biçimleri 0.x sürümleri arasında değişebilir; güncellemeden önce [yükseltme notlarını](docs/UPGRADING.md) okuyun.
 
 | Alan | Durum |
 | --- | --- |
@@ -145,12 +145,13 @@ Canlı dosyaya dokunmadan menüyü taslakta yeniden düzenleyin. Ayrıntılar: [
 | Hologram eşya ve blok satırları, imleç sekmeleri ve metin girişi, özel para birimleri (değişken destekli olan canlı denendi; eşya destekli olan birim testli) | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi; eşya ve blok satırları, sekmeler, metin girişi ve değişken destekli para birimi gerçek istemcide denendi |
 | Hologram görselleri ve hareketli GIF, oyuncu kafaları, görünüm yüzleri, QR kodlar ve serbest tuval ([kılavuz](docs/HOLOGRAMS.md)); oyun içinde rozet oluşturma | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle ve gerçek istemcide denendi |
 | Rütbe rozetleri: aranabilir, kopyalanabilir biçimleriyle adlandırılmış paket glyph'leri | Uygulandı, birim testleri var; sohbette çizilmiş rozet gerçek istemcide denendi |
-| Rozet piksel stüdyosu, metin rasterleştirme | Planlandı |
+| Rozetler için metin rasterleştirme | Planlandı |
 | Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; glifler, eşya modelleri, arka planlar, yuva vurgusu ve birleştirilmiş paketler gerçek istemcide denendi |
 | Paket dağıtımı: girişte veya komutla sunma, yanıt takibi, tut ya da at politikası | Uygulandı; paket teklifi, indirme ve uygulama gerçek istemcide denendi |
 | Dahili paket barındırma: yalnız güncel paket, hash ile, hız sınırlı, varsayılan kapalı | Uygulandı, birim testleri var; HTTP davranışı Paper 1.21.4 üzerinde canlı denendi |
 | Aynı kaynaklardan Bedrock paketi: font sayfaları, eşya dokuları, Geyser eşlemeleri, çeviriler | Deneysel; yalnız birim testleri var |
-| Görsel editör ve dağıtım | Planlandı |
+| Yönetim merkezi: her modülü yöneten sandık menüleri ve değişkenler için `var` komutu | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
+| Editör: taslaklar, fark, uygulama, geri alma ve menü, mağaza, imleç ekranı, hologram ve rozetler için oyun içi editörler; varsayılan kapalı | Deneysel |
 | Floodgate ile Bedrock erişimi: menüler, mağazalar, imleç ekranları ve yönetim merkezi form olarak; HUD öğeleri action bar metni olarak | Deneysel; birim testleri var. Menü ve mağaza formları daha önce canlı sunucuda Geyser oyuncusu gibi davranan protokol istemcisiyle denendi; kalanı ve Bedrock cihazı denenmedi |
 
 Planlanan bir modül `config.yml` içinde açılırsa `/vibecore status` onu `not-implemented` (henüz uygulanmadı) olarak gösterir; hiçbir özellik çalışmadan çalışıyormuş gibi sunulmaz. Ayrıntılar için [yol haritası](docs/ROADMAP.md).
@@ -159,7 +160,7 @@ Planlanan bir modül `config.yml` içinde açılırsa `/vibecore status` onu `no
 
 Sunucuda Paper 1.21.4 veya daha yeni bir sürüm ve Java 21 ya da daha yenisi gerekir. Derlemek için JDK 25 ve Maven 3.9+ ile `mvn verify` çalıştırın; JAR `target/` klasörüne yazılır. PlaceholderAPI genişlemesi `extensions/placeholderapi` içinde aynı şekilde derlenir.
 
-Derleme yeniden üretilebilir: dosya zaman damgaları `project.build.outputTimestamp` ile sabittir, bağımlılık ve eklenti sürümleri sabitlenmiştir (Paper API yalnız derlemede kullanılan bir snapshot'tır, pakete girmez) ve metin dosyaları LF satır sonuyla alınır. Aynı commit aynı JDK ile derlendiğinde JAR'lar bayt bayt aynı olur; 0.1.0 JDK 25.0.2 ile derlenmiştir. `sha256sum` ile karşılaştırabilirsiniz.
+Derleme yeniden üretilebilir: dosya zaman damgaları `project.build.outputTimestamp` ile sabittir, bağımlılık ve eklenti sürümleri sabitlenmiştir (Paper API yalnız derlemede kullanılan bir snapshot'tır, pakete girmez) ve metin dosyaları LF satır sonuyla alınır. Aynı commit aynı JDK ile derlendiğinde JAR'lar bayt bayt aynı olur; 0.2.0 JDK 25.0.2 ile derlenmiştir. `sha256sum` ile karşılaştırabilirsiniz.
 
 ### Komutlar
 
