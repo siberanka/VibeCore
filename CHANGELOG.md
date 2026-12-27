@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Geyser on a server whose JVM uses a Turkish locale rejected the Bedrock item mappings, so custom items kept their vanilla look. The mappings no longer contain the values it cannot read there.
+
 ## 0.2.0 - 2026-12-26
 
 In-game and browser editing, a chest admin hub, screen-wide HUD elements, richer holograms, store delivery and a Bedrock pack. New features are off or unused until you turn them on. Read [UPGRADING.md](docs/UPGRADING.md) before updating from 0.1.0.

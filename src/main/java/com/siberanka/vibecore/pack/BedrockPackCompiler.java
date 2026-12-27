@@ -82,13 +82,13 @@ public final class BedrockPackCompiler {
                 }
                 String identifier = "vibecore:" + item.id() + "." + material;
                 JsonObject definition = new JsonObject();
-                definition.addProperty("type", "definition");
+                // no "type" or "creative_category": Geyser upper-cases such values with the JVM's locale and, on a
+                // Turkish one, rejects any that has an "i"; the defaults are the single item definition wanted here
                 definition.addProperty("model", PackCompiler.NAMESPACE + ":" + item.id());
                 definition.addProperty("bedrock_identifier", identifier);
                 definition.addProperty("display_name", readable(item.id()));
                 JsonObject options = new JsonObject();
                 options.addProperty("icon", icon);
-                options.addProperty("creative_category", "items");
                 definition.add("bedrock_options", options);
                 mappings.computeIfAbsent("minecraft:" + material, key -> new JsonArray()).add(definition);
                 english.put("item." + identifier + ".name", readable(item.id()));

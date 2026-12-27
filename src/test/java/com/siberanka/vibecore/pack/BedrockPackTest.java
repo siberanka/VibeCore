@@ -143,7 +143,9 @@ class BedrockPackTest {
         JsonObject items = mappings.getAsJsonObject("items");
         assertEquals(Set.of("minecraft:emerald", "minecraft:paper"), items.keySet());
         JsonObject definition = items.getAsJsonArray("minecraft:paper").get(0).getAsJsonObject();
-        assertEquals("definition", definition.get("type").getAsString());
+        // Geyser fails to read these on a Turkish JVM (its enum parsing follows the default locale)
+        assertFalse(definition.has("type"));
+        assertFalse(definition.getAsJsonObject("bedrock_options").has("creative_category"));
         assertEquals("vibecore:ruby", definition.get("model").getAsString());
         assertEquals("vibecore:ruby.paper", definition.get("bedrock_identifier").getAsString());
         assertEquals("vibecore.ruby", definition.getAsJsonObject("bedrock_options").get("icon").getAsString());
