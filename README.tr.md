@@ -149,10 +149,10 @@ Canlı dosyaya dokunmadan menüyü taslakta yeniden düzenleyin. Ayrıntılar: [
 | Java kaynak paketi: `assets/` klasöründen deterministik üretilen glyph ve item modelleri | Uygulandı, birim testleri var; glifler, eşya modelleri, arka planlar, yuva vurgusu ve birleştirilmiş paketler gerçek istemcide denendi |
 | Paket dağıtımı: girişte veya komutla sunma, yanıt takibi, tut ya da at politikası | Uygulandı; paket teklifi, indirme ve uygulama gerçek istemcide denendi |
 | Dahili paket barındırma: yalnız güncel paket, hash ile, hız sınırlı, varsayılan kapalı | Uygulandı, birim testleri var; HTTP davranışı Paper 1.21.4 üzerinde canlı denendi |
-| Aynı kaynaklardan Bedrock paketi: font sayfaları, eşya dokuları, Geyser eşlemeleri, çeviriler | Deneysel; yalnız birim testleri var |
+| Aynı kaynaklardan Bedrock paketi: font sayfaları, eşya dokuları, Geyser eşlemeleri, çeviriler | Deneysel; birim testleri var; Geyser 2.10.1 üzerinden protokol istemcisiyle indirildi ve uygulandı; Bedrock cihazında denenmedi |
 | Yönetim merkezi: her modülü yöneten sandık menüleri ve değişkenler için `var` komutu | Uygulandı, birim testleri var; Paper 1.21.4 canlı sunucusunda protokol düzeyinde test istemcisiyle denendi |
 | Editör: taslaklar, fark, uygulama, geri alma ve menü, mağaza, imleç ekranı, hologram ve rozetler için oyun içi editörler; varsayılan kapalı | Deneysel |
-| Floodgate ile Bedrock erişimi: menüler, mağazalar, imleç ekranları ve yönetim merkezi form olarak; HUD öğeleri action bar metni olarak | Deneysel; birim testleri var. Menü ve mağaza formları daha önce canlı sunucuda Geyser oyuncusu gibi davranan protokol istemcisiyle denendi; kalanı ve Bedrock cihazı denenmedi |
+| Floodgate ile Bedrock erişimi: menüler, mağazalar, imleç ekranları ve yönetim merkezi form olarak; HUD öğeleri action bar metni olarak | Deneysel; birim testleri var; Geyser 2.10.1 üzerinden protokol istemcisiyle denendi; Bedrock cihazında denenmedi |
 
 Planlanan bir modül `config.yml` içinde açılırsa `/vibecore status` onu `not-implemented` (henüz uygulanmadı) olarak gösterir; hiçbir özellik çalışmadan çalışıyormuş gibi sunulmaz. Ayrıntılar için [yol haritası](docs/ROADMAP.md).
 
@@ -539,7 +539,7 @@ VibeCore'un Floodgate veya Geyser'a zorunlu bağımlılığı yoktur. Bu sunucud
 
 `modules.pack: true` ise her derleme `plugins/VibeCore/packs/bedrock/` klasörüne bir Bedrock paketi ve Geyser eşya eşlemeleri de yazar. Bunları Geyser'ın `packs` ve `custom_mappings` klasörlerine kopyalayın veya `bedrock.copy-to-geyser: true` yapın. Bedrock oyuncuları paket karakterlerini yalnız paket onlardaysa görür, aksi halde düz metin görür.
 
-Paket ve yeni formlar yalnız birim testleriyle doğrulandı; canlı bir Geyser veya Bedrock cihazıyla çalıştırılmadı. Ayrıntılar ve sınırlar: [docs/BEDROCK.md](docs/BEDROCK.md) (İngilizce).
+Paket ve formlar Geyser 2.10.1 üzerinden bir Bedrock protokol istemcisiyle denendi; Bedrock cihazında denenmedi. Ayrıntılar ve sınırlar: [docs/BEDROCK.md](docs/BEDROCK.md) (İngilizce).
 
 ### Editör (deneysel)
 

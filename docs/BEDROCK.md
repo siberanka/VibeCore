@@ -2,7 +2,7 @@
 
 VibeCore has no hard dependency on [Geyser](https://geysermc.org/) or [Floodgate](https://geysermc.org/wiki/floodgate/). Forms need Floodgate on this server. The resource pack needs Geyser, on this server or on a proxy.
 
-**Testing status:** the code described here is covered by unit tests only. The Bedrock pack, the item mappings and the form screens of this version have not been run against a live Geyser, a Bedrock protocol client or a Bedrock device. Treat them as untested until you have checked them on your own server.
+**Testing status:** run against Paper 1.21.4 with Floodgate 2.2.5 and a Bedrock protocol client through Geyser 2.10.1 (with ViaVersion): the pack is offered, downloaded and applied, the forms and HUD fallback work and the custom item arrives. Geyser 2.12.2 loads the item mappings but no Bedrock client was joined through it. Nothing has been run on a Bedrock device, so how the pack characters and forms look is unchecked.
 
 ## Turning it on
 
