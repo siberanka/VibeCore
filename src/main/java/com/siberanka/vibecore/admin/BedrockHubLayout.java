@@ -16,6 +16,11 @@ final class BedrockHubLayout {
     }
 
     record Entry(String label, String detail, List<Click> clicks) {
+        /** The name alone, for a form title: the label carries the first description line under it. */
+        String name() {
+            int end = label.indexOf('\n');
+            return end < 0 ? label : label.substring(0, end);
+        }
     }
 
     record Result(String content, List<Entry> entries) {

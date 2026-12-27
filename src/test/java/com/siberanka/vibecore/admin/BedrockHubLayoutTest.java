@@ -80,6 +80,9 @@ class BedrockHubLayoutTest {
         var tile = layout.entries().stream().filter(entry -> entry.label().startsWith("hub.section.bedrock"))
                 .findFirst().orElseThrow();
         assertEquals(List.of("left", "shift-left"), tile.clicks().stream().map(BedrockHubLayout.Click::key).toList());
+        assertTrue(tile.label().contains("\n"));
+        assertEquals("hub.section.bedrock", tile.name().substring(0, "hub.section.bedrock".length()));
+        assertTrue(!tile.name().contains("\n"));
         var page = BedrockHubLayout.of(HubModel.build(bedrockPage(), DATA, permission -> true), false,
                 BedrockHubLayoutTest::text);
         assertTrue(page.content().contains("hub.bedrock.pack"));

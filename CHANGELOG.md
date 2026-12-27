@@ -5,6 +5,7 @@
 ### Fixed
 
 - Geyser on a server whose JVM uses a Turkish locale rejected the Bedrock item mappings, so custom items kept their vanilla look. The mappings no longer contain the values it cannot read there.
+- On Bedrock, the form that asks which click of an admin hub button is meant had the button's description line in its title.
 
 ## 0.2.0 - 2026-12-26
 

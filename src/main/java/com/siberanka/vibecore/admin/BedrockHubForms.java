@@ -76,7 +76,7 @@ final class BedrockHubForms {
         List<String> labels = new ArrayList<>(entry.clicks().stream()
                 .map(click -> messages.template(viewer, "bedrock.click." + click.key())).toList());
         labels.add(messages.template(viewer, "bedrock.back"));
-        forms.buttons(viewer.getUniqueId(), new FormModel(entry.label(), entry.detail(), labels), index -> {
+        forms.buttons(viewer.getUniqueId(), new FormModel(entry.name(), entry.detail(), labels), index -> {
             if (index < entry.clicks().size()) {
                 act.accept(page, entry.clicks().get(index).action());
             } else {
